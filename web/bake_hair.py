@@ -52,15 +52,19 @@ def bake():
     # strand length so the hair still hangs naturally
     H = D * (head_radius(D) * GAP + np.maximum(r - R_IN, 0) * THICK)[:, None]
     top = H[:, 1].max()
-    # lift the front strands so they sweep across the forehead instead of covering the eyes
+    # side-swept messy fringe: strands stop above the eyes, a few wisps fall between them and the
+    # side locks frame the temples/cheeks (nothing ever covers the eyes themselves)
     rr = np.hypot(H[:, 0], H[:, 2]); cz = H[:, 2] / np.maximum(rr, 1e-6)
-    f = np.clip((cz - 0.35) / 0.4, 0, 1); f = f * f * (3 - 2 * f)
-    yl, c = 0.34, 0.2
-    y2 = np.where(H[:, 1] < yl, yl - (yl - H[:, 1]) * c, H[:, 1])
+    f = np.clip((cz - 0.30) / 0.35, 0, 1); f = f * f * (3 - 2 * f)
+    floor = np.interp(np.abs(H[:, 0]), [0, 0.05, 0.09, 0.30, 0.42, 0.52], [0.08, 0.08, 0.25, 0.25, 0.02, -1.0])
+    y2 = np.where(H[:, 1] < floor, floor - (floor - H[:, 1]) * 0.18, H[:, 1])
     H[:, 1] = H[:, 1] * (1 - f) + y2 * f
+    # stand the fringe off the forehead a little for volume
+    push = 1 + 0.05 * f * (H[:, 1] > -0.1)
+    H[:, 0] *= push; H[:, 2] *= push
     # root (dark) to tip (light) shade with a little per-vertex variation for glints
     t = np.clip((top - H[:, 1]) / 1.25, 0, 1) ** 0.8
-    shade = np.clip(0.58 + 0.42 * t + np.random.default_rng(7).normal(0, 0.035, len(t)), 0.35, 1.0)
+    shade = np.clip(0.66 + 0.34 * t + np.random.default_rng(7).normal(0, 0.035, len(t)), 0.35, 1.0)
     col = np.repeat((shade * 255).astype(np.uint8)[:, None], 3, 1)
     return H, I, col
 
@@ -71,7 +75,7 @@ if __name__ == '__main__':
         'p': base64.b64encode(np.round(H * 8000).astype('<i2').tobytes()).decode(),
         'i': base64.b64encode(I.astype('<u2').tobytes()).decode(),
         'c': base64.b64encode(col.tobytes()).decode(),
-        'name': 'Sleek Cut', 'col': 0x2b2220, 'rough': 0.4, 'met': 0.12,
+        'name': 'Sleek Cut', 'col': 0x1f1e26, 'rough': 0.4, 'met': 0.12,
     }
     path = sys.argv[1]
     s = open(path, encoding='utf-8').read()
