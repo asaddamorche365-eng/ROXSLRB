@@ -7245,16 +7245,43 @@ const inPark=p=>p.z>420;
 const BX=[W(-180,0,0).x,W(1080,0,0).x],BZ=[W(0,0,-650).z,W(0,0,650).z];
 window.parkClamp=(v,axis,bound,z)=>{const r=z>420?(axis==='x'?BX:BZ):[-bound,bound];return Math.max(r[0],Math.min(r[1],v))};
 TELEPORT_ZONES.push(ZONE);
+/* ---- collision: the model's own triangles in an XZ grid ---- */
+const C=4,floors=new Map(),walls=new Map(),key=(i,j)=>i*100003+j;
+function addTri(map,tri,pad){const xs=[tri[0],tri[3],tri[6]],zs=[tri[2],tri[5],tri[8]];
+ for(let i=Math.floor((Math.min(...xs)-pad)/C);i<=Math.floor((Math.max(...xs)+pad)/C);i++)for(let j=Math.floor((Math.min(...zs)-pad)/C);j<=Math.floor((Math.max(...zs)+pad)/C);j++){let a=map.get(key(i,j));if(!a)map.set(key(i,j),a=[]);a.push(tri)}}
+function index(mesh){const g=mesh.geometry,P=g.attributes.position,I=g.index.array,v=[new T.Vector3(),new T.Vector3(),new T.Vector3()],u=new T.Vector3(),w=new T.Vector3();
+ for(let k=0;k<I.length;k+=3){v.forEach((q,n)=>q.fromBufferAttribute(P,I[k+n]).applyMatrix4(mesh.matrixWorld));
+  u.subVectors(v[1],v[0]);w.subVectors(v[2],v[0]);u.cross(w);const len=u.length();if(len<1e-6)continue;
+  const tri=[v[0].x,v[0].y,v[0].z,v[1].x,v[1].y,v[1].z,v[2].x,v[2].y,v[2].z];
+  if(Math.abs(u.y/len)>=.3)addTri(floors,tri,0);else if(!mesh.material.transparent)addTri(walls,tri,1)}}
+/* highest walkable surface that is at most a step above y */
+function floorY(x,z,y){const L=floors.get(key(Math.floor(x/C),Math.floor(z/C)));let best=0;if(!L)return best;
+ for(const t of L){const d=(t[5]-t[8])*(t[0]-t[6])+(t[6]-t[3])*(t[2]-t[8]);if(Math.abs(d)<1e-9)continue;
+  const a=((t[5]-t[8])*(x-t[6])+(t[6]-t[3])*(z-t[8]))/d,b=((t[8]-t[2])*(x-t[6])+(t[0]-t[6])*(z-t[8]))/d,c=1-a-b;if(a<-.001||b<-.001||c<-.001)continue;
+  const h=a*t[1]+b*t[4]+c*t[7];if(h>best&&h<=y+1.6)best=h}return best}
+const segD=(x,z,ax,az,bx,bz)=>{const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,k=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0;return Math.hypot(x-ax-dx*k,z-az-dz*k)};
+function wallAt(x,z,y){const L=walls.get(key(Math.floor(x/C),Math.floor(z/C)));if(!L)return false;
+ for(const t of L){if(Math.max(t[1],t[4],t[7])<y+1.6||Math.min(t[1],t[4],t[7])>y+4.8)continue;
+  if(segD(x,z,t[0],t[2],t[3],t[5])<.7||segD(x,z,t[3],t[5],t[6],t[8])<.7||segD(x,z,t[6],t[8],t[0],t[2])<.7)return true}return false}
+/* the board code asks with y = 0, so use the ridden board's height */
+const boardY=y=>{const c=worldState.ridingCycle;return y===0&&c&&c.board?c.mesh.position.y+.9:y};
+const _cfh=computeFloorHeight;
+computeFloorHeight=function(x,z,y){return z>420?floorY(x,z,boardY(y)):_cfh(x,z,y)};
+const _cww=collidesWithWorld;
+collidesWithWorld=function(x,z,y){return z>420?wallAt(x,z,boardY(y)):_cww(x,z,y)};
+
 let root=null,state=0;                                  /* 0 not loaded, 1 loading, 2 ready */
 function load(){
  state=1;
  new T.GLTFLoader().load('skate_park.glb',g=>{
   const sc=g.scene;sc.scale.setScalar(S);sc.position.set(OX-300*S,102*S,OZ);
   sc.traverse(n=>{if(!n.isMesh)return;const m=n.material;
-   n.material=new T.MeshLambertMaterial({map:m.map,color:m.color,side:T.DoubleSide,transparent:m.transparent,opacity:m.opacity,alphaTest:m.transparent?.05:0});
+   n.material=new T.MeshLambertMaterial({map:m.map,color:m.color,side:T.DoubleSide,transparent:m.transparent,opacity:m.opacity,alphaTest:m.transparent?.05:.5});
    n.receiveShadow=true;n.castShadow=false});
   root=new T.Group();root.userData.dyn=true;root.add(sc);worldScene.add(root);root.updateMatrixWorld(true);
+  root.traverse(n=>{if(n.isMesh)index(n)});
   state=2;
+  const p=playerState.position;if(inPark(p))p.y=floorY(p.x,p.z,SPAWN.y+3);
  },undefined,e=>{console.error('skate park',e);state=0});
 }
 const _u=updateWorldEntities;
@@ -7263,6 +7290,7 @@ updateWorldEntities=function(dt,t){
  const p=playerState.position;
  if(!worldInitialized||!inPark(p))return;
  if(state===0)load();
+ if(state!==2){p.y=SPAWN.y;playerState.velocity.set(0,0,0)}   /* hold while the model downloads */
 };
 })();
 /*skatepark-end*/
