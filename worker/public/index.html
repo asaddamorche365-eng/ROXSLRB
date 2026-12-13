@@ -7284,12 +7284,28 @@ function load(){
   const p=playerState.position;if(inPark(p))p.y=floorY(p.x,p.z,SPAWN.y+3);
  },undefined,e=>{console.error('skate park',e);state=0});
 }
+/* skateboards: copies of the game's board, ridden with the normal Ride button */
+let boards=false;
+function spawnBoards(){
+ if(boards)return;const src=parkCycles.find(c=>c.board&&!c.playerRiding&&!c.air&&c.mesh.children[0]);if(!src)return;boards=true;
+ [[-4,3],[0,4],[4,3],[-6,-1],[6,-1],[2,-3]].forEach(([dx,dz],k)=>{const x=SPAWN.x+dx,z=SPAWN.z+dz,m=src.mesh.clone(true);
+  m.position.set(x,floorY(x,z,SPAWN.y+3),z);m.rotation.set(0,k*.5,0);if(src.qBase&&m.children[0])m.children[0].quaternion.copy(src.qBase);
+  worldScene.add(m);parkCycles.push({mesh:m,wheels:[],playerRiding:false,board:true})})}
+/* nose follows the slope (own variable: the plaza code resets slopeP outside its own area) */
+function tilt(dt){for(const c of parkCycles){if(!c.board)continue;const q=c.mesh.position;
+ if(!inPark(q)){c.parkP=0;continue}
+ const sx=Math.sin(c.mesh.rotation.y)*1.3,cz=Math.cos(c.mesh.rotation.y)*1.3,y=q.y+1,a=floorY(q.x+sx,q.z+cz,y),b=floorY(q.x-sx,q.z-cz,y);
+ const to=Math.abs(a-b)<2.6?Math.atan2(a-b,2.6):0;c.parkP=(c.parkP||0)+(to-(c.parkP||0))*Math.min(1,dt*14);c.slopeP=c.parkP;
+ c.mesh.rotation.x=-((c.pitch||0)+c.parkP)}}
+const _z=updateZoneBadge;
+updateZoneBadge=function(){_z();const el=document.getElementById('hud-zone-badge');if(el&&inPark(playerState.position))el.textContent=ZONE.name};
 const _u=updateWorldEntities;
 updateWorldEntities=function(dt,t){
  _u(dt,t);
  const p=playerState.position;
  if(!worldInitialized||!inPark(p))return;
  if(state===0)load();
+ if(state===2){spawnBoards();tilt(dt)}
  if(state!==2){p.y=SPAWN.y;playerState.velocity.set(0,0,0)}   /* hold while the model downloads */
 };
 })();
