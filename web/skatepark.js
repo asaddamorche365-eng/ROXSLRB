@@ -15,7 +15,7 @@ function index(mesh){const g=mesh.geometry,P=g.attributes.position,I=g.index.arr
  for(let k=0;k<I.length;k+=3){v.forEach((q,n)=>q.fromBufferAttribute(P,I[k+n]).applyMatrix4(mesh.matrixWorld));
   u.subVectors(v[1],v[0]);w.subVectors(v[2],v[0]);u.cross(w);const len=u.length();if(len<1e-6)continue;
   const tri=[v[0].x,v[0].y,v[0].z,v[1].x,v[1].y,v[1].z,v[2].x,v[2].y,v[2].z];
-  if(Math.abs(u.y/len)>=.3)addTri(floors,tri,0);else if(!mesh.material.transparent)addTri(walls,tri,1)}}
+  if(Math.abs(u.y/len)>=.3)addTri(floors,tri,0);else if(!mesh.material.transparent&&!mesh.material.userData.decal)addTri(walls,tri,1)}}
 /* highest walkable surface that is at most a step above y */
 function floorY(x,z,y){const L=floors.get(key(Math.floor(x/C),Math.floor(z/C)));let best=0;if(!L)return best;
  for(const t of L){const d=(t[5]-t[8])*(t[0]-t[6])+(t[6]-t[3])*(t[2]-t[8]);if(Math.abs(d)<1e-9)continue;
@@ -32,6 +32,14 @@ computeFloorHeight=function(x,z,y){return z>420?floorY(x,z,boardY(y)):_cfh(x,z,y
 const _cww=collidesWithWorld;
 collidesWithWorld=function(x,z,y){return z>420?wallAt(x,z,boardY(y)):_cww(x,z,y)};
 
+/* graffiti / arrow / poster / grass-card textures come as JPEG with a black background: turn black into see-through */
+const DECALS=new Set(['27','28','20','22','37','18','16','40','38','50','33','63','32','62','19'].map(k=>'GraffitiSkatepark31_'+k));
+function cutBlack(mat){const im=mat.map&&mat.map.image;if(!im||!im.width)return;
+ const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);
+ const d=g.getImageData(0,0,c.width,c.height),a=d.data;
+ for(let i=0;i<a.length;i+=4){const l=Math.max(a[i],a[i+1],a[i+2]);a[i+3]=l<16?0:l<40?(l-16)*10.6:255}
+ g.putImageData(d,0,0);const t=new T.CanvasTexture(c),o=mat.map;t.flipY=o.flipY;t.encoding=o.encoding;t.wrapS=o.wrapS;t.wrapT=o.wrapT;t.anisotropy=o.anisotropy;
+ mat.map=t;mat.alphaTest=.5;mat.userData.decal=true;mat.needsUpdate=true}
 let root=null,state=0;                                  /* 0 not loaded, 1 loading, 2 ready */
 function load(){
  state=1;
@@ -39,7 +47,7 @@ function load(){
   const sc=g.scene;sc.scale.setScalar(S);sc.position.set(OX-300*S,102*S,OZ);
   sc.traverse(n=>{if(!n.isMesh)return;const m=n.material;
    n.material=new T.MeshLambertMaterial({map:m.map,color:m.color,side:T.DoubleSide,transparent:m.transparent,opacity:m.opacity,alphaTest:m.transparent?.05:.5});
-   n.receiveShadow=true;n.castShadow=false});
+   if(DECALS.has(m.name))cutBlack(n.material);n.receiveShadow=true;n.castShadow=false});
   root=new T.Group();root.userData.dyn=true;root.add(sc);worldScene.add(root);root.updateMatrixWorld(true);
   root.traverse(n=>{if(n.isMesh)index(n)});
   state=2;
