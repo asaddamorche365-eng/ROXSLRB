@@ -71,19 +71,27 @@ def add_locks(H, I):
         verts.append(V); tris.append(np.array(T) + base); shades.append(np.full(len(V), shade)); base += len(V)
 
     S = np.linspace(0, 1, 7)
-    # layered fringe: sweeps over the forehead from the crown, tips just touch the top of the eyes
-    for k in range(34):
-        a0 = rng.uniform(-0.85, 0.85); e0 = rng.uniform(1.1, 1.35)
-        sweep = rng.choice([-1, 1]) * rng.uniform(0.10, 0.35)
-        yend = rng.uniform(0.16, 0.30) if abs(a0) > 0.1 else rng.uniform(0.05, 0.14)
-        eend = np.arcsin(np.clip(yend / 0.7, -1, 1))
+    # spiky quiff: tapered spikes rising from the crown, front ones lean forward and up, sides flick out
+    for k in range(70):
+        e0 = rng.uniform(0.55, 1.5); a0 = rng.uniform(-np.pi, np.pi)
+        if rng.random() < 0.45: a0 = rng.uniform(-0.9, 0.9); e0 = rng.uniform(0.9, 1.35)      # more density at the front
+        p0, d0 = surf(e0, a0, 0.0)
+        out = np.array([np.sin(a0), 0, np.cos(a0)]); tg = np.cross(d0, [0, 1, 0]); tg /= max(np.linalg.norm(tg), 1e-6)
+        lean = 0.25 if abs(a0) < 1.2 else 0.45                                                  # front spikes lean forward a little
+        dirv = np.array([0, 1.0, 0]) + out * lean + tg * rng.uniform(-0.25, 0.25)
+        dirv /= np.linalg.norm(dirv); L = rng.uniform(0.22, 0.5) * (1.15 if abs(a0) < 0.9 else 1.0)
+        path = [p0 + dirv * L * s + tg * 0.1 * s * s * rng.choice([-1, 1]) + out * 0.08 * s * s for s in S]
+        push(np.array(path), rng.uniform(0.10, 0.18), rng.uniform(0.5, 1.0), np.tile(d0, (len(S), 1)))
+    # a few short strands still fall over the forehead for the careless look
+    for k in range(8):
+        a0 = rng.uniform(-0.6, 0.6); e0 = 1.15; yend = rng.uniform(0.2, 0.32); eend = np.arcsin(yend / 0.7)
         path = []; flat = []
         for s in S:
-            p, d = surf(e0 + (eend - e0) * s, a0 + sweep * s, 0.05 * np.sin(np.pi * s) + 0.03 * s * s)
+            p, d = surf(e0 + (eend - e0) * s, a0 + 0.15 * s * np.sign(a0 or 1), 0.05 * np.sin(np.pi * s))
             path.append(p); flat.append(d)
-        push(np.array(path), rng.uniform(0.07, 0.13), rng.uniform(0.55, 1.0), np.array(flat))
+        push(np.array(path), rng.uniform(0.06, 0.1), rng.uniform(0.55, 1.0), np.array(flat))
     # flyaway wisps on top (the little loose hairs standing up and curling over)
-    for k in range(40):
+    for k in range(16):
         e0 = rng.uniform(0.85, 1.5); a0 = rng.uniform(-np.pi, np.pi)
         p0, d0 = surf(e0, a0, 0.0); tg = np.cross(d0, [0, 1, 0]); tg /= max(np.linalg.norm(tg), 1e-6)
         if rng.random() < 0.5: tg = -tg
@@ -92,7 +100,7 @@ def add_locks(H, I):
             path.append(p0 + d0 * 0.18 * L * s * 5 * (1 - 0.5 * s) + tg * L * s * 0.9 - np.array([0, 1, 0]) * 0.4 * L * s * s)
         push(np.array(path), rng.uniform(0.035, 0.06), rng.uniform(0.6, 1.0), np.tile(d0, (len(S), 1)))
     # wispy side and nape locks that flare out past the jaw
-    for k in range(36):
+    for k in range(24):
         a0 = rng.choice([-1, 1]) * rng.uniform(1.0, 2.6); e0 = rng.uniform(0.2, 0.8); eend = rng.uniform(-0.75, -0.3)
         path = []; flat = []
         for s in S:
@@ -109,7 +117,10 @@ def bake():
     # keep each vertex's direction, put the scalp layer just above the skull and stretch
     # strand length so the hair still hangs naturally
     clump = 0.045 * np.sin(np.arctan2(D[:, 0], D[:, 2]) * 7 + D[:, 1] * 5) * (D[:, 1] > -0.2)   # chunky clumps
-    H = D * (head_radius(D) * GAP + clump + np.maximum(r - R_IN, 0) * THICK)[:, None]
+    up = np.array([0.0, 1.0, 0.0])
+    w = 0.9 * np.clip((D[:, 1] - 0.15) / 0.55, 0, 1) ** 1.2                     # crown strands stand up
+    Df = D * (1 - w[:, None]) + up * w[:, None]; Df /= np.linalg.norm(Df, axis=1, keepdims=True)
+    H = D * (head_radius(D) * GAP + clump)[:, None] + Df * (np.maximum(r - R_IN, 0) * THICK * 0.95)[:, None]
     top = H[:, 1].max()
     # side-swept messy fringe: strands stop above the eyes, a few wisps fall between them and the
     # side locks frame the temples/cheeks (nothing ever covers the eyes themselves)
