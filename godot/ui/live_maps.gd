@@ -1,24 +1,23 @@
 extends ColorRect
 # Step 8.3 - "LIVE MAPS" list: every map I can join (GET /api/rooms) with its player count.
-# Read-only for now; the Join button arrives with Step 9.3 (signal join_requested is already here).
+# Step 9.3: Join button + "join by code" row; the lobby does the join (signal join_requested).
+
+const Maps := preload("res://scripts/maps.gd")
 
 signal join_requested(room_id: String)
 signal closed
 
-# zone index -> name (web game TELEPORT_ZONES, the Godot open world replaces this in Step 11)
-const ZONES := ["Sakura Flower Park", "Mega Downtown City", "Carnival & Ferris Wheel", "City Sports Stadium",
-	"Skate & Hoops Park", "Couple Park", "Pine Campgrounds", "Sunny Beach & Lighthouse", "Suburban Homes",
-	"Skate Plaza", "Luxury Villa"]
 const VIS := {"invite": "Invite only", "friends": "Friends", "public": "Public"}
 
 var list: VBoxContainer
 var status: Label
+var code_edit: LineEdit
 
 func _ready() -> void:
 	color = Color(0, 0, 0, 0.55)
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(760, 0)
@@ -35,8 +34,25 @@ func _ready() -> void:
 	status.add_theme_font_size_override("font_size", 24)
 	status.text = "Loading..."
 	box.add_child(status)
+
+	# join by code (6 characters A-Z / 2-9, like the web game)
+	var code_row := HBoxContainer.new()
+	code_row.add_theme_constant_override("separation", 12)
+	box.add_child(code_row)
+	code_edit = LineEdit.new()
+	code_edit.placeholder_text = "Map code (6 letters)"
+	code_edit.max_length = 6
+	code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	code_edit.custom_minimum_size = Vector2(0, 60)
+	code_edit.add_theme_font_size_override("font_size", 26)
+	code_edit.text_submitted.connect(func(_t: String): _join_code())
+	code_row.add_child(code_edit)
+	var code_join := _button("Join", Color("#27ae60"))
+	code_join.custom_minimum_size = Vector2(130, 60)
+	code_join.pressed.connect(_join_code)
+	code_row.add_child(code_join)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 360)
+	scroll.custom_minimum_size = Vector2(0, 270)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
 	list = VBoxContainer.new()
@@ -55,6 +71,13 @@ func _ready() -> void:
 		queue_free())
 	buttons.add_child(close)
 	refresh_list()
+
+func _join_code() -> void:
+	var code := code_edit.text.strip_edges().to_upper()
+	if code.length() != 6:
+		status.text = "A map code has 6 letters/numbers"
+		return
+	join_requested.emit(code)
 
 func refresh_list() -> void:
 	status.text = "Loading..."
@@ -97,7 +120,7 @@ func _row(room: Dictionary) -> Control:
 	text.add_child(name_l)
 	var zone := int(room.get("zone", 0))
 	var info := Label.new()
-	info.text = "%s  •  %s  •  code %s%s" % [ZONES[zone] if zone >= 0 and zone < ZONES.size() else "Map %d" % zone,
+	info.text = "%s  •  %s  •  code %s%s" % [Maps.zone_name(zone),
 		VIS.get(str(room.get("visibility", "")), ""), str(room.get("id", "")),
 		("  •  host " + str(room["owner"])) if room.get("owner") is String else ""]
 	info.add_theme_font_size_override("font_size", 20)
@@ -108,8 +131,6 @@ func _row(room: Dictionary) -> Control:
 	count.add_theme_font_size_override("font_size", 30)
 	h.add_child(count)
 	var join := _button("Join", Color("#27ae60"))
-	join.disabled = true   # 9.3
-	join.tooltip_text = "Coming in Step 9.3"
 	join.pressed.connect(func(): join_requested.emit(str(room.get("id", ""))))
 	h.add_child(join)
 	return row

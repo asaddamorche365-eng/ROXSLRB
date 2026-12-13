@@ -20,6 +20,7 @@ const MAX_BYTES := 4096
 
 var ws_base := ""            # empty = Config.WS_SERVER (tests point it at a local server)
 var room_id := ""
+var room_info: Dictionary = {}   # {id,name,zone,max,visibility,...} from the join answer (the world picks its map from zone)
 var my_id := ""
 var max_players := 0
 var players: Dictionary = {}  # id -> name (everyone in the map except me)
@@ -48,7 +49,10 @@ func join(id: String) -> Dictionary:
 	var ticket := str(r["data"].get("ticket", "")) if r["data"] is Dictionary else ""
 	if ticket == "":
 		return {"ok": false, "error": "No ticket from the server"}
-	return connect_with_ticket(id.to_upper(), ticket)
+	var res := connect_with_ticket(id.to_upper(), ticket)
+	if res["ok"]:
+		room_info = (r["data"].get("room", {}) as Dictionary) if r["data"].get("room") is Dictionary else {}
+	return res
 
 func connect_with_ticket(id: String, ticket: String) -> Dictionary:
 	leave()
@@ -80,6 +84,7 @@ func _reset() -> void:
 	connected = false
 	my_id = ""
 	room_id = ""
+	room_info = {}
 	players.clear()
 	set_process(false)
 

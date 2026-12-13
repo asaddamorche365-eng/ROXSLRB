@@ -1,17 +1,16 @@
 extends ColorRect
 # Step 9.2 - Invites panel.
 # Receive: invites from GET /api/lobby (room, name, zone, players, max, from) with Join / Dismiss
-#   (POST /api/invites/dismiss {room}). Join is wired in 9.3 (signal join_requested already here).
+#   (POST /api/invites/dismiss {room}). Join emits join_requested; the lobby joins (9.3).
 # Send: pick one of MY maps (GET /api/rooms, mine=true) and one friend (GET /api/lobby),
 #   POST /api/rooms/:id/invite {username}  (friends only, server checks).
+
+const Maps := preload("res://scripts/maps.gd")
 
 signal join_requested(room_id: String)
 signal changed
 signal closed
 
-const ZONES := ["Sakura Flower Park", "Mega Downtown City", "Carnival & Ferris Wheel", "City Sports Stadium",
-	"Skate & Hoops Park", "Couple Park", "Pine Campgrounds", "Sunny Beach & Lighthouse", "Suburban Homes",
-	"Skate Plaza", "Luxury Villa"]
 
 var list: VBoxContainer
 var status: Label
@@ -24,9 +23,9 @@ var busy := false
 
 func _ready() -> void:
 	color = Color(0, 0, 0, 0.55)
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(780, 0)
@@ -185,15 +184,13 @@ func _invite_row(inv: Dictionary) -> Control:
 	text.add_child(name_l)
 	var zone := int(inv.get("zone", 0))
 	var info := Label.new()
-	info.text = "%s  •  %s  •  %s  •  %d/%d" % [str(inv.get("name", "Map")), ZONES[zone] if zone >= 0 and zone < ZONES.size() else "Map %d" % zone,
+	info.text = "%s  •  %s  •  %s  •  %d/%d" % [str(inv.get("name", "Map")), Maps.zone_name(zone),
 		_ago(float(inv.get("at", 0))), int(inv.get("players", 0)), int(inv.get("max", 0))]
 	info.add_theme_font_size_override("font_size", 20)
 	info.modulate = Color(1, 1, 1, 0.7)
 	info.clip_text = true
 	text.add_child(info)
 	var join := _small_button("Join", Color("#27ae60"))
-	join.disabled = true   # 9.3
-	join.tooltip_text = "Coming in Step 9.3"
 	join.pressed.connect(func(): join_requested.emit(room_id))
 	h.add_child(join)
 	var no := _small_button("Dismiss", Color("#3a4a6b"))

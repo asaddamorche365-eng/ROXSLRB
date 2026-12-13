@@ -10,12 +10,14 @@ extends RefCounted
 #   script  path of the map script (extends Node3D, has `const SPAWN := Vector3(...)`)
 #   ground  (optional) colour under the horizon of the sky, default green
 #   enabled (optional) false = hidden from the picker (map stays in the project)
+#   zone    number 0..10 the server stores for a live map (Create Map sends it, Join reads it back).
+#           Web zones 9 = Skate Plaza, 10 = Luxury Villa; Meadow/Sky Castle use the free web slots 0/1.
 
 const LIST := [
-	{"id": "meadow", "title": "Meadow", "color": "#2fae62", "script": "res://scripts/meadow.gd"},
-	{"id": "sky_castle", "title": "Sky Castle", "color": "#8b5cf6", "script": "res://scripts/sky_castle.gd", "ground": "#a9d8ff"},
-	{"id": "villa", "title": "Luxury Villa", "color": "#e8930c", "script": "res://scripts/villa.gd"},
-	{"id": "skate_plaza", "title": "Skate Plaza", "color": "#14b8a6", "script": "res://scripts/skate_plaza.gd"},
+	{"id": "meadow", "title": "Meadow", "color": "#2fae62", "script": "res://scripts/meadow.gd", "zone": 0},
+	{"id": "sky_castle", "title": "Sky Castle", "color": "#8b5cf6", "script": "res://scripts/sky_castle.gd", "ground": "#a9d8ff", "zone": 1},
+	{"id": "villa", "title": "Luxury Villa", "color": "#e8930c", "script": "res://scripts/villa.gd", "zone": 10},
+	{"id": "skate_plaza", "title": "Skate Plaza", "color": "#14b8a6", "script": "res://scripts/skate_plaza.gd", "zone": 9},
 ]
 
 static func visible_maps() -> Array:
@@ -35,3 +37,21 @@ static func map_script(entry: Dictionary) -> GDScript:
 
 static func spawn_of(script: GDScript) -> Vector3:
 	return script.get_script_constant_map().get("SPAWN", Vector3.ZERO)
+
+# names of the web game zones that have no Godot map (shown for rooms made on the web)
+const WEB_ZONES := ["Sakura Flower Park", "Mega Downtown City", "Carnival & Ferris Wheel", "City Sports Stadium",
+	"Skate & Hoops Park", "Couple Park", "Pine Campgrounds", "Sunny Beach & Lighthouse", "Suburban Homes",
+	"Skate Plaza", "Luxury Villa"]
+
+# Godot map of a server zone, {} when the zone is a web-only map
+static func by_zone(zone: int) -> Dictionary:
+	for e in LIST:
+		if int(e.get("zone", -1)) == zone:
+			return e
+	return {}
+
+static func zone_name(zone: int) -> String:
+	var e := by_zone(zone)
+	if not e.is_empty():
+		return str(e["title"])
+	return WEB_ZONES[zone] if zone >= 0 and zone < WEB_ZONES.size() else "Map %d" % zone

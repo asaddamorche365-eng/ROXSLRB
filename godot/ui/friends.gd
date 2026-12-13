@@ -2,7 +2,7 @@ extends ColorRect
 # Step 9.1 - Friends panel: add by username, answer incoming requests, cancel sent requests,
 # remove friends, see who is online. Data = GET /api/lobby (friends / incoming / outgoing),
 # actions = POST /api/friends/request | respond | remove (godot-plan/API.md).
-# Joining a friend's map is wired in 9.3 (signal join_requested already here).
+# Join (friend standing in a map) emits join_requested; the lobby joins (9.3).
 
 signal join_requested(room_id: String)
 signal changed
@@ -17,9 +17,9 @@ var confirm_remove := ""   # username waiting for a second tap on Remove
 
 func _ready() -> void:
 	color = Color(0, 0, 0, 0.55)
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(780, 0)
@@ -264,8 +264,6 @@ func _friend_row(f: Dictionary) -> Control:
 	text.add_child(info)
 	if room is Dictionary:
 		var join := _small_button("Join", Color("#27ae60"))
-		join.disabled = true   # 9.3
-		join.tooltip_text = "Coming in Step 9.3"
 		join.pressed.connect(func(): join_requested.emit(str(room.get("id", ""))))
 		h.add_child(join)
 	var rm := _small_button("Remove", Color("#b03a48"))

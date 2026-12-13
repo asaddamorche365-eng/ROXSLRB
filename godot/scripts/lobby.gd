@@ -9,6 +9,7 @@ const UpdatePage := preload("res://ui/update_page.gd")
 const LiveMaps := preload("res://ui/live_maps.gd")
 const Friends := preload("res://ui/friends.gd")
 const Invites := preload("res://ui/invites.gd")
+const CreateMap := preload("res://ui/create_map.gd")
 const POLL_SECONDS := 20.0
 
 var user: Dictionary = {}
@@ -20,6 +21,8 @@ var stat_rooms: Button
 var live_maps: Control
 var friends_panel: Control
 var invites_panel: Control
+var create_panel: Control
+var joining := false
 var badges := {}
 var toast: Label
 var toast_tween: Tween
@@ -30,6 +33,7 @@ var picker: Control
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	user = Save.get_value("user", {})
+	Live.leave()   # the lobby never has a live map open (exit-to-lobby, kicked, closed)
 	_build_background()
 
 	var margin := MarginContainer.new()
@@ -325,17 +329,24 @@ func _action(act: String) -> void:
 	if act == "invites":
 		_open_invites()
 		return
+	if act == "rooms":
+		_open_live_maps()   # Join Map = live maps list + join by code
+		return
+	if act == "create":
+		_open_create()
+		return
 	# The real screens arrive in later steps (9.x social).
 	_show_toast(act.capitalize() + ": coming soon")
 
 func _show_toast(msg: String) -> void:
+	move_child(toast, get_child_count() - 1)   # above the open panels
 	toast.text = msg
 	toast.visible = true
 	toast.modulate.a = 1.0
 	if toast_tween:
 		toast_tween.kill()
 	toast_tween = create_tween()
-	toast_tween.tween_interval(1.4)
+	toast_tween.tween_interval(2.2)
 	toast_tween.tween_property(toast, "modulate:a", 0.0, 0.4)
 	toast_tween.tween_callback(toast.hide)
 
@@ -343,6 +354,7 @@ func _open_live_maps() -> void:
 	if live_maps and is_instance_valid(live_maps):
 		return
 	live_maps = LiveMaps.new()
+	live_maps.join_requested.connect(_join_room)
 	add_child(live_maps)
 
 func _open_friends() -> void:
@@ -351,6 +363,7 @@ func _open_friends() -> void:
 	friends_panel = Friends.new()
 	friends_panel.changed.connect(_refresh)   # keep badge + ONLINE counter in step
 	friends_panel.closed.connect(_refresh)
+	friends_panel.join_requested.connect(_join_room)
 	add_child(friends_panel)
 
 func _open_invites() -> void:
@@ -359,7 +372,31 @@ func _open_invites() -> void:
 	invites_panel = Invites.new()
 	invites_panel.changed.connect(_refresh)   # keep both Invites badges in step
 	invites_panel.closed.connect(_refresh)
+	invites_panel.join_requested.connect(_join_room)
 	add_child(invites_panel)
+
+func _open_create() -> void:
+	if create_panel and is_instance_valid(create_panel):
+		return
+	create_panel = CreateMap.new()
+	create_panel.join_requested.connect(_join_room)
+	add_child(create_panel)
+
+# 9.3: every Join button (live maps, code, friends, invites, new map) ends here.
+# Live.join = ticket + WebSocket; the world (solo.gd) then reads Live.room_info for its map.
+func _join_room(room_id: String) -> void:
+	if joining:
+		return
+	joining = true
+	_show_toast("Joining %s..." % room_id)
+	var r: Dictionary = await Live.join(room_id)
+	joining = false
+	if not is_inside_tree():
+		return
+	if not r["ok"]:
+		_show_toast(str(r["error"]))
+		return
+	get_tree().change_scene_to_file("res://scenes/solo.tscn")
 
 func _open_settings() -> void:
 	if settings:

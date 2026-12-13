@@ -4,8 +4,22 @@ extends "res://scripts/world.gd"
 
 const Maps := preload("res://scripts/maps.gd")
 
-var entry := Maps.find(str(Save.get_value("solo_map", "meadow")))
-var map_title := "Solo Play - " + str(entry["title"])
+var live_mode := Live.is_active() and not Live.room_info.is_empty()   # 9.3: opened by Join/Create Map
+var entry := _pick_entry()
+var map_title := _make_title()
+
+# Live map: the server room's zone decides the map (web-only zones fall back to the first map).
+# Solo Play: the lobby picker's choice.
+static func _pick_entry() -> Dictionary:
+	if Live.is_active() and not Live.room_info.is_empty():
+		var e := Maps.by_zone(int(Live.room_info.get("zone", 0)))
+		return e if not e.is_empty() else Maps.LIST[0]
+	return Maps.find(str(Save.get_value("solo_map", "meadow")))
+
+func _make_title() -> String:
+	if live_mode:
+		return "%s  (code %s)" % [str(Live.room_info.get("name", "Live map")), Live.room_id]
+	return "Solo Play - " + str(entry["title"])
 
 func _init() -> void:
 	ground_color = Maps.ground_color(entry)   # e.g. no green below a floating island
@@ -25,3 +39,32 @@ func _ready() -> void:
 	title.position = Vector2(-140, 14)
 	if ui is CanvasLayer:
 		ui.add_child(title)
+		if live_mode:
+			Live.closed.connect(_on_live_closed.bind(ui))
+
+# Kicked / map closed / connection lost: say why, then back to the lobby (1000 = I left myself).
+func _on_live_closed(code: int, reason: String, ui: Node) -> void:
+	if code == 1000 or not is_inside_tree():
+		return
+	var msg := reason if reason != "" else "Disconnected (%d)" % code
+	if code == 4001:
+		msg = "You opened this map on another device"
+	var l := Label.new()
+	l.text = msg + "\nBack to the lobby..."
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 30)
+	l.add_theme_stylebox_override("normal", _banner_box())
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	l.grow_vertical = Control.GROW_DIRECTION_BOTH
+	ui.add_child(l)
+	await get_tree().create_timer(2.5).timeout
+	if is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/lobby.tscn")
+
+func _banner_box() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color("#0a162eee")
+	s.set_corner_radius_all(18)
+	s.set_content_margin_all(24)
+	return s
