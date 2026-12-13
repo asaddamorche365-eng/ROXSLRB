@@ -3,12 +3,16 @@ extends Control
 # Layout copied from web/lobby.html. Counters and badges come from GET /api/lobby.
 
 const Character := preload("res://scripts/character.gd")
+const Hair := preload("res://scripts/hair.gd")
 const POLL_SECONDS := 20.0
 
 var user: Dictionary = {}
 var holder: Node3D
 var character: Node3D
 var skin_buttons := {}
+var hair_box: VBoxContainer
+var hair_name: Label
+var swatches := {}
 var stat_friends: Label
 var stat_rooms: Label
 var badges := {}
@@ -188,6 +192,8 @@ func _build_stage() -> Control:
 		skins.add_child(pick)
 		skin_buttons[id] = pick
 
+	col.add_child(_build_hair())
+
 	var edit := _button("✎ Edit character", Color("#ff4f8a"), 26)
 	edit.custom_minimum_size = Vector2(280, 64)
 	edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -197,17 +203,74 @@ func _build_stage() -> Control:
 
 func _load_character() -> void:
 	character = Character.new()
+	character.look = Character.saved_look(user.get("avatar"))
 	holder.add_child(character)
-	_pick_skin(Character.saved_skin(user.get("avatar"), str(Save.get_value("skin", ""))))
+	_pick_skin(Character.saved_skin(str(Save.get_value("skin", ""))))
+	_show_hair()
 
 func _pick_skin(id: String) -> void:
 	character.set_skin(id)
+	hair_box.visible = id == "default"
 	for key in skin_buttons:
 		skin_buttons[key].modulate = Color.WHITE if key == id else Color(1, 1, 1, 0.55)
 
 func _choose_skin(id: String) -> void:
 	Save.set_value("skin", id)
 	_pick_skin(id)
+
+# Hair style arrows and colour swatches (saved on the phone; server sync comes in 4.4).
+func _build_hair() -> Control:
+	hair_box = VBoxContainer.new()
+	hair_box.add_theme_constant_override("separation", 6)
+
+	var styles := HBoxContainer.new()
+	styles.alignment = BoxContainer.ALIGNMENT_CENTER
+	styles.add_theme_constant_override("separation", 8)
+	hair_box.add_child(styles)
+	for step in [-1, 1]:
+		var arrow := _button("<" if step < 0 else ">", Color("#112242"), 26)
+		arrow.custom_minimum_size = Vector2(72, 52)
+		arrow.pressed.connect(_step_hair.bind(step))
+		styles.add_child(arrow)
+	hair_name = _chip("")
+	hair_name.custom_minimum_size = Vector2(260, 0)
+	hair_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	styles.add_child(hair_name)
+	styles.move_child(hair_name, 1)
+
+	var colors := HBoxContainer.new()
+	colors.alignment = BoxContainer.ALIGNMENT_CENTER
+	colors.add_theme_constant_override("separation", 6)
+	hair_box.add_child(colors)
+	for hex in Hair.COLORS:
+		var fill := Hair.color(hex) if hex else Color("#8a93a8")
+		var dot := _button("" if hex else "A", fill, 20)
+		dot.custom_minimum_size = Vector2(44, 44)
+		dot.pressed.connect(_choose_hair.bind("hair_color", hex))
+		colors.add_child(dot)
+		swatches[hex] = dot
+	return hair_box
+
+func _show_hair() -> void:
+	hair_name.text = Hair.NAMES.get(character.look["hair"], Hair.NAMES[""])
+	for hex in swatches:
+		var box := _box(Hair.color(hex) if hex else Color("#8a93a8"), 22, 4)
+		if hex == character.look["hair_color"]:
+			box.border_color = Color.WHITE
+			box.set_border_width_all(4)
+		for state in ["normal", "hover", "pressed"]:
+			swatches[hex].add_theme_stylebox_override(state, box)
+
+func _step_hair(step: int) -> void:
+	var i := maxi(Hair.STYLES.find(character.look["hair"]), 0)
+	_choose_hair("hair", Hair.STYLES[posmod(i + step, Hair.STYLES.size())])
+
+func _choose_hair(key: String, value: Variant) -> void:
+	Save.set_value(key, value)
+	var look: Dictionary = character.look.duplicate()
+	look[key] = value
+	character.set_look(look)
+	_show_hair()
 
 func _build_menu() -> Control:
 	var menu := VBoxContainer.new()

@@ -2,7 +2,11 @@ extends Node3D
 # Step 4.1 - loads a skin .glb, stands it on y=0 at HEIGHT metres, switches skins.
 # Same ids as the web version (web/skins.js, state field "ch"). Add this node to the tree before set_skin().
 
+const Blocky := preload("res://scripts/blocky.gd")
+
+# "default" is built in code (blocky.gd); it is the only one with changeable hair.
 const SKINS := {
+	"default": {"name": "Classic", "path": ""},
 	"boy": {"name": "Fox Boy", "path": "res://assets/models/skin_boy.glb"},
 	"girl": {"name": "Sweater Girl", "path": "res://assets/models/skin_girl.glb"},
 	"furry": {"name": "Furry", "path": "res://assets/models/skin_furry.glb"},
@@ -11,28 +15,51 @@ const HEIGHT := 1.8
 
 var skin_id := ""
 var model: Node3D
+var look := {}   # gender, hair, hair_color, skin_color, outfit_color
 
 # The chosen skin is kept on the phone (the server avatar has no skin field).
-static func saved_skin(avatar: Variant, stored: String) -> String:
-	if SKINS.has(stored):
-		return stored
-	if typeof(avatar) == TYPE_DICTIONARY and avatar.get("gender", "") == "female":
-		return "girl"
-	return "boy"
+static func saved_skin(stored: String) -> String:
+	return stored if SKINS.has(stored) else "default"
+
+# Server avatar (web format) plus the hair choice made on this phone.
+static func saved_look(avatar: Variant) -> Dictionary:
+	var a: Dictionary = avatar if typeof(avatar) == TYPE_DICTIONARY else {}
+	return {
+		"gender": str(a.get("gender", "male")),
+		"hair": str(Save.get_value("hair", a.get("hair", ""))),
+		"hair_color": int(Save.get_value("hair_color", a.get("hairColor", 0))),
+		"skin_color": int(a.get("skinColor", 0xe0ac7c)),
+		"outfit_color": int(a.get("outfitColor", 0x27242f)),
+	}
 
 func set_skin(id: String) -> void:
 	if not SKINS.has(id) or id == skin_id:
 		return
-	var scene := load(SKINS[id]["path"]) as PackedScene
+	skin_id = id
+	_rebuild()
+
+func set_look(new_look: Dictionary) -> void:
+	look = new_look
+	if skin_id == "default":
+		_rebuild()
+
+func _rebuild() -> void:
+	if model:
+		remove_child(model)
+		model.queue_free()
+		model = null
+	if skin_id == "default":
+		model = Blocky.build(look)
+		model.scale = Vector3.ONE * (HEIGHT / Blocky.UNITS_TALL)
+		add_child(model)
+		return
+	var scene := load(SKINS[skin_id]["path"]) as PackedScene
 	if scene == null:
 		return
-	if model:
-		model.queue_free()
-	skin_id = id
 	model = scene.instantiate() as Node3D
 	add_child(model)
 	_fit()
-	if id == "furry":
+	if skin_id == "furry":
 		_lower_arms(1.45)
 
 func _fit() -> void:
