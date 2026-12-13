@@ -87,3 +87,10 @@ Reference: web/plaza_villa.js (boards) + skatePoseValues in worker/public/index.
 - [x] 12.3 Skate pose (better animation): feet planted on the deck (hips drop so feet stay on it), one foot goes down and pushes (dakka) off the ground while slow, then both feet back on the deck; lean into turns, arms balance, crouch on landing
 - [x] 12.4 Sound (wheels, landing) + sync with multiplayer (Step 8) so others see the board
 
+## Step 13 - Boom Skate Park (requested by user; model prepared on branch godot-skate-map, NOT merged: that branch is older than the open world, so only its files are taken)
+Files: godot/maps/boom_park/ (glb 15 MB + boom_park.gd + notes), tools/convert_boom_park.py, CC-BY line in CREDITS.txt. Park is ~108 x 111 m.
+- [x] 13.1 Bring the files in (no merge), import in Godot, texture compression so a phone can carry it
+- [ ] 13.2 Open-world chunk: maps.gd entry (offset north of the Skate Plaza, radius, zone 4), shared ground/walls extended, no own boundary walls, floor angle only inside the park, road from the Plaza
+- [ ] 13.3 Test: spawn, walking in from the Plaza, ramps/walls, skateboard in the park (board rack), load time/triangles
+- [ ] 13.4 Credits line in the Settings screen, [build], phone test (FPS, APK size)
+
