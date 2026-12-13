@@ -114,6 +114,9 @@ const _cw=collidesWithWorld;collidesWithWorld=function(x,z,y){return _cw(x,z,y)|
 /* ================= DRAGON: hovers near the foot of the stairs; press Ride (E) next to it to climb on, then fly it ================= */
 const DR={pivot:null,cal:null,mixer:null,saddle:null,idx:-1,riding:false,x:AX+36,z:AZ-26,y:6,yaw:Math.PI*.75,speed:0,vy:0,roll:0,pitch:0,camPrev:null,v:new THREE.Vector3(),sad:new THREE.Vector3()};
 const isDragon=i=>i===DR.idx&&DR.idx>=0;
+/* online: the seat-0 rider flies the dragon and broadcasts it inside their ride field: ['bench',idx,0,x,y,z,yaw,pitch,roll,speed]; everyone else just follows it */
+const remotePilot=()=>{for(const id of Object.keys(others)){const r=others[id].st&&others[id].st.rd;if(r&&r[0]==='bench'&&isDragon(r[1])&&r[2]===0&&r.length>=10)return r}return null};
+const shortest=(a,b)=>{let d=b-a;while(d<-Math.PI)d+=6.2832;while(d>Math.PI)d-=6.2832;return d};
 function loadDragon(){
  new THREE.GLTFLoader().load(window.SKY_DRAGON_GLB||'dragon_fly.glb',g=>{
   const m=g.scene;m.traverse(n=>{if(n.isMesh){n.frustumCulled=false;const mt=n.material;if(mt){mt.transparent=true;mt.depthWrite=true;mt.alphaTest=.08;mt.side=THREE.DoubleSide;if(mt.metalness!==undefined){mt.metalness=Math.min(mt.metalness,.15);mt.roughness=Math.max(mt.roughness,.75)}}}});
@@ -132,12 +135,15 @@ const altBox=on=>{const b=document.getElementById('touch-fly-altitude');if(!b)re
 function dragonStep(dt,t){
  if(!DR.pivot)return;
  const sit=worldState.sit,rid=!!(sit&&sit.kind==='bench'&&isDragon(sit.index));
- if(rid&&!DR.riding){DR.riding=true;DR.camPrev=worldState.camDistance;worldState.camDistance=Math.max(worldState.camDistance,30);altBox(true);showToast('Dragon! WASD / Joystick = fly, Space = up, Shift = down, Exit = get off')}
+ if(rid&&!DR.riding){DR.riding=true;DR.camPrev=worldState.camDistance;worldState.camDistance=Math.max(worldState.camDistance,30);altBox(true);showToast(social.seat?'Riding behind your partner. Hold on! Exit = get off':'Dragon! WASD / Joystick = fly, Space = up, Shift = down, Exit = get off')}
  if(!rid&&DR.riding){DR.riding=false;worldState.camDistance=DR.camPrev||worldState.camDistance;DR.speed=0;
   playerState.position.set(DR.x+Math.cos(DR.yaw)*5,Math.max(0,DR.y-2),DR.z-Math.sin(DR.yaw)*5);playerState.velocity.set(0,0,0);
   if(DR.y>7&&!worldState.isFlying)toggleFlyMode();else altBox(false)}
  const bound=WORLD_LIMIT-8;let ts=.6;
- if(DR.riding){
+ const rp=remotePilot();
+ if(DR.riding&&social.seat===1&&!rp){DR.orph=(DR.orph||0)+dt;if(DR.orph>1.5){social.seat=0;DR.orph=0;showToast('You are flying the dragon now')}}else DR.orph=0;
+ const pilot=DR.riding&&social.seat===0;
+ if(pilot){
   const ax=getMoveAxes(),cf=[Math.sin(worldState.camYaw),Math.cos(worldState.camYaw)],mx=cf[0]*ax.forward-cf[1]*ax.right,mz=cf[1]*ax.forward+cf[0]*ax.right,mag=Math.min(1,Math.hypot(mx,mz));
   let dy=0;if(mag>.08){const ty=Math.atan2(mx,mz);let d=ty-DR.yaw;while(d<-Math.PI)d+=6.2832;while(d>Math.PI)d-=6.2832;const st=d*Math.min(1,dt*2.4);DR.yaw+=st;dy=st/Math.max(dt,.001)}
   DR.speed+=((mag>.08?34*mag:0)-DR.speed)*Math.min(1,dt*1.6);
@@ -147,11 +153,13 @@ function dragonStep(dt,t){
   const fl=Math.max(computeFloorHeight(DR.x,DR.z,1000),onDeck(DR.x,DR.z)?SY:0)+3.5;DR.y=Math.max(fl,Math.min(200,DR.y+DR.vy*dt));
   DR.pitch+=(-Math.atan2(DR.vy,Math.max(10,DR.speed))*.7-DR.pitch)*Math.min(1,dt*3);DR.roll+=(Math.max(-.6,Math.min(.6,-dy*.32))-DR.roll)*Math.min(1,dt*3);
   ts=.9+DR.speed/38+Math.max(0,DR.vy)/40;
+ }else if(rp){
+  const k=Math.min(1,dt*9);DR.x+=(+rp[3]-DR.x)*k;DR.y+=(+rp[4]-DR.y)*k;DR.z+=(+rp[5]-DR.z)*k;DR.yaw+=shortest(DR.yaw,+rp[6])*k;DR.pitch+=(+rp[7]-DR.pitch)*k;DR.roll+=(+rp[8]-DR.roll)*k;DR.speed=+rp[9]||0;ts=.9+DR.speed/38;
  }else{
   const fl=Math.max(computeFloorHeight(DR.x,DR.z,1000),onDeck(DR.x,DR.z)?SY:0)+5;DR.y+=(fl-DR.y)*Math.min(1,dt*.6);DR.pitch*=1-Math.min(1,dt*2);DR.roll*=1-Math.min(1,dt*2);DR.yaw+=Math.sin(t*.25)*dt*.05;
  }
  const B=window.BENCH[DR.idx];B.x=DR.x;B.z=DR.z;
- DR.pivot.position.set(DR.x,DR.y+Math.sin(t*1.5)*(DR.riding?.25:.6),DR.z);DR.pivot.rotation.set(DR.pitch,DR.yaw,DR.roll,'YXZ');
+ DR.pivot.position.set(DR.x,DR.y+Math.sin(t*1.5)*(pilot||rp?.2:.6),DR.z);DR.pivot.rotation.set(DR.pitch,DR.yaw,DR.roll,'YXZ');
  DR.mixer.update(dt*ts);DR.pivot.updateMatrixWorld(true);DR.saddle.getWorldPosition(DR.sad);
 }
 /* rider pose: sit astride the saddle (a second rider sits behind) */
@@ -164,7 +172,9 @@ const _sa=seatAvatar;seatAvatar=function(parts,kind,index,seat,t){
  g.position.copy(want).sub(have);
  const k=Math.sin(t*3)*.05;parts.leftLeg.rotation.set(-1.15,0,.6);parts.rightLeg.rotation.set(-1.15,0,-.6);
  parts.leftArm.rotation.set(-1.05+k,0,.18);parts.rightArm.rotation.set(-1.05-k,0,-.18);g.updateWorldMatrix(true,true)};
-const _myr=myRide;myRide=function(){const r=_myr();if(r&&r[0]==='bench'&&isDragon(r[1]))return null;return r};   /* the dragon is local-only for now */
+const _myr=myRide;myRide=function(){const r=_myr(),q=n=>Math.round(n*100)/100;
+ if(r&&r[0]==='bench'&&isDragon(r[1])&&r[2]===0)return [r[0],r[1],0,q(DR.x),q(DR.y),q(DR.z),q(DR.yaw),q(DR.pitch),q(DR.roll),q(DR.speed)];
+ return r};
 const _url=updateRideButtonLabel;updateRideButtonLabel=function(){_url();if(DR.riding){const b=document.getElementById('btn-hud-drive');if(b)b.textContent='Get off [E]'}};
 
 function build(){root=new THREE.Group();root.userData.dyn=true;worldScene.add(root);island();cloudRing();loadCastle();stairs();loadDragon()}
