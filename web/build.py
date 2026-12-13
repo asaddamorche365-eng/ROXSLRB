@@ -29,6 +29,7 @@ css = (here / "lobby.css").read_text(encoding="utf-8")
 html = (here / "lobby.html").read_text(encoding="utf-8")
 js = (here / "lobby.js").read_text(encoding="utf-8")
 bridge = (here / "bridge.js").read_text(encoding="utf-8")
+addon = (here / "plaza_villa.js").read_text(encoding="utf-8")  # skate plaza + villa, goes right before the bridge
 
 # 1. styles
 once("</head>", f'<style id="rx-style">\n{css}\n</style>\n</head>', "css")
@@ -79,7 +80,7 @@ once("app(g1,'🏠','Home',()=>{shut();$('btn-open-home').click()});",
 tail = re.search(r"\n(\s*)\}\)\(\);\s*\n\s*</script>\s*\n</body>", s)
 if not tail:
     sys.exit("PATCH FAILED [bridge anchor]")
-s = s[:tail.start()] + "\n" + bridge + s[tail.start():]
+s = s[:tail.start()] + "\n" + addon + "\n" + bridge + s[tail.start():]
 
 # 9. lobby logic runs after the game's own DOMContentLoaded setup
 once("</body>", f"<script id=\"rx-lobby-js\">\n{js}\n</script>\n</body>", "lobby js")

@@ -1,6 +1,6 @@
 // ROXSLOB server — Cloudflare Worker + D1 (accounts, friends, maps) + Durable Object (live map relay)
 
-const ZONE_COUNT = 9;                    // must match TELEPORT_ZONES in the game
+const ZONE_COUNT = 11;                    // must match TELEPORT_ZONES in the game
 const SESSION_MS = 180 * 24 * 3600 * 1000;   // sliding: renewed every time you open the game
 const ONLINE_MS = 40 * 1000;             // "online" = lobby poll in the last 40s
 const ROOM_ALIVE_MS = 6 * 3600 * 1000;   // a map vanishes after 6h without players
