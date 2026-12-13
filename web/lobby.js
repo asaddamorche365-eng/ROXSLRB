@@ -512,8 +512,28 @@
       $('#rx-s-out').onclick = logout;
     });
   }
+  // full screen = landscape: the game is played with the phone turned sideways, so the Screen button also locks the orientation
+  function lockLandscape() { try { var o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(function () {}); } catch (e) {} }
+  function goLandscape() {
+    try {
+      if (!matchMedia('(pointer:coarse)').matches || document.fullscreenElement || document.webkitFullscreenElement) return;
+      var el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (rq) Promise.resolve(rq.call(el)).then(lockLandscape).catch(function () {});
+    } catch (e) {}
+  }
   function toggleFullscreen() {
-    try { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); else document.exitFullscreen().catch(function () {}); } catch (e) {}
+    try {
+      var el = document.documentElement;
+      if (!(document.fullscreenElement || document.webkitFullscreenElement)) {
+        var rq = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (rq) Promise.resolve(rq.call(el)).then(lockLandscape).catch(function () {});
+        else lockLandscape();
+      } else {
+        try { screen.orientation.unlock(); } catch (e) {}
+        var ex = document.exitFullscreen || document.webkitExitFullscreen;
+        if (ex) Promise.resolve(ex.call(document)).catch(function () {});
+      }
+    } catch (e) {}
   }
   function changeServer() {
     var v = window.prompt('Server URL (leave empty to use this site).\nExample: https://roxslob.yourname.workers.dev', apiBase);
@@ -539,6 +559,7 @@
     saveAvatarNow();
     curRoom = room; ctxRoom = room; solo = false; roster.clear();
     unmountStage();
+    goLandscape();
     var ok = RXG.enter(room.zone, function (cbs) { return makeTransport(room.id, ticket, cbs); });
     if (!ok) { curRoom = null; showLobby(); toast('Could not start the 3D world on this device', { kind: 'bad' }); return; }
     enterWorldUI();
@@ -549,6 +570,7 @@
     saveAvatarNow();
     curRoom = null; solo = true; roster.clear();
     unmountStage();
+    goLandscape();
     if (!RXG.enter(0, null)) { showLobby(); toast('Could not start the 3D world on this device', { kind: 'bad' }); return; }
     enterWorldUI();
     store.set('rx_resume', JSON.stringify({ solo: 1 }));
