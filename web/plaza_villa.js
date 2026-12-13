@@ -692,11 +692,11 @@
     let boardsSpawned = false;
     function spawnPlazaBoards() {
         if (boardsSpawned || !plazaGroup) return;
-        const src = parkCycles.find((c) => c.board && !c.playerRiding && c.jy === undefined && c.mesh.children[0]);
+        const src = parkCycles.find((c) => c.board && !c.playerRiding && !c.air && c.mesh.children[0]);
         if (!src) return;
         boardsSpawned = true;
         [[-4.6, 22.2, 0.15], [-1.6, 22.4, -0.1], [1.6, 22.2, 0.2], [4.6, 22.4, -0.25], [-2, 3, 1.2], [13, 4, -0.6]].forEach(([lx, lz, ry]) => {
-            const m = src.mesh.clone(true); m.position.set(PX + lx, computeFloorHeight(PX + lx, PZ + lz, 0), PZ + lz); m.rotation.set(0, ry, 0); worldScene.add(m);
+            const m = src.mesh.clone(true); m.position.set(PX + lx, computeFloorHeight(PX + lx, PZ + lz, 0), PZ + lz); m.rotation.set(0, ry, 0); if (src.qBase && m.children[0]) m.children[0].quaternion.copy(src.qBase); worldScene.add(m);
             parkCycles.push({ mesh: m, wheels: [], playerRiding: false, board: true });
         });
     }
