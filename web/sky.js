@@ -135,7 +135,7 @@ const dragonBlocked=(x,z)=>{if(Math.hypot(x-AX,z-AZ)<SR+SW/2+9)return true;
 function dragonStep(dt,t){
  if(!DR.pivot)return;
  const sit=worldState.sit,rid=!!(sit&&sit.kind==='bench'&&isDragon(sit.index));
- if(rid&&!DR.riding){DR.riding=true;DR.camPrev=worldState.camDistance;worldState.camDistance=Math.max(worldState.camDistance,26);showToast('Dragon! WASD / Joystick = walk, Exit = get off')}
+ if(rid&&!DR.riding){DR.wingUntil=t+2.5;DR.riding=true;DR.camPrev=worldState.camDistance;worldState.camDistance=Math.max(worldState.camDistance,26);showToast('Dragon! WASD / Joystick = walk, Exit = get off')}
  if(!rid&&DR.riding){DR.riding=false;worldState.camDistance=DR.camPrev||worldState.camDistance;DR.speed=0;
   let ox=DR.x+Math.cos(DR.yaw)*8,oz=DR.z-Math.sin(DR.yaw)*8;
   for(const [rr,aa] of[[8,0],[8,Math.PI],[10,.7],[10,-.7],[10,2.4],[10,-2.4],[12,1.5],[12,-1.5]]){const cx=DR.x+Math.cos(DR.yaw+aa)*rr,cz=DR.z-Math.sin(DR.yaw+aa)*rr;if(!_cw(cx,cz,gFloor(cx,cz)+.1)&&!cbHit(cx,cz,gFloor(cx,cz)+.1)){ox=cx;oz=cz;break}}
@@ -187,9 +187,20 @@ const _sa=seatAvatar;seatAvatar=function(parts,kind,index,seat,t){
 const _myr=myRide;myRide=function(){const r=_myr();if(r&&r[0]==='bench'&&isDragon(r[1]))return null;return r};   /* the dragon is local-only for now */
 const _url=updateRideButtonLabel;updateRideButtonLabel=function(){_url();if(DR.riding){const b=document.getElementById('btn-hud-drive');if(b)b.textContent='Get off [E]'}};
 
+/* wing sound: loops while the dragon moves (and for a moment after you climb on); quiet, fades with distance, off when the game sound is muted */
+let wingA=null;
+function wingSound(t,dt){
+ const muted=(document.getElementById('btn-hud-sound')||{}).textContent==='Muted';
+ if(!wingA){wingA=new Audio(window.SKY_WING||'dragon_wings.mp3');wingA.loop=true;wingA.volume=0;wingA.preload='auto'}
+ let v=0;
+ if(DR.pivot&&!muted&&(DR.speed>1.5||t<(DR.wingUntil||0))){const d=Math.hypot(DR.x-playerState.position.x,DR.z-playerState.position.z);
+  v=DR.riding?.16+.1*Math.min(1,DR.speed/15):.22*Math.max(0,1-d/70)}
+ wingA.volume=Math.max(0,Math.min(1,wingA.volume+(v-wingA.volume)*Math.min(1,dt*4)));
+ if(v>.01){if(wingA.paused&&performance.now()-(wingA._try||0)>1000){wingA._try=performance.now();wingA.play().catch(()=>{})}}
+ else if(!wingA.paused&&wingA.volume<.01)wingA.pause()}
 function build(){root=new THREE.Group();root.userData.dyn=true;worldScene.add(root);island();cloudRing();buildCastle();meadow();if(window.SKY_SCAN_CASTLE)loadCastle();stairs();loadDragon()}
 const _i=initWorldOnce;initWorldOnce=function(){_i();if(!done&&worldInitialized){done=true;try{build()}catch(e){console.error('sky',e)}}};
-const _u=updateWorldEntities;updateWorldEntities=function(dt,t){TW.value=t;dragonStep(dt,t);_u(dt,t);
+const _u=updateWorldEntities;updateWorldEntities=function(dt,t){TW.value=t;dragonStep(dt,t);try{wingSound(t,dt)}catch(e){}_u(dt,t);
  for(const c of clouds){const u=c.userData;u.a+=u.sp*dt;c.position.x=SX+Math.cos(u.a)*u.r;c.position.z=SZ+Math.sin(u.a)*u.r}
  for(const r of rocks){r.position.y=r.userData.y+Math.sin(t*.6+r.userData.p)*1.4;r.rotation.y+=dt*.1}
  /* angel stairs life: wings flap, halos spin, sparkles rise */
