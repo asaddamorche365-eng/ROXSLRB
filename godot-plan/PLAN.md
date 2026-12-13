@@ -29,7 +29,7 @@ Legend: [ ] todo, [x] done
 - [x] 3.4 Settings, logout, remember login
 
 ## Step 4 - Character
-- [ ] 4.1 Load skin models + switch skin
+- [x] 4.1 Load skin models + switch skin
 - [ ] 4.2 Hair styles (default male hair m1) and colors
 - [ ] 4.3 R15-style limbs (upper arm / forearm / thigh / shin) bending
 - [ ] 4.4 Character edit screen + save to server

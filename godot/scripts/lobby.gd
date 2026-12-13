@@ -2,11 +2,13 @@ extends Control
 # Step 3.3 - lobby: top bar, character preview (left), menu tiles (right), cloud background.
 # Layout copied from web/lobby.html. Counters and badges come from GET /api/lobby.
 
-const SKINS := {"male": "res://assets/models/skin_boy.glb", "female": "res://assets/models/skin_girl.glb"}
+const Character := preload("res://scripts/character.gd")
 const POLL_SECONDS := 20.0
 
 var user: Dictionary = {}
 var holder: Node3D
+var character: Node3D
+var skin_buttons := {}
 var stat_friends: Label
 var stat_rooms: Label
 var badges := {}
@@ -175,6 +177,17 @@ func _build_stage() -> Control:
 	holder = Node3D.new()
 	vp.add_child(holder)
 
+	var skins := HBoxContainer.new()
+	skins.alignment = BoxContainer.ALIGNMENT_CENTER
+	skins.add_theme_constant_override("separation", 8)
+	col.add_child(skins)
+	for id in Character.SKINS:
+		var pick := _button(Character.SKINS[id]["name"], Color("#112242"), 20)
+		pick.custom_minimum_size = Vector2(0, 52)
+		pick.pressed.connect(_choose_skin.bind(id))
+		skins.add_child(pick)
+		skin_buttons[id] = pick
+
 	var edit := _button("✎ Edit character", Color("#ff4f8a"), 26)
 	edit.custom_minimum_size = Vector2(280, 64)
 	edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -183,25 +196,18 @@ func _build_stage() -> Control:
 	return col
 
 func _load_character() -> void:
-	var avatar: Variant = user.get("avatar")
-	var gender := "male"
-	if typeof(avatar) == TYPE_DICTIONARY:
-		gender = str(avatar.get("gender", "male"))
-	var scene := load(SKINS.get(gender, SKINS["male"])) as PackedScene
-	if scene == null:
-		return
-	var model := scene.instantiate() as Node3D
-	holder.add_child(model)
-	var box := AABB()
-	var first := true
-	for m in model.find_children("*", "MeshInstance3D", true, false):
-		var a: AABB = m.global_transform * m.get_aabb()
-		box = a if first else box.merge(a)
-		first = false
-	if box.size.y > 0.001:
-		var k := 1.8 / box.size.y
-		model.scale = Vector3.ONE * k
-		model.position.y = -box.position.y * k
+	character = Character.new()
+	holder.add_child(character)
+	_pick_skin(Character.saved_skin(user.get("avatar"), str(Save.get_value("skin", ""))))
+
+func _pick_skin(id: String) -> void:
+	character.set_skin(id)
+	for key in skin_buttons:
+		skin_buttons[key].modulate = Color.WHITE if key == id else Color(1, 1, 1, 0.55)
+
+func _choose_skin(id: String) -> void:
+	Save.set_value("skin", id)
+	_pick_skin(id)
 
 func _build_menu() -> Control:
 	var menu := VBoxContainer.new()
