@@ -461,8 +461,8 @@
         </div>
         <h2 class="roblox-font text-2xl font-bold text-white mb-1.5">Rotate to Landscape Mode</h2>
         <p class="text-cyan-300 font-medium text-sm mb-2">ফোনটি বাঁকা (Landscape) করে ধরলে গেমটি বড় ও পরিষ্কার দেখাবে</p>
-        <p class="text-slate-400 text-xs max-w-sm mb-5">Turn your device sideways for the best open-world experience, or continue anyway.</p>
-        <button id="btn-dismiss-rotate" class="hud-btn bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-5 py-2.5 rounded-xl border border-white/15 cursor-pointer">Continue Anyway ✕</button>
+        <p class="text-slate-400 text-xs max-w-sm mb-5">Turn your device sideways for the best open-world experience, or tap Full Screen.</p>
+        <button id="btn-dismiss-rotate" class="hud-btn bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-5 py-2.5 rounded-xl border border-white/15 cursor-pointer">⛶ Full Screen</button>
     </div>
 
 <!-- ROXSLOB lobby + account screens (injected by build.py) -->
@@ -5089,7 +5089,17 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
         }
 
         function setupControlsAndButtons() {
-            document.getElementById('btn-dismiss-rotate')?.addEventListener('click', () => { portraitDismissed = true; evaluateOrientationOverlay(); });
+            document.getElementById('btn-dismiss-rotate')?.addEventListener('click', () => {
+                // Full Screen button: go full screen, try to lock landscape, then hide the rotate notice
+                portraitDismissed = true; evaluateOrientationOverlay();
+                const root = document.documentElement;
+                const req = root.requestFullscreen || root.webkitRequestFullscreen;
+                const lock = () => { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} };
+                try {
+                    if (req && !(document.fullscreenElement || document.webkitFullscreenElement)) Promise.resolve(req.call(root)).then(lock).catch(() => {});
+                    else lock();
+                } catch (e) {}
+            });
             document.getElementById('btn-retry-init')?.addEventListener('click', () => { hideFatalError(); worldInitialized = false; initWorldOnce(); });
             document.getElementById('btn-reload-page')?.addEventListener('click', () => window.location.reload());
             document.getElementById('btn-fullscreen')?.addEventListener('click', () => {
