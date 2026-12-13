@@ -1011,7 +1011,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 windFilter.Q.value = 1.4;
 
                 windGain = ctx.createGain();
-                windGain.gain.value = 0.015;
+                windGain.gain.value = 0.0001;   // wind loop is switched off
 
                 src.connect(windFilter);
                 windFilter.connect(windGain);
@@ -1041,7 +1041,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
             function updateWindAudio(strength) {
                 if (!ctx || !windGain || !windFilter) return;
                 const now = ctx.currentTime;
-                const targetGain = enabled && !isHomeVisible ? (0.012 + strength * 0.075) : 0.0001;
+                const targetGain = 0.0001;   // wind sound is off everywhere on the map
                 const targetFreq = 240 + strength * 520;
                 windGain.gain.setTargetAtTime(targetGain, now, 0.25);
                 windFilter.frequency.setTargetAtTime(targetFreq, now, 0.25);
@@ -7520,14 +7520,20 @@ const _url=updateRideButtonLabel;updateRideButtonLabel=function(){_url();if(DR.r
 
 /* wing sound: loops while the dragon moves (and for a moment after you climb on); quiet, fades with distance, off when the game sound is muted */
 let wingA=null;
+function wingMake(){wingA=new Audio(window.SKY_WING||'dragon_wings.mp3');wingA.loop=true;wingA.volume=0;wingA.preload='auto'}
+/* browsers only let a sound start after a tap: unlock it silently on the first touch/click so the wings can start any time later */
+['pointerdown','touchstart','keydown'].forEach(ev=>window.addEventListener(ev,function unlock(){window.removeEventListener(ev,unlock);
+ try{if(!wingA)wingMake();if(wingA.paused){wingA.muted=true;wingA.play().then(()=>{if(wingA.volume<.01){wingA.pause();wingA.currentTime=0}wingA.muted=false}).catch(()=>{wingA.muted=false})}}catch(e){}},{passive:true}));
 function wingSound(t,dt){
  const muted=(document.getElementById('btn-hud-sound')||{}).textContent==='Muted';
- if(!wingA){wingA=new Audio(window.SKY_WING||'dragon_wings.mp3');wingA.loop=true;wingA.volume=0;wingA.preload='auto'}
+ if(!wingA||wingA.error)wingMake();
  let v=0;
- if(DR.pivot&&!muted&&(DR.speed>1.5||t<(DR.wingUntil||0))){const d=Math.hypot(DR.x-playerState.position.x,DR.z-playerState.position.z);
-  v=DR.riding?.16+.1*Math.min(1,DR.speed/15):.22*Math.max(0,1-d/70)}
+ if(DR.pivot&&!muted){
+  const air=DR.y>gF(DR.x,DR.z)+1.2;   /* flapping in the air (even hovering or rising straight up) always has sound */
+  if(DR.speed>1.5||air||t<(DR.wingUntil||0)){const d=Math.hypot(DR.x-playerState.position.x,DR.z-playerState.position.z);
+   v=DR.riding?.18+.12*Math.min(1,DR.speed/15):.25*Math.max(0,1-d/80)}}
  wingA.volume=Math.max(0,Math.min(1,wingA.volume+(v-wingA.volume)*Math.min(1,dt*4)));
- if(v>.01){if(wingA.paused&&performance.now()-(wingA._try||0)>1000){wingA._try=performance.now();wingA.play().catch(()=>{})}}
+ if(v>.01){if(wingA.paused&&performance.now()-(wingA._try||0)>400){wingA._try=performance.now();wingA.play().catch(()=>{})}}
  else if(!wingA.paused&&wingA.volume<.01)wingA.pause()}
 function build(){root=new THREE.Group();root.userData.dyn=true;worldScene.add(root);island();cloudRing();buildCastle();meadow();if(window.SKY_SCAN_CASTLE)loadCastle();stairs();loadDragon()}
 const _i=initWorldOnce;initWorldOnce=function(){_i();if(!done&&worldInitialized){done=true;try{build()}catch(e){console.error('sky',e)}}};
