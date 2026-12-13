@@ -24,3 +24,9 @@ Character limbs (R15 style)
 Extra characters (Furry, Sweater Girl, Fox Boy)
 - python3 web/add_skins.py worker/public/index.html   (run once after build.py / add_limbs.py)
 - models: worker/public/skin_*.glb, credits: worker/public/CREDITS.txt (CC-BY, keep them)
+
+Offline cache
+- worker/public/sw.js saves the page, models, sounds and images on the device after the first download and opens from that copy.
+  Every start each file is re-checked in the background (304 = nothing downloaded); changed files are replaced, deleted files are removed,
+  and a "New update downloaded - Reload" bar appears when the page itself changed. /api/ and /ws/ are never cached.
+- python3 web/add_sw.py worker/public/index.html registers it.
