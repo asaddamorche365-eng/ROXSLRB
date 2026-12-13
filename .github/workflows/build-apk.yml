@@ -59,8 +59,21 @@ jobs:
       - name: Native code (immersive fullscreen + auto-update of game files)
         run: |
           D=android/app/src/main/java/com/roxslob/game
-          cp MainActivity.java OtaUpdater.java $D/
+          cp MainActivity.java OtaUpdater.java ApkUpdater.java $D/
           sed -i "s#__SERVER__#$GAME_URL#" $D/OtaUpdater.java
+          REL="https://github.com/${{ github.repository }}/releases/download/latest"
+          sed -i "s#__VERSION_URL__#$REL/version.json#" $D/ApkUpdater.java
+          # FileProvider so the installer can read the downloaded APK
+          mkdir -p android/app/src/main/res/xml
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<paths><cache-path name="apk" path="apk/" /></paths>\n' > android/app/src/main/res/xml/apk_paths.xml
+          python3 - <<'PY2'
+          import pathlib
+          m=pathlib.Path('android/app/src/main/AndroidManifest.xml'); t=m.read_text()
+          t=t.replace('</application>','''<provider android:name="androidx.core.content.FileProvider" android:authorities="com.roxslob.game.apkprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apk_paths" /></provider>
+              </application>''',1)
+          t=t.replace('</manifest>','    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>',1)
+          m.write_text(t)
+          PY2
           grep -n 'SERVER =' $D/OtaUpdater.java
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
       - name: Use persistent signing key (so new APK installs over the old one)
@@ -80,5 +93,7 @@ jobs:
         working-directory: app
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          REL="https://github.com/${{ github.repository }}/releases/download/latest"
+          printf '{"versionCode":%s,"versionName":"build %s","url":"%s/ROXSLOB.apk","notes":""}' "${{ github.run_number }}" "${{ github.run_number }}" "$REL" > version.json
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest ROXSLOB.apk --title "ROXSLOB Android APK (latest)" --notes "Install this APK. All game files are inside the app (works offline, no re-download). When the game changes on the server, only the changed files are downloaded in the background."
+          gh release create latest ROXSLOB.apk version.json --title "ROXSLOB Android APK (latest)" --notes "Install this APK. All game files are inside the app (works offline, no re-download). When the game changes on the server, only the changed files are downloaded in the background."

@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
       }
     });
     OtaUpdater.start(this);   // background: fetch tiny manifest, download only changed files
+    ApkUpdater.check(this);   // new APK? ask, download inside the app, install
   }
 
   // If an updated game folder fails to finish loading twice in a row, drop it and use the copy inside the APK.
