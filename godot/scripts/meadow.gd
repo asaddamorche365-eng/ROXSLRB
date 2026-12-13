@@ -43,6 +43,7 @@ func _process(delta: float) -> void:
 		var a: float = f["phase"] + clock * f["speed"]
 		var r: float = f["r"] + sin(clock * 0.7 + f["phase"]) * 1.0
 		var at := Vector3(cos(a) * r, f["y"] + sin(clock * 2.3 + f["phase"]) * 0.25, sin(a) * r)
+		at += global_position   # 11.1: the chunk has an offset
 		node.look_at_from_position(at, at + Vector3(-sin(a) * signf(f["speed"]), 0, cos(a) * signf(f["speed"])))
 		var flap := sin(clock * 16.0 + f["phase"]) * 1.0
 		(node.get_node("WingL") as Node3D).rotation.z = flap

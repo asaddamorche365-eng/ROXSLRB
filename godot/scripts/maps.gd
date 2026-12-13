@@ -7,6 +7,7 @@ extends RefCounted
 #   id      saved in Save "solo_map"
 #   title   shown in the picker and in the map title
 #   color   picker button colour
+#   offset  11.1: where this map's chunk sits in the one open world (maps build relative to their own origin)
 #   script  path of the map script (extends Node3D, has `const SPAWN := Vector3(...)`)
 #   ground  (optional) colour under the horizon of the sky, default green
 #   enabled (optional) false = hidden from the picker (map stays in the project)
@@ -14,10 +15,10 @@ extends RefCounted
 #           Web zones 9 = Skate Plaza, 10 = Luxury Villa; Meadow/Sky Castle use the free web slots 0/1.
 
 const LIST := [
-	{"id": "meadow", "title": "Meadow", "color": "#2fae62", "script": "res://scripts/meadow.gd", "zone": 0},
-	{"id": "sky_castle", "title": "Sky Castle", "color": "#8b5cf6", "script": "res://scripts/sky_castle.gd", "ground": "#a9d8ff", "zone": 1},
-	{"id": "villa", "title": "Luxury Villa", "color": "#e8930c", "script": "res://scripts/villa.gd", "zone": 10},
-	{"id": "skate_plaza", "title": "Skate Plaza", "color": "#14b8a6", "script": "res://scripts/skate_plaza.gd", "zone": 9},
+	{"id": "meadow", "offset": Vector3(0, 0, 0), "title": "Meadow", "color": "#2fae62", "script": "res://scripts/meadow.gd", "zone": 0},
+	{"id": "sky_castle", "offset": Vector3(0, 30, -115), "title": "Sky Castle", "color": "#8b5cf6", "script": "res://scripts/sky_castle.gd", "ground": "#a9d8ff", "zone": 1},
+	{"id": "villa", "offset": Vector3(95, 0, 0), "title": "Luxury Villa", "color": "#e8930c", "script": "res://scripts/villa.gd", "zone": 10},
+	{"id": "skate_plaza", "offset": Vector3(-95, 0, 0), "title": "Skate Plaza", "color": "#14b8a6", "script": "res://scripts/skate_plaza.gd", "zone": 9},
 ]
 
 static func visible_maps() -> Array:
@@ -31,6 +32,9 @@ static func find(id: String) -> Dictionary:
 
 static func ground_color(entry: Dictionary) -> Color:
 	return Color(str(entry.get("ground", "#8fc97c")))
+
+static func offset_of(entry: Dictionary) -> Vector3:
+	return entry.get("offset", Vector3.ZERO)
 
 static func map_script(entry: Dictionary) -> GDScript:
 	return load(str(entry["script"])) as GDScript

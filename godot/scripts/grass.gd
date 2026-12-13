@@ -51,6 +51,7 @@ void fragment() {
 
 var material: ShaderMaterial
 var world: Node
+var lawn := Rect2()
 
 # 9.7: two layers over the whole map, big grass (as before) + small grass (short, denser, lighter),
 # both in the same wind. The mask is built once and shared.
@@ -69,6 +70,7 @@ static func add(map: Node3D, area: Rect2, allowed: Callable) -> void:
 		g.call("setup", area, tex, small)
 
 func setup(area: Rect2, tex: Texture2D, small: bool) -> void:
+	lawn = area
 	var low := Graphics.is_low()
 	var size := (22.0 if low else 30.0) if not small else (14.0 if low else 18.0)
 	var count := (5500 if low else 14000) if not small else (3500 if low else 9000)
@@ -128,4 +130,7 @@ func _process(_delta: float) -> void:
 	var ahead := player.global_position - camera.global_position
 	ahead.y = 0.0
 	var c := player.global_position + ahead.limit_length(4.0)
-	material.set_shader_parameter("center", Vector2(c.x, c.z))
+	var local := to_local(c)   # 11.1: the mask and tufts are in chunk space
+	# 11.1: only draw the grass of the chunk I am on (each lawn is ~23k tufts)
+	visible = lawn.grow(16.0).has_point(Vector2(local.x, local.z)) and absf(local.y) < 14.0
+	material.set_shader_parameter("center", Vector2(local.x, local.z))

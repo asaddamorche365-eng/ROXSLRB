@@ -74,7 +74,7 @@ Legend: [ ] todo, [x] done
 
 ## Step 11 - One open world (requested by user: all maps in ONE world, not separate)
 Same idea as the web version (web/plaza_villa.js places Plaza/Villa at offsets, TELEPORT_ZONES). Players walk or teleport between Meadow, Sky Castle, Villa, Skate Plaza in the same world and see each other everywhere.
-- [ ] 11.1 World layout: each map becomes a chunk node placed at its own offset (maps.gd gets `offset`), shared ground/sky/lighting, map scripts built relative to their chunk
+- [x] 11.1 World layout: each map becomes a chunk node placed at its own offset (maps.gd gets `offset`), shared ground/sky/lighting, map scripts built relative to their chunk
 - [ ] 11.2 Streaming for phones: build a chunk only when the player is near, free it when far (keep FPS/memory of the low-end profile); loading hint at chunk edges
 - [ ] 11.3 Travel: roads/paths between chunks + zone teleport menu (Solo Play and Join Map enter this one world, optional spawn zone)
 - [ ] 11.4 Multiplayer in the open world: room = whole world, positions are world coordinates, interest radius so only nearby players are sent/drawn

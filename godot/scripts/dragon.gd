@@ -107,7 +107,7 @@ func _load_model() -> void:
 	for b in toes:
 		low = minf(low, (skel.global_transform * skel.get_bone_global_pose(b).origin).y)
 	if low < 1.0e8:
-		model.position.y -= low
+		model.position.y -= low - global_position.y   # 11.1: x/y/z are chunk coordinates
 	for side in ["L", "R"]:
 		var u := _bone("Bip01_%s_UpperArm" % side)
 		var f := _bone("Bip01_%s_Forearm" % side)
@@ -188,7 +188,7 @@ func _place() -> void:
 	pivot.rotation = Vector3(0.0, yaw, 0.0)
 
 func _blocked_ray(from: Vector3, to: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(from, to)
+	var q := PhysicsRayQueryParameters3D.create(to_global(from), to_global(to))
 	if world and world.get("player"):
 		q.exclude = [(world.get("player") as CollisionObject3D).get_rid()]
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
@@ -256,7 +256,7 @@ func _find_world() -> void:
 func _near() -> bool:
 	if world == null:
 		return false
-	var p: Vector3 = (world.get("player") as Node3D).position
+	var p: Vector3 = to_local((world.get("player") as Node3D).global_position)
 	return Vector2(p.x - x, p.z - z).length() < RIDE_RANGE and absf(p.y - y) < 4.0
 
 func _air() -> bool:
@@ -289,7 +289,7 @@ func _toggle_ride() -> void:
 			if Vector2(c.x, c.z).length() < (island_r - 4.0) * UNIT and not _blocked_ray(Vector3(x, 1.0, z), c + Vector3(0, 0.7, 0)):
 				spot = c
 				break
-		player.position = spot
+		player.position = to_global(spot)
 		player.velocity = Vector3.ZERO
 
 func _process(delta: float) -> void:
@@ -379,7 +379,7 @@ func _process(delta: float) -> void:
 		for b in toes:
 			lo = minf(lo, (skel.global_transform * skel.get_bone_global_pose(b).origin).y)
 		if vy < 0.5 * UNIT and lo < 1.0e8 and f > -500.0:
-			var e := f - lo
+			var e := f - (lo - global_position.y)
 			y += e * minf(1.0, delta * 8.0) if snapped else e
 			snapped = true
 			pivot.position.y = y
@@ -413,7 +413,7 @@ func _sound(delta: float) -> void:
 		if riding:
 			vol = 0.16 + 0.1 * minf(1.0, speed / (15.0 * UNIT))
 		elif world:
-			var p: Vector3 = (world.get("player") as Node3D).position
+			var p: Vector3 = to_local((world.get("player") as Node3D).global_position)
 			vol = 0.22 * maxf(0.0, 1.0 - Vector2(p.x - x, p.z - z).length() / (70.0 * UNIT))
 		want = linear_to_db(maxf(vol * near, 0.0001))
 	sound.volume_db = lerpf(sound.volume_db, want, minf(1.0, delta * 4.0))

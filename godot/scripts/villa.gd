@@ -39,7 +39,7 @@ func _process(delta: float) -> void:
 	if world_player == null:
 		world_player = get_parent().get("player") as Node3D
 	if world_player != null and roof != null:
-		var p := world_player.position / UNIT
+		var p := to_local(world_player.global_position) / UNIT
 		roof.visible = not (absf(p.x) < 36.0 and absf(p.z) < 22.0)
 
 # ---------------------------------------------------------------- materials

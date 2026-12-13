@@ -21,13 +21,25 @@ func _make_title() -> String:
 		return "%s  (code %s)" % [str(Live.room_info.get("name", "Live map")), Live.room_id]
 	return "Solo Play - " + str(entry["title"])
 
-func _init() -> void:
-	ground_color = Maps.ground_color(entry)   # e.g. no green below a floating island
+# 11.1 - one open world: every map is a chunk (direct child of the world) at its own offset, under one
+# sky and one sun, over one shared ground. The picked / joined map only decides where I start.
+var chunks := {}   # map id -> chunk node
 
 func _build_map() -> void:
-	var script := Maps.map_script(entry)
-	spawn = Maps.spawn_of(script)
-	add_child(script.new())
+	_shared_ground()
+	for e in Maps.visible_maps():
+		var script := Maps.map_script(e)
+		var chunk: Node3D = script.new()
+		chunk.name = str(e["id"])
+		chunk.position = Maps.offset_of(e)
+		if e["id"] == entry["id"]:
+			spawn = chunk.position + Maps.spawn_of(script)
+		chunks[e["id"]] = chunk
+		add_child(chunk)
+
+# Just under the maps' own floors (their tops are at y = 0).
+func _shared_ground() -> void:
+	_block(Vector3(400, 1, 320), Vector3(0, -0.58, -40), Color("#426b24"))
 
 func _ready() -> void:
 	super._ready()
