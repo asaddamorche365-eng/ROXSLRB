@@ -13,6 +13,7 @@ var character: Node3D
 var move := Vector2.ZERO   # x = right, y = forward, length 0..1
 var camera_yaw := 0.0
 var jump_held := false
+var locked := false   # 9.4 - partner act playing (social.gd): no walking / jumping
 
 func _ready() -> void:
 	var shape := CapsuleShape3D.new()
@@ -32,18 +33,20 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var forward := Vector3(sin(camera_yaw), 0, cos(camera_yaw))
 	var right := forward.cross(Vector3.UP)
-	var direction := (forward * move.y + right * move.x).limit_length(1.0)
+	var stick := Vector2.ZERO if locked else move
+	var jumping := jump_held and not locked
+	var direction := (forward * stick.y + right * stick.x).limit_length(1.0)
 	velocity.x = direction.x * SPEED
 	velocity.z = direction.z * SPEED
-	if direction.length() > 0.1:
+	if direction.length() > 0.1 and not locked:
 		var target := atan2(direction.x, direction.z)
 		character.rotation.y = lerp_angle(character.rotation.y, target, minf(1.0, delta * TURN_RATE))
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	elif jump_held:
+	elif jumping:
 		velocity.y = JUMP_SPEED
 	move_and_slide()
-	if move.length() > 0.25 or jump_held:
+	if stick.length() > 0.25 or jumping:
 		character.stop_emote()
 	var speed := Vector2(get_real_velocity().x, get_real_velocity().z).length() / SPEED
 	character.animate(minf(speed, 1.0), not is_on_floor(), delta)

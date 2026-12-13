@@ -4,6 +4,7 @@ extends Node3D
 
 const Blocky := preload("res://scripts/blocky.gd")
 const Emotes := preload("res://scripts/emotes.gd")
+const Acts := preload("res://scripts/acts.gd")
 
 # "default" is built in code (blocky.gd); it is the only one with changeable hair.
 const SKINS := {
@@ -22,6 +23,10 @@ var clock := 0.0
 var emote_id := ""
 var seated := false   # 7.4 - sitting astride the dragon
 var emote_time := 0.0
+var act_type := ""    # 9.4 - partner act (kiss/shy/kick/fall) playing; stays set until stop_act()
+var act_time := 0.0
+var _act_done := {}
+var _dizzy: Node3D
 var music: AudioStreamPlayer
 var rest := {}   # rest positions of the "Classic" parts
 var look := {}   # gender, hair, hair_color, skin_color, outfit_color, body, makeup
@@ -71,6 +76,9 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	if model == null:
 		return
 	clock += delta
+	if act_type != "":
+		_play_act(delta)
+		return
 	if emote_id != "":
 		_play_emote(delta)
 		return
@@ -102,7 +110,7 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 
 # Step 5.3 - emotes. animate() plays them; moving or jumping stops them (player.gd).
 func start_emote(id: String) -> void:
-	if not Emotes.has(id):
+	if not Emotes.has(id) or act_type != "":
 		return
 	stop_emote()
 	emote_id = id
@@ -123,6 +131,9 @@ func stop_emote() -> void:
 	emote_id = ""
 	if music:
 		music.stop()
+	_reset_pose()
+
+func _reset_pose() -> void:
 	pose = {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 	if skin_id == "default" and model:
 		for part in Emotes.PARTS:
@@ -143,6 +154,92 @@ func _play_emote(delta: float) -> void:
 	if skin_id != "default":
 		_pose_bones(frame)
 		return
+	_apply_frame(frame)
+
+# 9.4 - partner acts. start_act() is called by social.gd (me) and remote_player.gd (state field "ac").
+func start_act(type: String) -> void:
+	if not Acts.has(type):
+		return
+	stop_emote()
+	act_type = type
+	act_time = 0.0
+	_act_done = {}
+
+func stop_act() -> void:
+	if act_type == "":
+		return
+	act_type = ""
+	rotation.x = 0.0
+	position.y = 0.0
+	_set_dizzy(false)
+	_reset_pose()
+
+func _play_act(delta: float) -> void:
+	act_time += delta
+	var ms := act_time * 1000.0
+	var a := Acts.sample(act_type, minf(ms, Acts.duration(act_type) * 1000.0))
+	model.rotation.x = 0.0
+	if skin_id != "default":
+		_pose_bones(a["frame"])
+	else:
+		_apply_frame(a["frame"])
+	rotation.x = a["flip"]
+	position.y = a["lift"]
+	_set_dizzy(a["dizzy"])
+	if act_type == "kiss":
+		if ms > 1700.0 and not _act_done.has("h1"):
+			_act_done["h1"] = true
+			_hearts(3)
+		if ms > 2900.0 and not _act_done.has("h2"):
+			_act_done["h2"] = true
+			_hearts(4)
+
+# floating hearts above the head
+func _hearts(n: int) -> void:
+	for i in n:
+		var l := Label3D.new()
+		l.text = "♥"
+		l.modulate = Color(1.0, 0.3, 0.5)
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.pixel_size = 0.006
+		l.font_size = 64
+		l.outline_size = 8
+		l.position = Vector3(randf_range(-0.5, 0.5), 2.0 + randf_range(0.0, 0.3), randf_range(0.3, 0.9))
+		add_child(l)
+		var tw := l.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(l, "position:y", l.position.y + 1.4, 1.6).set_delay(i * 0.18)
+		tw.tween_property(l, "modulate:a", 0.0, 0.5).set_delay(1.1 + i * 0.18)
+		tw.chain().tween_callback(l.queue_free)
+
+# orbiting stars over the head while dizzy
+func _set_dizzy(on: bool) -> void:
+	if not on:
+		if _dizzy:
+			_dizzy.queue_free()
+			_dizzy = null
+		return
+	if _dizzy == null:
+		_dizzy = Node3D.new()
+		_dizzy.position.y = 2.15
+		for i in 5:
+			var m := MeshInstance3D.new()
+			var s := SphereMesh.new()
+			s.radius = 0.07
+			s.height = 0.14
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color("#fde047")
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			s.material = mat
+			m.mesh = s
+			var ang := TAU * i / 5.0
+			m.position = Vector3(cos(ang) * 0.5, sin(i * 2.0) * 0.05, sin(ang) * 0.5)
+			_dizzy.add_child(m)
+		add_child(_dizzy)
+	_dizzy.rotation = Vector3(-rotation.x, _dizzy.rotation.y + 0.18, 0.0)   # stay level while the body lies down
+
+func _apply_frame(frame: Array) -> void:
 	# every part turns with the torso, the head around the neck (same maths as the web game)
 	var torso_turn: Quaternion = frame[0][0]
 	var torso_move: Vector3 = frame[0][1]

@@ -34,6 +34,7 @@ func _physics_process(delta: float) -> void:
 		"air": not player.is_on_floor() and not ch.seated,
 		"sd": ch.seated,
 		"em": ch.emote_id,
+		"ac": ch.act_type,   # 9.4 partner act (kiss/shy/kick/fall), so the others play the same pose
 	}
 	if _since_look >= LOOK_EVERY:
 		var user: Dictionary = Save.get_value("user", {})
@@ -53,6 +54,12 @@ func _on_state(id: String, st: Dictionary) -> void:
 		r.viewer = player
 		remotes[id] = r
 	(r as Node3D).call("apply_state", st)
+
+# 9.4 - someone's chat line: speech bubble over their head
+func say(id: String, text: String) -> void:
+	var r = remotes.get(id)
+	if r and is_instance_valid(r):
+		r.call("say", text)
 
 func _on_left(id: String) -> void:
 	var r = remotes.get(id)

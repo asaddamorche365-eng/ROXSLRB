@@ -8,6 +8,7 @@ const EmoteMenu := preload("res://ui/emote_menu.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const MapMenu := preload("res://ui/map_menu.gd")
 const NetSync := preload("res://scripts/net_sync.gd")
+const Social := preload("res://scripts/social.gd")
 const SIZE := 60.0
 
 var spawn := Vector3.ZERO   # maps set this in _build_map()
@@ -18,6 +19,8 @@ var controls: Control
 var fps: Label
 var players_label: Label   # 8.3: players in the live map
 var bubble: Label3D
+var map_menu: Control
+var net_sync: Node
 
 func _ready() -> void:
 	Graphics.apply(get_viewport())
@@ -34,9 +37,14 @@ func _ready() -> void:
 	camera.snap()
 	camera.make_current()
 	player.character.rotation.y = PI
-	var net_sync := NetSync.new()   # 8.2: sends my state / shows other players while Live is connected
+	net_sync = NetSync.new()   # 8.2: sends my state / shows other players while Live is connected
 	net_sync.player = player
 	add_child(net_sync)
+	var social := Social.new()   # 9.4: kiss / shy / kick with the nearest player
+	social.player = player
+	social.net_sync = net_sync
+	add_child(social)
+	Live.chat_received.connect(_on_live_chat)   # 9.4
 
 	var ui := CanvasLayer.new()
 	add_child(ui)
@@ -47,7 +55,7 @@ func _ready() -> void:
 	ui.add_child(emotes)
 	emotes.picked.connect(player.character.start_emote)
 	emotes.stopped.connect(player.character.stop_emote)
-	var map_menu := MapMenu.new()
+	map_menu = MapMenu.new()
 	ui.add_child(map_menu)
 	map_menu.exit_requested.connect(func(): get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
 	map_menu.paused_changed.connect(func(open: bool):
@@ -57,7 +65,8 @@ func _ready() -> void:
 		var user: Dictionary = Save.get_value("user", {})
 		var who := str(user.get("username", "me"))
 		map_menu.add_line(who, text)
-		_bubble(text))
+		_bubble(text)
+		Live.send_chat(text))   # 9.4: no-op when not in a live map
 	fps = Label.new()
 	fps.position = Vector2(336, 42)
 	fps.add_theme_font_size_override("font_size", 22)
@@ -67,6 +76,13 @@ func _ready() -> void:
 	players_label.add_theme_font_size_override("font_size", 22)
 	players_label.visible = false
 	ui.add_child(players_label)
+
+# 9.4 - a chat line from another player: log + speech bubble over their head
+func _on_live_chat(id: String, who: String, text: String) -> void:
+	if id == Live.my_id:
+		return
+	map_menu.add_line(who, text)
+	net_sync.say(id, text)
 
 func _process(_delta: float) -> void:
 	fps.text = "%d FPS%s" % [Engine.get_frames_per_second(), " (low)" if Graphics.is_low() else ""]

@@ -65,12 +65,40 @@ func apply_state(st: Dictionary) -> void:
 		snaps.pop_front()
 	air = bool(st.get("air", false))
 	character.seated = bool(st.get("sd", false))
+	var ac := str(st.get("ac", ""))   # 9.4 partner act
+	if ac != character.act_type:
+		if ac == "":
+			character.stop_act()
+		else:
+			character.start_act(ac)
 	var em := str(st.get("em", ""))
-	if em != character.emote_id:
+	if ac == "" and em != character.emote_id:
 		if em == "":
 			character.stop_emote()
 		else:
 			character.start_emote(em)
+
+# 9.4 - chat bubble over the head for 6 s
+var bubble: Label3D
+
+func say(text: String) -> void:
+	if bubble == null:
+		bubble = Label3D.new()
+		bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		bubble.no_depth_test = true
+		bubble.pixel_size = 0.004
+		bubble.font_size = 44
+		bubble.outline_size = 14
+		bubble.width = 700
+		bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bubble.position = Vector3(0, 2.55, 0)   # above the name tag
+		add_child(bubble)
+	bubble.text = text
+	bubble.visible = true
+	bubble.set_meta("until", Time.get_ticks_msec() + 6000)
+	get_tree().create_timer(6.05).timeout.connect(func():
+		if bubble and Time.get_ticks_msec() >= int(bubble.get_meta("until", 0)):
+			bubble.visible = false)
 
 func _process(delta: float) -> void:
 	if snaps.is_empty():
