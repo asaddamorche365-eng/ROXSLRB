@@ -4,6 +4,7 @@ extends Node3D
 const Player := preload("res://scripts/player.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const TouchControls := preload("res://ui/touch_controls.gd")
+const EmoteMenu := preload("res://ui/emote_menu.gd")
 const SIZE := 60.0
 
 var player: CharacterBody3D
@@ -35,6 +36,10 @@ func _ready() -> void:
 	controls = TouchControls.new()
 	ui.add_child(controls)
 	controls.camera_drag.connect(camera.turn)
+	var emotes := EmoteMenu.new()
+	ui.add_child(emotes)
+	emotes.picked.connect(player.character.start_emote)
+	emotes.stopped.connect(player.character.stop_emote)
 	var back := Button.new()
 	back.text = "Exit"
 	back.focus_mode = Control.FOCUS_NONE

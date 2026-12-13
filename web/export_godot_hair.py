@@ -35,6 +35,13 @@ for key, d in data.items():
 limbs = (root / 'web/limbs_data.js').read_text(encoding='utf-8').strip()
 (av_dir / 'limbs.json').write_text(limbs[limbs.index('=') + 1:].rstrip(';'))
 
+# emote animations (6 parts x [quat xyzw, pos] int16 per frame), without the icons
+a = html.index('const DATA=[{"id":"take_l"') + len('const DATA=')
+emotes = json.JSONDecoder().raw_decode(html[a:])[0]
+for em in emotes:
+    em.pop('i', None)
+(av_dir / 'emotes.json').write_text(json.dumps(emotes, separators=(',', ':')))
+
 # 2. girl's procedural default hair + face / torso prints, produced by the web code itself
 p0 = html.index('/* ===== Default hair: white-pink long waves')
 build = html[p0:html.index('/* ===== Characters + Guns', p0)]

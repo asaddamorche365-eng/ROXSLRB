@@ -107,12 +107,16 @@ static func _face(head: Node3D, look: Dictionary, female: bool) -> void:
 static func bend(root: Node3D) -> void:
 	for side in ["L", "R"]:
 		var arm := root.get_node("Arm" + side) as Node3D
-		(arm.get_node("Elbow") as Node3D).rotation.x = -minf(0.5, absf(arm.rotation.x) * 0.2)
+		(arm.get_node("Elbow") as Node3D).rotation.x = -minf(0.5, absf(_swing(arm)) * 0.2)
 		var leg := root.get_node("Leg" + side) as Node3D
-		var r := leg.rotation.x
+		var r := _swing(leg)
 		var knee := leg.get_node("Knee") as Node3D
 		knee.rotation.x = minf(1.5, -r * 0.85) if r < 0.0 else minf(1.2, r * 0.6)
 		(knee.get_node("Ankle") as Node3D).rotation.x = -knee.rotation.x * 0.45
+
+# Forward / back angle of a joint, read the same way as the web game (XYZ order).
+static func _swing(joint: Node3D) -> float:
+	return joint.basis.get_euler(EULER_ORDER_XYZ).x
 
 # One baked limb mesh (int16 / 4000); the left side (sx < 0) is its mirror image.
 static func _limb(parent: Node3D, d: Dictionary, sx: int, mat: StandardMaterial3D) -> void:

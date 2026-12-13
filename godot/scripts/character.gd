@@ -3,6 +3,7 @@ extends Node3D
 # Same ids as the web version (web/skins.js, state field "ch"). Add this node to the tree before set_skin().
 
 const Blocky := preload("res://scripts/blocky.gd")
+const Emotes := preload("res://scripts/emotes.gd")
 
 # "default" is built in code (blocky.gd); it is the only one with changeable hair.
 const SKINS := {
@@ -18,6 +19,10 @@ var model: Node3D
 var pose := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 var walk_phase := 0.0
 var clock := 0.0
+var emote_id := ""
+var emote_time := 0.0
+var music: AudioStreamPlayer
+var rest := {}   # rest positions of the "Classic" parts
 var look := {}   # gender, hair, hair_color, skin_color, outfit_color, body, makeup
 
 # The chosen skin is kept on the phone (the server avatar has no skin field).
@@ -65,6 +70,9 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	if model == null:
 		return
 	clock += delta
+	if emote_id != "":
+		_play_emote(delta)
+		return
 	var want := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 	var bob := 0.0
 	if airborne:
@@ -89,28 +97,90 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	else:
 		_pose_bones()
 
+# Step 5.3 - emotes. animate() plays them; moving or jumping stops them (player.gd).
+func start_emote(id: String) -> void:
+	if not Emotes.has(id):
+		return
+	stop_emote()
+	emote_id = id
+	emote_time = 0.0
+	if Emotes.SONGS.has(id):
+		if music == null:
+			music = AudioStreamPlayer.new()
+			add_child(music)
+		var stream := load("res://assets/sounds/" + Emotes.SONGS[id][0]) as AudioStreamMP3
+		stream.loop = true
+		music.stream = stream
+		music.volume_db = linear_to_db(Emotes.SONGS[id][1])
+		music.play()
+
+func stop_emote() -> void:
+	if emote_id == "":
+		return
+	emote_id = ""
+	if music:
+		music.stop()
+	pose = {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
+	if skin_id == "default" and model:
+		for part in Emotes.PARTS:
+			var node := model.get_node(part) as Node3D
+			node.position = rest[part]
+			node.quaternion = Quaternion.IDENTITY
+
+func _play_emote(delta: float) -> void:
+	emote_time += delta
+	var e := Emotes.info(emote_id)
+	if not e["loop"] and emote_time >= e["d"]:
+		stop_emote()
+		return
+	var frame := Emotes.sample(emote_id, emote_time, minf(1.0, emote_time / 0.22))
+	model.rotation.x = 0.0
+	if skin_id != "default":
+		_pose_bones(frame)
+		return
+	# every part turns with the torso, the head around the neck (same maths as the web game)
+	var torso_turn: Quaternion = frame[0][0]
+	var torso_move: Vector3 = frame[0][1]
+	var origin: Vector3 = rest["Torso"]
+	var torso := model.get_node("Torso") as Node3D
+	torso.position = origin + torso_move
+	torso.quaternion = torso_turn
+	for n in range(1, Emotes.PARTS.size()):
+		var turn: Quaternion = frame[n][0]
+		var at: Vector3 = rest[Emotes.PARTS[n]]
+		var joint := Vector3(0, 3.72, 0) if Emotes.PARTS[n] == "Head" else at
+		var node := model.get_node(Emotes.PARTS[n]) as Node3D
+		node.position = torso_turn * (turn * (at - joint) + joint + frame[n][1] - origin) + origin + torso_move
+		node.quaternion = torso_turn * turn
+
 # The .glb skins face the same way; their "L" bones are on +x (our "r" side).
-func _pose_bones() -> void:
+func _pose_bones(frame: Array = []) -> void:
 	var down := 1.45 if skin_id == "furry" else 0.0
 	for s in model.find_children("*", "Skeleton3D", true, false):
 		var skeleton := s as Skeleton3D
-		for item in [["armL", "arm_r", -down], ["armR", "arm_l", down], ["legL", "leg_r", 0.0], ["legR", "leg_l", 0.0]]:
+		# bone, walk pose, emote part, T-pose correction
+		for item in [["armL", "arm_r", 3, -down], ["armR", "arm_l", 2, down], ["legL", "leg_r", 5, 0.0], ["legR", "leg_l", 4, 0.0]]:
 			var bone := skeleton.find_bone(item[0])
 			if bone >= 0:
-				var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
-				skeleton.set_bone_pose_rotation(bone, rest * Quaternion(Vector3.RIGHT, pose[item[1]]) * Quaternion(Vector3.BACK, item[2]))
+				var base := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+				var turn: Quaternion = Quaternion(Vector3.RIGHT, pose[item[1]]) if frame.is_empty() else frame[item[2]][0]
+				skeleton.set_bone_pose_rotation(bone, base * turn * Quaternion(Vector3.BACK, item[3]))
 		var tail := skeleton.find_bone("tail")
 		if tail >= 0:
-			var rest := skeleton.get_bone_rest(tail).basis.get_rotation_quaternion()
-			skeleton.set_bone_pose_rotation(tail, rest * Quaternion(Vector3.UP, 0.22 * sin(clock * 2.6)))
+			var base := skeleton.get_bone_rest(tail).basis.get_rotation_quaternion()
+			skeleton.set_bone_pose_rotation(tail, base * Quaternion(Vector3.UP, 0.22 * sin(clock * 2.6)))
 
 func _rebuild() -> void:
+	stop_emote()
 	if model:
 		remove_child(model)
 		model.queue_free()
 		model = null
 	if skin_id == "default":
 		model = Blocky.build(look)
+		rest.clear()
+		for part in Emotes.PARTS:
+			rest[part] = (model.get_node(part) as Node3D).position
 		var tall := clampf(float(look.get("body", {}).get("height", 1.0)), 0.9, 1.1)
 		model.scale = Vector3.ONE * (tall * HEIGHT / Blocky.UNITS_TALL)
 		add_child(model)
@@ -144,5 +214,5 @@ func _lower_arms(angle: float) -> void:
 		for pair in [["armL", -angle], ["armR", angle]]:
 			var bone := skeleton.find_bone(pair[0])
 			if bone >= 0:
-				var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
-				skeleton.set_bone_pose_rotation(bone, rest * Quaternion(Vector3.BACK, pair[1]))
+				var base := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+				skeleton.set_bone_pose_rotation(bone, base * Quaternion(Vector3.BACK, pair[1]))
