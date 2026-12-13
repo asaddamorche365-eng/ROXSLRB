@@ -20,6 +20,7 @@ const LIST := [
 	{"id": "sky_castle", "radius": 40.0, "offset": Vector3(-43, 29.2, -37), "title": "Sky Castle", "color": "#8b5cf6", "script": "res://scripts/sky_castle.gd", "ground": "#a9d8ff", "zone": 1},
 	{"id": "villa", "radius": 34.0, "offset": Vector3(-43.5, 0.012, -59), "title": "Luxury Villa", "color": "#e8930c", "script": "res://scripts/villa.gd", "zone": 10},
 	{"id": "skate_plaza", "radius": 30.0, "offset": Vector3(-10.6, 0.006, -147), "title": "Skate Plaza", "color": "#14b8a6", "script": "res://scripts/skate_plaza.gd", "zone": 9},
+	{"id": "boom_park", "radius": 70.0, "offset": Vector3(-10.6, 0, -255), "title": "Boom Skate Park", "color": "#ef4444", "script": "res://maps/boom_park/boom_park.gd", "zone": 4},
 ]
 
 static func visible_maps() -> Array:

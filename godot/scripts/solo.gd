@@ -38,11 +38,33 @@ func _build_map() -> void:
 	add_child(Roads.new())
 
 # Just under the maps' own floors (their tops are at y = 0).
+const GROUND := Rect2(-150, -340, 260, 430)   # x, z
+# 13.2: Boom Park has a bowl that goes below y = 0, so the shared ground is open under it
+const BOWL := Rect2(-2.6, -241.0, 13.5, 6.5)
+
 func _shared_ground() -> void:
-	_block(Vector3(260, 1, 320), Vector3(-20, -0.53, -70), Color("#426b24"))
+	var g := GROUND
+	var h := BOWL
+	for r: Rect2 in [Rect2(g.position.x, g.position.y, g.size.x, h.position.y - g.position.y),
+			Rect2(g.position.x, h.end.y, g.size.x, g.end.y - h.end.y),
+			Rect2(g.position.x, h.position.y, h.position.x - g.position.x, h.size.y),
+			Rect2(h.end.x, h.position.y, g.end.x - h.end.x, h.size.y)]:
+		var c := r.get_center()
+		_block(Vector3(r.size.x, 1, r.size.y), Vector3(c.x, -0.53, c.y), Color("#426b24"))
+	var mid := g.get_center()
 	for side in [-1, 1]:   # invisible walls round the whole world only
-		_block(Vector3(1, 90, 320), Vector3(-20 + side * 130.5, 45, -70), Color.TRANSPARENT)
-		_block(Vector3(260, 90, 1), Vector3(-20, 45, -70 + side * 160.5), Color.TRANSPARENT)
+		_block(Vector3(1, 90, g.size.y), Vector3(mid.x + side * (g.size.x + 1) / 2.0, 45, mid.y), Color.TRANSPARENT)
+		_block(Vector3(g.size.x, 90, 1), Vector3(mid.x, 45, mid.y + side * (g.size.y + 1) / 2.0), Color.TRANSPARENT)
+
+# 11.5 / 13.2 - steeper floors only inside a skate map (ramps are up to about 56 degrees). One place
+# decides, so two loaded maps cannot overwrite each other.
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	var steep := false
+	for chunk in streamer.chunks.values():
+		if chunk.has_method("is_steep") and chunk.is_steep(player.global_position):
+			steep = true
+	player.floor_max_angle = deg_to_rad(56.0 if steep else 45.0)
 
 # 11.3 - jump to a map from the pause menu
 func teleport(id: String) -> void:

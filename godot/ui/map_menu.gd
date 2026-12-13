@@ -96,8 +96,8 @@ func _build_travel() -> void:
 	_travel_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_travel_panel.offset_left = -220
 	_travel_panel.offset_right = 220
-	_travel_panel.offset_top = -260
-	_travel_panel.offset_bottom = 260
+	_travel_panel.offset_top = -300
+	_travel_panel.offset_bottom = 300
 	_travel_panel.add_theme_stylebox_override("panel", _box(Color("#14171df5"), 24))
 	_travel_panel.visible = false
 	add_child(_travel_panel)

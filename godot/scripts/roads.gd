@@ -1,12 +1,18 @@
 extends Node3D
 # 11.3 - cobble paths over the shared ground that join the maps (meadow -> villa, meadow -> skate plaza).
+# 13.2: skate plaza -> Boom Park goes round the west side of the plaza and ends on a ramp up to the park
+# floor (the park's south edge is 1.1 m high).
 # World coordinates. on_road() keeps grass and lawn trees off the paths.
 
 const WIDTH := 3.6
 const PATHS := [
 	[Vector2(-4.5, -4.5), Vector2(-20.0, -14.0), Vector2(-43.5, -20.0), Vector2(-43.5, -30.0)],
 	[Vector2(0.0, -6.5), Vector2(-3.0, -40.0), Vector2(-7.0, -90.0), Vector2(-10.6, -112.0), Vector2(-10.6, -128.0)],
+	[Vector2(-10.6, -128.0), Vector2(-26.0, -134.0), Vector2(-26.0, -156.0), Vector2(-19.0, -164.0), Vector2(-19.0, RAMP_FOOT)],
 ]
+const RAMP_FOOT := -179.0
+const RAMP_TOP := -186.8      # just over the park edge
+const RAMP_HEIGHT := 1.1
 
 static func on_road(p: Vector2, margin := 0.3) -> bool:
 	for path in PATHS:
@@ -33,6 +39,31 @@ func _ready() -> void:
 				mi.position = Vector3((a.x + b.x) / 2.0, 0.01, (a.y + b.y) / 2.0)
 				mi.rotation.y = atan2(b.x - a.x, b.y - a.y)
 				add_child(mi)
+	_park_ramp(mat)
+
+# 13.2 - solid slope (and a short landing) from the road up to the Boom Park floor
+func _park_ramp(mat: Material) -> void:
+	var run := RAMP_FOOT - RAMP_TOP
+	var slope := atan2(RAMP_HEIGHT, run)
+	_slab(Vector3(WIDTH, 0.3, Vector2(run, RAMP_HEIGHT).length()), Vector3(-19.0, RAMP_HEIGHT / 2.0 - 0.15 / cos(slope), (RAMP_FOOT + RAMP_TOP) / 2.0), slope, mat)
+	_slab(Vector3(WIDTH, 0.3, 1.2), Vector3(-19.0, RAMP_HEIGHT - 0.15, RAMP_TOP - 0.6), 0.0, mat)
+
+func _slab(size: Vector3, at: Vector3, tilt: float, mat: Material) -> void:
+	var body := StaticBody3D.new()
+	body.position = at
+	body.rotation.x = tilt
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	body.add_child(collider)
+	var box := BoxMesh.new()
+	box.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = box
+	mi.material_override = mat
+	body.add_child(mi)
+	add_child(body)
 
 func _disc(at: Vector2, mat: Material) -> void:
 	var disc := CylinderMesh.new()
