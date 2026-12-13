@@ -78,3 +78,4 @@
 - [done] Plaza boards were NOT spawning (condition used `c.jy===undefined`); fixed. Board rides up the half-pipe ramp, `slopeP` pitch ~0.6 rad (`t12.js`). (At 1 fps headless the board tunnels over the ramp top; at 60 fps the step is ~0.35 so should be fine, but verify on a real device.)
 - [done] Top-down screenshots: no overlap with roads/river/parks; trees cleared inside both plots (`top_villa.png`, `top_plaza.png`).
 - [still open] two-player check, wall-fade visual check at real fps, piano sound, kiss on villa sofas, rebuild with build.py + wrangler deploy, real-device (phone) test of performance (villa adds 3 PointLights + fire light; plaza adds 1).
+- [done] Remote player simulation (`t16.js`): remote avatar with ride tuple ['vseat',i,0,1] is placed on the chair and a seated avatar is visible; seat marked taken for others.
