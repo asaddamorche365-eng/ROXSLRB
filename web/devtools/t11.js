@@ -1,0 +1,22 @@
+const run=require('./run2.js');
+run(async p=>{
+  await p.addStyleTag({content:'[id^=rx-]:not(#rx-style):not(script){display:none!important} .hidden{display:none!important} #error-screen{display:none!important}'});
+  const info=await p.evaluate(()=>{const d=__dbg,A=ROX_ADDON; const i=A.VSEATS.findIndex(s=>s.kind==='stool'&&s.cup); const s=A.VSEATS[i];
+    d.playerState.position.set(s.x,0.5,s.z-3); d.worldState.camYaw=Math.PI+0.5; d.worldState.camPitch=0.25; d.worldState.camDistance=10; return {i,x:s.x,z:s.z};});
+  await p.waitForTimeout(1500);
+  const r1=await p.evaluate(()=>{const n=__dbg.find(); __dbg.toggle(); return {near:n&&n.kind, sit:__dbg.worldState.sit, ride:__dbg.myRide()};});
+  console.log(JSON.stringify(r1));
+  await p.waitForTimeout(2500);
+  const btns=await p.evaluate(()=>[...document.querySelectorAll('.social-btn')].map(b=>b.textContent));
+  console.log('buttons',JSON.stringify(btns));
+  await p.screenshot({path:'/home/claude/work/test/c0.png'});
+  await p.evaluate(()=>{[...document.querySelectorAll('.social-btn')].find(b=>b.textContent.includes('Coffee')).click();});
+  await p.waitForTimeout(2000);
+  console.log(JSON.stringify(await p.evaluate(()=>__dbg.myRide())));
+  await p.screenshot({path:'/home/claude/work/test/c1.png'});
+  await p.waitForTimeout(5500);
+  console.log('after',JSON.stringify(await p.evaluate(()=>__dbg.myRide())));
+  await p.evaluate(()=>__dbg.toggle());
+  await p.waitForTimeout(1500);
+  console.log(JSON.stringify(await p.evaluate(()=>({sit:__dbg.worldState.sit,pos:__dbg.playerState.position.toArray(),hand:!!__dbg.playerState.parts._handCup&&__dbg.playerState.parts._handCup.visible}))));
+},{width:640,height:380});
