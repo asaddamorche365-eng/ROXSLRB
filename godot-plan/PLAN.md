@@ -32,7 +32,7 @@ Legend: [ ] todo, [x] done
 - [x] 4.1 Load skin models + switch skin
 - [x] 4.2 Hair styles (default male hair m1) and colors
 - [x] 4.3 R15-style limbs (upper arm / forearm / thigh / shin) bending
-- [ ] 4.4 Character edit screen + save to server
+- [x] 4.4 Character edit screen + save to server
 
 ## Step 5 - Movement + controls
 - [ ] 5.1 Third-person camera + joystick + jump (touch)

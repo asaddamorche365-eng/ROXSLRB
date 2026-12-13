@@ -4,6 +4,8 @@ extends RefCounted
 
 const Hair := preload("res://scripts/hair.gd")
 const UNITS_TALL := 5.25
+static var _cache := {}   # parsed limb data and built hair, so sliders can rebuild quickly
+
 const HEAD_PROFILE := [Vector2(0.0, -0.62), Vector2(0.32, -0.61), Vector2(0.54, -0.52), Vector2(0.62, -0.32),
 	Vector2(0.63, 0.0), Vector2(0.62, 0.34), Vector2(0.54, 0.52), Vector2(0.32, 0.61), Vector2(0.0, 0.62)]
 
@@ -15,32 +17,41 @@ static func build(look: Dictionary) -> Node3D:
 	var pants := _mat(outfit.darkened(0.25))
 	var shoe := _mat(Hair.color(0x0d0c10))
 	var root := Node3D.new()
+	var body: Dictionary = look.get("body", {})
+	var torso_w := 1.9 * clampf(float(body.get("waist", 1.0)), 0.85, 1.1)
+	var hips := clampf(float(body.get("hips", 1.0)), 0.9, 1.3)
+	var arm_x := torso_w / 2.0 + 0.34
+	var leg_x := clampf(0.48 * hips, 0.43, 0.62)
 
 	var torso := _pivot(root, "Torso", Vector3(0, 2.82, 0))
-	_box(torso, Vector3(1.9, 1.85, 0.95), Vector3.ZERO, cloth)
+	_box(torso, Vector3(torso_w, 1.85, 0.95), Vector3.ZERO, cloth)
+	if 1.9 * hips > torso_w + 0.08:
+		_box(torso, Vector3(1.9 * hips, 0.75, 1.0), Vector3(0, -0.78, 0), cloth)
 	var print_mesh := QuadMesh.new()
-	print_mesh.size = Vector2(1.9, 1.85)
+	print_mesh.size = Vector2(torso_w, 1.85)
 	var print_mat := _mat(Color.WHITE)
 	print_mat.albedo_texture = load("res://assets/avatar/torso_%s.png" % ("f" if female else "m"))
 	print_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_add(torso, print_mesh, Vector3(0, 0, 0.48), print_mat)
 
 	# hip block and belt, closing the gap between the shirt and the rounded thighs
-	_box(torso, Vector3(1.88, 0.5, 0.93), Vector3(0, -0.95, 0), pants)
-	_box(torso, Vector3(1.92, 0.12, 0.97), Vector3(0, -0.7, 0), shoe)
+	_box(torso, Vector3(minf(torso_w, leg_x * 2.0 + 0.9) - 0.02, 0.5, 0.93), Vector3(0, -0.95, 0), pants)
+	_box(torso, Vector3(torso_w + 0.02, 0.12, 0.97), Vector3(0, -0.7, 0), shoe)
 
-	var limbs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/avatar/limbs.json"))
+	if not _cache.has("limbs"):
+		_cache["limbs"] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/avatar/limbs.json"))
+	var limbs: Dictionary = _cache["limbs"]
 	var j: Dictionary = limbs["J"]
 	for sx in [-1, 1]:
 		var side := "L" if sx < 0 else "R"
-		var arm := _pivot(root, "Arm" + side, Vector3(sx * 1.29, 3.65, 0))
+		var arm := _pivot(root, "Arm" + side, Vector3(sx * arm_x, 3.65, 0))
 		_limb(arm, limbs["aU"], sx, skin if female else cloth)
 		var elbow := _pivot(arm, "Elbow", Vector3(0, j["elbow"], 0))
 		_limb(elbow, limbs["aL"], sx, cloth)
 		var wrist := _pivot(elbow, "Wrist", Vector3(0, j["wrist"], 0))
 		_limb(wrist, limbs["aH"], sx, skin)
 
-		var leg := _pivot(root, "Leg" + side, Vector3(sx * 0.48, 1.9, 0))
+		var leg := _pivot(root, "Leg" + side, Vector3(sx * leg_x, 1.9, 0))
 		_limb(leg, limbs["lU"], sx, pants)
 		var knee := _pivot(leg, "Knee", Vector3(0, j["knee"], 0))
 		_limb(knee, limbs["lL"], sx, pants)
@@ -61,14 +72,35 @@ static func build(look: Dictionary) -> Node3D:
 	var skull_mat := skin.duplicate() as StandardMaterial3D
 	skull_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_add(head, _lathe(HEAD_PROFILE, 0.0, TAU, 26, false), Vector3.ZERO, skull_mat)
-	var face_mat := StandardMaterial3D.new()
-	face_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	face_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	face_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	face_mat.albedo_texture = load("res://assets/avatar/face_%s.png" % ("f" if female else "m"))
-	_add(head, _lathe([Vector2(0.636, -0.5), Vector2(0.636, 0.5)], -0.8, 0.8, 24, true), Vector3.ZERO, face_mat)
-	head.add_child(Hair.build(str(look.get("hair", "")), int(look.get("hair_color", 0)), female))
+	_face(head, look, female)
+	var key := "%s|%d|%s" % [look.get("hair", ""), int(look.get("hair_color", 0)), female]
+	if not _cache.has(key):
+		var built := Hair.build(str(look.get("hair", "")), int(look.get("hair_color", 0)), female)
+		_cache[key] = [built.mesh, built.material_override]
+		built.free()
+	_add(head, _cache[key][0], Vector3.ZERO, _cache[key][1])
 	return root
+
+# Face = stacked transparent layers on a curved patch in front of the head.
+static func _face(head: Node3D, look: Dictionary, female: bool) -> void:
+	var makeup: Dictionary = look.get("makeup", {})
+	var lip := int(makeup.get("lip", 0))
+	var shadow := int(makeup.get("shadow", 0))
+	var layers := [["blush", Color(1, 1, 1, clampf(0.5 * float(makeup.get("blush", 1.0)), 0.0, 1.0))]]
+	if shadow:
+		layers.append(["shadow", Hair.color(shadow)])
+	layers.append(["eyes_f" if female else "eyes_m", Color.WHITE])
+	layers.append(["lips", Hair.color(lip)] if lip else ["mouth", Color.WHITE])
+	for i in layers.size():
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.render_priority = i
+		mat.albedo_color = layers[i][1]
+		mat.albedo_texture = load("res://assets/avatar/%s.png" % layers[i][0])
+		var r := 0.636 + 0.0006 * i
+		_add(head, _lathe([Vector2(r, -0.5), Vector2(r, 0.5)], -0.8, 0.8, 24, true), Vector3.ZERO, mat)
 
 # Elbows, knees and ankles follow the shoulder / hip angle (same rules as web/limbs.js).
 # Call every frame after posing ArmL/ArmR/LegL/LegR.

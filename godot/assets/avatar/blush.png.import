@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://yb2h1nja7ajt"
-path="res://.godot/imported/face_m.png-837594db22af53ebb177587814cbac1b.ctex"
+uid="uid://ca1tqdip5s071"
+path="res://.godot/imported/blush.png-e92f83d38cf6c5d5b80b9d667e6d4b41.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/avatar/face_m.png"
-dest_files=["res://.godot/imported/face_m.png-837594db22af53ebb177587814cbac1b.ctex"]
+source_file="res://assets/avatar/blush.png"
+dest_files=["res://.godot/imported/blush.png-e92f83d38cf6c5d5b80b9d667e6d4b41.ctex"]
 
 [params]
 

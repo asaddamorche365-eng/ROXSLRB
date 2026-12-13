@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cc0o0jrfq5ix5"
-path="res://.godot/imported/face_f.png-617f39760bdf94f6a6f34ee27d405410.ctex"
+uid="uid://bsdc8gcbf4qqb"
+path="res://.godot/imported/lips.png-62b4fea66593da818bc2bd6a26befe88.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/avatar/face_f.png"
-dest_files=["res://.godot/imported/face_f.png-617f39760bdf94f6a6f34ee27d405410.ctex"]
+source_file="res://assets/avatar/lips.png"
+dest_files=["res://.godot/imported/lips.png-62b4fea66593da818bc2bd6a26befe88.ctex"]
 
 [params]
 

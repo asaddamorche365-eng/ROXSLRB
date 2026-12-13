@@ -15,22 +15,31 @@ const HEIGHT := 1.8
 
 var skin_id := ""
 var model: Node3D
-var look := {}   # gender, hair, hair_color, skin_color, outfit_color
+var look := {}   # gender, hair, hair_color, skin_color, outfit_color, body, makeup
 
 # The chosen skin is kept on the phone (the server avatar has no skin field).
 static func saved_skin(stored: String) -> String:
 	return stored if SKINS.has(stored) else "default"
 
-# Server avatar (web format) plus the hair choice made on this phone.
+# Server avatar (web format) -> the look used by blocky.gd.
 static func saved_look(avatar: Variant) -> Dictionary:
 	var a: Dictionary = avatar if typeof(avatar) == TYPE_DICTIONARY else {}
+	var body: Dictionary = a.get("body", {})
+	var makeup: Dictionary = a.get("makeup", {})
 	return {
 		"gender": str(a.get("gender", "male")),
-		"hair": str(Save.get_value("hair", a.get("hair", ""))),
-		"hair_color": int(Save.get_value("hair_color", a.get("hairColor", 0))),
+		"hair": str(a.get("hair", "")),
+		"hair_color": int(a.get("hairColor", 0)),
 		"skin_color": int(a.get("skinColor", 0xe0ac7c)),
 		"outfit_color": int(a.get("outfitColor", 0x27242f)),
+		"body": {"height": float(body.get("height", 1.0)), "waist": float(body.get("waist", 1.0)), "hips": float(body.get("hips", 1.0))},
+		"makeup": {"lip": int(makeup.get("lip", 0)), "shadow": int(makeup.get("shadow", 0)), "blush": float(makeup.get("blush", 1.0))},
 	}
+
+# Body for PUT /api/me/avatar.
+static func to_avatar(name: String, l: Dictionary) -> Dictionary:
+	return {"name": name, "gender": l["gender"], "hair": l["hair"], "hairColor": l["hair_color"],
+		"skinColor": l["skin_color"], "outfitColor": l["outfit_color"], "body": l["body"], "makeup": l["makeup"]}
 
 func set_skin(id: String) -> void:
 	if not SKINS.has(id) or id == skin_id:
@@ -54,7 +63,8 @@ func _rebuild() -> void:
 		model = null
 	if skin_id == "default":
 		model = Blocky.build(look)
-		model.scale = Vector3.ONE * (HEIGHT / Blocky.UNITS_TALL)
+		var tall := clampf(float(look.get("body", {}).get("height", 1.0)), 0.9, 1.1)
+		model.scale = Vector3.ONE * (tall * HEIGHT / Blocky.UNITS_TALL)
 		add_child(model)
 		return
 	var scene := load(SKINS[skin_id]["path"]) as PackedScene

@@ -39,8 +39,31 @@ limbs = (root / 'web/limbs_data.js').read_text(encoding='utf-8').strip()
 p0 = html.index('/* ===== Default hair: white-pink long waves')
 build = html[p0:html.index('/* ===== Characters + Guns', p0)]
 build = build.replace("C=h=>new THREE.Color(h).convertSRGBToLinear()", "C=h=>new THREE.Color(h==='#eeb4c4'?0xff0000:0)")
-face = between('const faceCache = {};', 'const texCache = {};')
 torso = between('function torsoTexture(', 'function buildBlockyAvatar') if 'function torsoTexture(' in html else ''
+
+# Same coordinates as faceTexture() in the web game, one transparent layer per tintable part.
+FACE_LAYERS = """() => {
+  const S = 512, P = (u) => u * S, INK = '#0b0b0b', out = {};
+  const layer = (name, draw) => {
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d'); g.lineCap = 'round'; g.lineWidth = P(0.03); g.strokeStyle = INK;
+    const oval = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(P(x), P(y), P(rx), P(ry), 0, 0, Math.PI * 2); g.fill(); };
+    const curve = (a, b, d) => { g.beginPath(); g.moveTo(P(a[0]), P(a[1])); g.quadraticCurveTo(P(b[0]), P(b[1]), P(d[0]), P(d[1])); g.stroke(); };
+    draw(g, oval, curve); out[name] = c.toDataURL();
+  };
+  layer('blush', (g, oval) => { oval(0.2, 0.66, 0.1, 0.055, 'rgba(232,96,96,0.6)'); oval(0.8, 0.66, 0.1, 0.055, 'rgba(232,96,96,0.6)'); });
+  layer('shadow', (g, oval) => { oval(0.32, 0.375, 0.1, 0.05, 'rgba(255,255,255,0.6)'); oval(0.68, 0.375, 0.1, 0.05, 'rgba(255,255,255,0.6)'); });
+  for (const female of [false, true]) layer(female ? 'eyes_f' : 'eyes_m', (g, oval, curve) => {
+    [0.32, 0.68].forEach((x, i) => {
+      const side = i ? 1 : -1;
+      oval(x, 0.45, 0.106, 0.14, INK); oval(x - 0.036, 0.4, 0.036, 0.036, '#fff'); oval(x + 0.04, 0.505, 0.016, 0.016, '#fff');
+      if (female) curve([x + side * 0.05, 0.365], [x + side * 0.1, 0.35], [x + side * 0.135, 0.315]);
+    });
+  });
+  layer('mouth', (g, oval, curve) => { g.lineWidth = P(0.05); curve([0.36, 0.73], [0.5, 0.9], [0.64, 0.73]); });
+  layer('lips', (g, oval, curve) => { g.lineWidth = P(0.06); g.strokeStyle = '#fff'; curve([0.36, 0.73], [0.5, 0.9], [0.64, 0.73]); });
+  return out;
+}"""
 
 with sync_playwright() as pw:
     b = pw.chromium.launch()
@@ -61,9 +84,8 @@ with sync_playwright() as pw:
     }''')
     print('girl verts', girl.pop('verts'))
     (hair_dir / 'girl_default.json').write_text(json.dumps(girl, separators=(',', ':')))
-    page.add_script_tag(content='THREE.CanvasTexture=function(c){this.image=c};' + face.replace('const faceCache', 'var faceCache') + ';window.face=faceTexture;')
-    for name, female in (('face_m', False), ('face_f', True)):
-        save_url(page.evaluate('(f) => face(f, "smile", {}).image.toDataURL()', female), av_dir / f'{name}.png')
+    for name, data_url in page.evaluate(FACE_LAYERS).items():
+        save_url(data_url, av_dir / f'{name}.png')
     if torso:
         page.add_script_tag(content="var texCache={};const css=()=>'rgba(0,0,0,0)';" +
                             between('function printTexture(', 'const css = (hex)') + torso + 'window.torso=torsoTexture;')
