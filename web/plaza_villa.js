@@ -182,7 +182,7 @@
         }
         function stairs(sx, sz, dx, dz, n, rise, run, wid, mat) {
             for (let i = 0; i < n; i++) {
-                const a = i * run, b = (i + 1) * run, top = (i + 1) * rise;
+                const a = i * run, b = (i + 1) * run, top = (n - i) * rise;
                 const cx = sx + dx * (a + b) / 2, cz = sz + dz * (a + b) / 2;
                 const w = dx ? run : wid, d = dx ? wid : run;
                 B.box(mat || concrete, w, top, d, cx, top / 2, cz);
@@ -222,13 +222,13 @@
 
         // STAIR SET with a landing and hand rails (east)
         deck(26, 38, 8, 16, 3.0, deckMat);
-        stairs(26, 12, -1, 0, 5, 0.6, 1.3, 5);
+        stairs(26, 12, -1, 0, 6, 0.5, 1.1, 5);
         rail(19.5, 9.5, 26, 9.5, 3.6, true); rail(19.5, 14.5, 26, 14.5, 3.6, true);
         B.box(yellow, 12, 0.2, 8, 32, 3.05, 12);
 
         // LOOKOUT TOWER with roof  (south-east) — stand up here and watch the riders
         deck(22, 36, 18, 26, 4.8, deckMat);
-        stairs(22, 22.5, -1, 0, 8, 0.6, 1.0, 5);
+        stairs(22, 22.5, -1, 0, 9, 4.8 / 9, 0.9, 5);
         [[22.4, 18.4], [35.6, 18.4], [22.4, 25.6], [35.6, 25.6]].forEach(([x, z]) => B.box(dark, 0.5, 5, 0.5, x, 4.8 + 2.5, z));
         B.box(teal, 15.5, 0.5, 9.5, 29, 4.8 + 5.2, 22);
         rail(22, 18, 36, 18, 5.8, true); rail(22, 26, 36, 26, 5.8, true); rail(36, 18, 36, 26, 5.8, true);
@@ -506,7 +506,7 @@
         const dl = new T.Mesh(new T.CylinderGeometry(3.5, 3.5, 0.5, 16), lampOn.clone()); dl.position.set(22, F + 11, -12); V.add(dl); villaLamps.push(dl);
         plant(34, -4, 1.2); plant(34, -20, 1.2);
         // sideboard with a coffee set
-        bx(woodDark, 9, 3.6, 2.2, 22, F + 1.8, -20.2); vcol(17.4, 26.6, -21.3, -19, F + 3.8); bx(steel, 1.0, 1.4, 1.0, 20, F + 4.3, -20.2); cupAt(23, F + 3.7, -20.2); cupAt(24.2, F + 3.7, -20.2);
+        bx(woodDark, 5, 3.6, 2.2, 31.8, F + 1.8, -20.2); vcol(29.3, 34.3, -21.3, -19, F + 3.8); bx(steel, 1.0, 1.4, 1.0, 30.6, F + 4.3, -20.2); cupAt(32.4, F + 3.7, -20.2); cupAt(33.4, F + 3.7, -20.2);
 
         // ========== KITCHEN ==========
         // island with stools + coffee cups
@@ -606,7 +606,7 @@
     function seatExit(s) {
         const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), rx = Math.cos(s.yaw), rz = -Math.sin(s.yaw);
         const c = []; if (s.exo) c.push(s.exo);
-        c.push([0, -3.6], [3.6, 0], [-3.6, 0], [0, 3.4], [0, -5.6], [5.6, 0], [-5.6, 0]);
+        c.push([0, -3.6], [0, -2.3], [3.6, 0], [-3.6, 0], [0, 3.4], [0, -5.6], [5.6, 0], [-5.6, 0]);
         for (let i = 0; i < c.length; i++) {
             const x = s.x + rx * c[i][0] + fx * c[i][1], z = s.z + rz * c[i][0] + fz * c[i][1];
             if (!collidesWithWorld(x, z, s.floor)) return [x, z];

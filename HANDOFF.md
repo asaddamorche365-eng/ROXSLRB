@@ -69,3 +69,7 @@
 - No secrets in repo. User's GitHub tokens were pasted in chat; never write them to files; user should revoke them.
 - Commit trailers used: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, `Claude-Session: https://claude.ai/code/session_01CaVyPmzzLUEVksHDGSAfLr`.
 - User (XR) writes informal Bengali-English, works mobile-first; reply short, honest about what is untested.
+
+
+## Progress log
+- [done] Reachability BFS (`t5.js`): all 31 seats, all rooms, plaza lookout reachable. Fixed: stairs were built upside-down (highest step far from deck), dining sideboard blocked north chairs, added `[0,-2.3]` exit candidate. Note: game's computeFloorHeight returns 0 exactly on a boundary shared by 2 adjacent stair colliders (single-point glitch, test uses an offset grid).
