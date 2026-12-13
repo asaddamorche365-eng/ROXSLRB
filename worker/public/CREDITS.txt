@@ -4,3 +4,4 @@ CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Models were modified.
 Base model (head, hair, arms) by modernwarshipfan2009 - https://sketchfab.com/3d-models/naked-female-roblox-r34-b1c4821355b1488a9c13013887e0dc3b
 "Roblox humanoid" (Fox Boy) by Meme-indonesia - https://sketchfab.com/3d-models/roblox-humanoid-ffad6d6308db495aa14d63123f64858e
 "Be My First One" - song clip provided by the game owner, used as the big-tree background music (tree_song.mp3)
+"Baby WOW" - song clip provided by the game owner, used for the Orange Justice emote (emote_oj.mp3)

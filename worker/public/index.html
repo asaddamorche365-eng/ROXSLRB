@@ -5496,7 +5496,7 @@ function extras(){if(isHomeVisible||social.act||social.kiss||myRide())return[];c
 const _rb=renderBar;renderBar=function(list){_rb(list.concat(extras()))};
 
 /* ---- emote music: Boogie Down + Gambler Dance play their song while danced (yours at full volume, other players' by distance, synced to their dance) ---- */
-const SONG={boogie:'emote_boogie.mp3',gambler:'emote_gambler.mp3',float:'emote_gojo.mp3'},SM={float:1.8},snd={};/*gojo*/
+const SONG={boogie:'emote_boogie.mp3',gambler:'emote_gambler.mp3',float:'emote_gojo.mp3',oj:'emote_oj.mp3'},SM={float:1.8},snd={};/*gojo*/
 function song(id){let a=snd[id];if(!a){a=new Audio(SONG[id]);a.loop=true;a.preload='auto';a.volume=0;snd[id]=a}return a}
 function music(now){const muted=(document.getElementById('btn-hud-sound')||{}).textContent==='Muted';let best=null;
  /* only ONE song at a time so nothing mixes: mine wins; otherwise the loudest nearby dancer. Joining someone's emote just shares their song (same clock). */
