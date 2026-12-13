@@ -391,13 +391,17 @@
   }
 
   // ---- browse / join maps
-  function openRooms() {
-    openSheet('Join a map', function (body) {
+  var roomsMine = false;
+  function openRooms(onlyMine) {
+    roomsMine = onlyMine === true;
+    openSheet(roomsMine ? 'My maps' : 'Join a map', function (body) {
       body.innerHTML =
-        '<div class="rx-inline"><input id="rx-code" type="text" maxlength="6" placeholder="Map code, e.g. K7M2QX" autocapitalize="characters" autocorrect="off" spellcheck="false" style="text-transform:uppercase;letter-spacing:.15em"><button class="rx-btn go" id="rx-code-go">Join</button></div>' +
+        (roomsMine ? '' : '<div class="rx-inline"><input id="rx-code" type="text" maxlength="6" placeholder="Map code, e.g. K7M2QX" autocapitalize="characters" autocorrect="off" spellcheck="false" style="text-transform:uppercase;letter-spacing:.15em"><button class="rx-btn go" id="rx-code-go">Join</button></div>') +
         '<div id="rx-room-list" style="display:flex;flex-direction:column;gap:.55em"></div>';
-      $('#rx-code-go').onclick = function () { joinById($('#rx-code').value); };
-      $('#rx-code').onkeydown = function (e) { if (e.key === 'Enter') joinById(this.value); };
+      if (!roomsMine) {
+        $('#rx-code-go').onclick = function () { joinById($('#rx-code').value); };
+        $('#rx-code').onkeydown = function (e) { if (e.key === 'Enter') joinById(this.value); };
+      }
       $('#rx-room-list').onclick = function (e) {
         var b = e.target.closest('[data-do]'); if (!b) return;
         if (b.dataset.do === 'join') return joinById(b.dataset.id);
@@ -418,6 +422,7 @@
       var mine = d.rooms.filter(function (r) { return r.mine; });
       var fr = d.rooms.filter(function (r) { return !r.mine && (r.friend || r.visibility !== 'public'); });
       var pub = d.rooms.filter(function (r) { return !r.mine && !r.friend && r.visibility === 'public'; });
+      if (roomsMine) { fr = []; pub = []; }
       var row = function (r) {
         var v = VIS[visKey(r.visibility)];
         var full = r.players >= r.max;
@@ -429,7 +434,7 @@
       if (mine.length) h += '<div class="rx-sec">MY MAPS</div>' + mine.map(row).join('');
       if (fr.length) h += '<div class="rx-sec">FRIENDS\' MAPS</div>' + fr.map(row).join('');
       if (pub.length) h += '<div class="rx-sec">PUBLIC MAPS</div>' + pub.map(row).join('');
-      if (!h) h = '<div class="rx-empty">No maps open right now.<br>Create one and invite your friends!</div>';
+      if (!h) h = '<div class="rx-empty">' + (roomsMine ? 'You have not created any map yet.<br>Tap CREATE MAP in the menu.' : 'No maps open right now.<br>Create one and invite your friends!') + '</div>';
       list.innerHTML = h;
     }).catch(function (e) { var l = $('#rx-room-list'); if (l) l.innerHTML = '<div class="rx-empty">' + esc(e.message) + '</div>'; });
   }
@@ -716,6 +721,7 @@
       case 'create': return openCreate();
       case 'character': return openCustomizer();
       case 'solo': return startSolo();
+      case 'mymaps': return openRooms(true);
       case 'settings': return openSettings();
       case 'fullscreen': return toggleFullscreen();
       case 'logout': return logout();
