@@ -67,7 +67,7 @@ Legend: [ ] todo, [x] done
 - [x] 9.7 (requested by user) Small + big grass over the whole map, stronger wind on both, some trees shed leaves, trees no longer look raised (soil mound + trunk sunk in)
 
 ## Step 10 - Polish + release
-- [ ] 10.1 Performance pass on low-end phone (FPS, memory, load time)
+- [x] 10.1 Performance pass on low-end phone (FPS, memory, load time) - texture memory + load time done, FPS needs the phone (stats line in the world HUD)
 - [ ] 10.2 Sound/music, loading screen, haptics
 - [ ] 10.3 Bug fixes from user testing
 - [ ] 10.4 Final signed release, merge decision with user

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqhhakvsjf2"
-path="res://.godot/imported/trees_0.png-4495a1b186ca1e36b57f219586a0f43e.ctex"
+path.s3tc="res://.godot/imported/trees_0.png-4495a1b186ca1e36b57f219586a0f43e.s3tc.ctex"
+path.etc2="res://.godot/imported/trees_0.png-4495a1b186ca1e36b57f219586a0f43e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fcbcff339e544e01b19c9596890db469"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/trees_0.png"
-dest_files=["res://.godot/imported/trees_0.png-4495a1b186ca1e36b57f219586a0f43e.ctex"]
+dest_files=["res://.godot/imported/trees_0.png-4495a1b186ca1e36b57f219586a0f43e.s3tc.ctex", "res://.godot/imported/trees_0.png-4495a1b186ca1e36b57f219586a0f43e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

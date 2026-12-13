@@ -91,8 +91,17 @@ func _on_live_chat(id: String, who: String, text: String) -> void:
 	map_menu.add_line(who, text)
 	net_sync.say(id, text)
 
+var _stats_at := 0.0
+var _stats := ""
+
 func _process(_delta: float) -> void:
-	fps.text = "%d FPS%s" % [Engine.get_frames_per_second(), " (low)" if Graphics.is_low() else ""]
+	# 10.1: FPS + draw calls / triangles / texture memory (twice a second) so a phone screenshot shows what costs
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _stats_at > 0.5:
+		_stats_at = now
+		var rs := RenderingServer
+		_stats = "%d dc  %dk tris  %d MB tex" % [rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576]
+	fps.text = "%d FPS%s  %s" % [Engine.get_frames_per_second(), " (low)" if Graphics.is_low() else "", _stats]
 	players_label.visible = Live.connected
 	if Live.connected:
 		players_label.text = "Players %d/%d" % [Live.players.size() + 1, Live.max_players]
