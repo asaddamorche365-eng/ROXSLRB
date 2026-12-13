@@ -11,6 +11,8 @@ permissions:
   contents: write
 jobs:
   apk:
+    # push builds only when the commit message contains [build]; or run manually (workflow_dispatch)
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
