@@ -109,7 +109,7 @@ const _cf=computeFloorHeight;computeFloorHeight=function(x,z,y){let f=_cf(x,z,y)
 const _cw=collidesWithWorld;collidesWithWorld=function(x,z,y){return _cw(x,z,y)||railHit(x,z,y)||rimHit(x,z,y)||cbHit(x,z,y)};
 
 /* ================= DRAGON: hovers near the foot of the stairs; press Ride (E) next to it to climb on, then fly it ================= */
-const DR={pivot:null,cal:null,mixer:null,saddle:null,toes:[],snapped:false,idx:-1,riding:false,x:AX+36,z:AZ-26,y:6,yaw:Math.PI*.75,speed:0,vy:0,roll:0,pitch:0,camPrev:null,v:new THREE.Vector3(),sad:new THREE.Vector3()};
+const DR={pivot:null,cal:null,mixer:null,saddle:null,toes:[],snapped:false,idx:-1,riding:false,x:SX-7,z:SZ+15,y:SY,yaw:.35,speed:0,vy:0,roll:0,pitch:0,camPrev:null,v:new THREE.Vector3(),sad:new THREE.Vector3()};
 const isDragon=i=>i===DR.idx&&DR.idx>=0;
 function loadDragon(){
  new THREE.GLTFLoader().load(window.SKY_DRAGON_GLB||'dragon_fly.glb',g=>{
@@ -127,15 +127,19 @@ function loadDragon(){
  },undefined,e=>console.error('sky dragon',e));
 }
 /* the dragon lives on the ground for good: it walks (never flies), its feet are pinned to the floor, and it is blocked by buildings and the angel stairs */
-const gFloor=(x,z)=>_cf(x,z,.6);
+const gFloor=(x,z)=>Math.hypot(x-SX,z-SZ)<ISL_R+2?SY:_cf(x,z,.6);   /* on the island the floor is the deck, not the ground far below */
 const TOE_NAMES=['Bip01_L_Toe0Nub_83','Bip01_L_Toe1Nub_86','Bip01_L_Toe2Nub_89','Bip01_R_Toe0Nub_70','Bip01_R_Toe1Nub_73','Bip01_R_Toe2Nub_76'];
-const dragonBlocked=(x,z)=>_cw(x,z,.6)||Math.hypot(x-AX,z-AZ)<SR+SW/2+9;
+const dragonBlocked=(x,z)=>{if(Math.hypot(x-AX,z-AZ)<SR+SW/2+9)return true;
+ const r=Math.hypot(x-SX,z-SZ);if(r<ISL_R+2){if(r>ISL_R-7)return true;const y=SY+.6,k=3.5;return cbHit(x,z,y)||cbHit(x+k,z,y)||cbHit(x-k,z,y)||cbHit(x,z+k,y)||cbHit(x,z-k,y)}
+ return _cw(x,z,.6)};
 function dragonStep(dt,t){
  if(!DR.pivot)return;
  const sit=worldState.sit,rid=!!(sit&&sit.kind==='bench'&&isDragon(sit.index));
  if(rid&&!DR.riding){DR.riding=true;DR.camPrev=worldState.camDistance;worldState.camDistance=Math.max(worldState.camDistance,26);showToast('Dragon! WASD / Joystick = walk, Exit = get off')}
  if(!rid&&DR.riding){DR.riding=false;worldState.camDistance=DR.camPrev||worldState.camDistance;DR.speed=0;
-  const ox=DR.x+Math.cos(DR.yaw)*8,oz=DR.z-Math.sin(DR.yaw)*8;playerState.position.set(ox,gFloor(ox,oz),oz);playerState.velocity.set(0,0,0)}
+  let ox=DR.x+Math.cos(DR.yaw)*8,oz=DR.z-Math.sin(DR.yaw)*8;
+  for(const [rr,aa] of[[8,0],[8,Math.PI],[10,.7],[10,-.7],[10,2.4],[10,-2.4],[12,1.5],[12,-1.5]]){const cx=DR.x+Math.cos(DR.yaw+aa)*rr,cz=DR.z-Math.sin(DR.yaw+aa)*rr;if(!_cw(cx,cz,gFloor(cx,cz)+.1)&&!cbHit(cx,cz,gFloor(cx,cz)+.1)){ox=cx;oz=cz;break}}
+  playerState.position.set(ox,gFloor(ox,oz),oz);playerState.velocity.set(0,0,0)}
  const bound=WORLD_LIMIT-8;let ts=.25;
  const flown=others_().some(s=>s.rd&&s.rd[0]==='bench'&&isDragon(s.rd[1])&&s.rd[2]===0);
  if(DR.riding&&social.seat===1&&!flown){DR.orph=(DR.orph||0)+dt;if(DR.orph>1.5){social.seat=0;DR.orph=0;showToast('You are steering the dragon now')}}else DR.orph=0;
@@ -185,7 +189,7 @@ const _url=updateRideButtonLabel;updateRideButtonLabel=function(){_url();if(DR.r
 
 function build(){root=new THREE.Group();root.userData.dyn=true;worldScene.add(root);island();cloudRing();buildCastle();meadow();if(window.SKY_SCAN_CASTLE)loadCastle();stairs();loadDragon()}
 const _i=initWorldOnce;initWorldOnce=function(){_i();if(!done&&worldInitialized){done=true;try{build()}catch(e){console.error('sky',e)}}};
-const _u=updateWorldEntities;updateWorldEntities=function(dt,t){dragonStep(dt,t);_u(dt,t);
+const _u=updateWorldEntities;updateWorldEntities=function(dt,t){TW.value=t;dragonStep(dt,t);_u(dt,t);
  for(const c of clouds){const u=c.userData;u.a+=u.sp*dt;c.position.x=SX+Math.cos(u.a)*u.r;c.position.z=SZ+Math.sin(u.a)*u.r}
  for(const r of rocks){r.position.y=r.userData.y+Math.sin(t*.6+r.userData.p)*1.4;r.rotation.y+=dt*.1}
  /* angel stairs life: wings flap, halos spin, sparkles rise */

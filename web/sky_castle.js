@@ -218,6 +218,31 @@ function instParts(list,parts){
   im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;root.add(im)}}
 const hslL=(h,s,l)=>new THREE.Color().setHSL(h,s,l).convertSRGBToLinear();
 
+
+/* ---------- trees: same GLB models as the ground world (tree4 / tree6 from glb-trees), recoloured pink / autumn like there ---------- */
+const TW={value:0};
+function skyTrees(list,fallback){
+ const el=document.getElementById('glb-trees');if(!el)return false;
+ new THREE.GLTFLoader().parse(Uint8Array.from(atob(el.textContent.trim()),c=>c.charCodeAt(0)).buffer,'',gltf=>{try{
+  gltf.scene.updateMatrixWorld(true);
+  const recolor=(t,rgb)=>{const i=t.image,c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height),a=d.data;
+   for(let k=0;k<a.length;k+=4){const l=(a[k]*.3+a[k+1]*.6+a[k+2]*.1)/115;a[k]=Math.min(255,rgb[0]*l);a[k+1]=Math.min(255,rgb[1]*l);a[k+2]=Math.min(255,rgb[2]*l)}
+   x.putImageData(d,0,0);const n=new THREE.CanvasTexture(c);n.flipY=false;n.encoding=THREE.sRGBEncoding;n.wrapS=t.wrapS;n.wrapT=t.wrapT;return n};
+  const protos=['tree4','tree6'].map(name=>{const parts=[],box=new THREE.Box3(),bark=new THREE.Box3();
+   gltf.scene.getObjectByName(name).traverse(n=>{if(!n.isMesh)return;const g=n.geometry.clone().applyMatrix4(n.matrixWorld);g.computeBoundingBox();box.union(g.boundingBox);const leaf=/leaves/.test(n.name);if(!leaf)bark.union(g.boundingBox);parts.push({g,leaf,map:n.material.map})});
+   const P=parts.find(p=>!p.leaf).g.attributes.position;let x=0,z=0,c=0;for(let i=0;i<P.count;i++)if(P.getY(i)<bark.min.y+(bark.max.y-bark.min.y)*.08){x+=P.getX(i);z+=P.getZ(i);c++}
+   const k=11/(box.max.y-box.min.y);parts.forEach(p=>{p.g.translate(-x/c,-box.min.y,-z/c);p.g.scale(k,k,k);if(p.leaf){const A=p.g.attributes.position,C=[];for(let i=0;i<A.count;i++){const f=Math.pow(Math.max(.18,Math.min(1,(A.getY(i)-3.5)/7)),1.3);C.push(f,f,f*.9)}p.g.setAttribute('color',new THREE.Float32BufferAttribute(C,3))}});return parts});
+  const mats={},mat=(p,tone)=>{const key=p.leaf?tone:'bark';if(mats[key])return mats[key];const map=p.leaf&&tone!=='green'?recolor(p.map,tone==='pink'?[240,150,180]:[215,130,45]):p.map;
+   const m=new THREE.MeshLambertMaterial({map,side:THREE.DoubleSide,vertexColors:p.leaf,color:p.leaf?(tone==='green'?0xc4d890:0xffffff):0xd9a888,alphaTest:p.leaf?.22:0,emissive:p.leaf?(tone==='pink'?0x66384a:tone==='autumn'?0x4a2808:0x141c06):0x221208});
+   m.onBeforeCompile=h=>{h.uniforms.uW=TW;h.vertexShader='uniform float uW;\n'+h.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position;transformed.x+=sin(uW*1.6+instanceMatrix[3].x*.3+instanceMatrix[3].z*.2)*.012*max(position.y-3.,0.);')};
+   return mats[key]=m};
+  const d=new THREE.Object3D();
+  for(const tone of['green','pink','autumn'])for(const v of[0,1]){const items=list.filter(t=>t.tone===tone&&t.v===v);if(!items.length)continue;
+   protos[v].forEach(pt=>{const im=new THREE.InstancedMesh(pt.g,mat(pt,tone),items.length);im.frustumCulled=false;im.castShadow=true;
+    items.forEach((t,q)=>{d.position.set(t.x,SY,t.z);d.scale.setScalar(t.s);d.rotation.y=t.r;d.updateMatrix();im.setMatrixAt(q,d.matrix)});im.instanceMatrix.needsUpdate=true;root.add(im)})}
+ }catch(e){console.error('sky trees',e);fallback()}},e=>{console.error('sky trees',e);fallback()});
+ return true}
+
 function meadow(){
  const T=textures(),R=rng(2024),mob=window.matchMedia&&matchMedia('(pointer:coarse)').matches,Q=mob?.6:1;
  root.add(grassDisc());
@@ -231,19 +256,24 @@ function meadow(){
  for(const p of[[-24,14],[24,16],[-24,-14],[24,-16]])oaks.push({x:SX+p[0],z:SZ+p[1],r:R()*6.283,s:.9,c:R()});
  oaks.forEach(t=>{t.s=t.s===.9?.9:.85+R()*.55});pines.forEach(t=>t.s=.85+R()*.7);birch.forEach(t=>t.s=.9+R()*.4);
  for(const t of[].concat(oaks,pines,birch))solid(t.x-.6,t.x+.6,t.z-.6,t.z+.6,SY-1,SY+9,true);
+ function oldTrees(){
  const trunk=lamT({color:L(0x6b4428)}),bark=lamT({color:L(0xe9e4d6)}),leaf=lamT({color:0xffffff});
- const oakCol=t=>hslL(.26+t.c*.07,.5,.27+t.c*.1),pineCol=t=>hslL(.36+t.c*.04,.45,.16+t.c*.07),birchCol=t=>hslL(.2+t.c*.06,.55,.38+t.c*.1);
- instParts(oaks,[{geo:new THREE.CylinderGeometry(.35,.55,3.4,6),mat:trunk,p:[0,1.7,0],s:[1,1,1],shadow:true},
-  {geo:new THREE.IcosahedronGeometry(3,1),mat:leaf,p:[0,5.3,0],s:[1,.85,1],col:oakCol,shadow:true},
-  {geo:new THREE.IcosahedronGeometry(2.1,1),mat:leaf,p:[1.5,6.6,.5],s:[1,.9,1],col:oakCol},
-  {geo:new THREE.IcosahedronGeometry(1.9,1),mat:leaf,p:[-1.4,6.2,-.9],s:[1,.9,1],col:oakCol}]);
- instParts(pines,[{geo:new THREE.CylinderGeometry(.3,.5,3,6),mat:trunk,p:[0,1.5,0],s:[1,1,1]},
-  {geo:new THREE.ConeGeometry(3.2,4.2,7),mat:leaf,p:[0,4.4,0],s:[1,1,1],col:pineCol,shadow:true},
-  {geo:new THREE.ConeGeometry(2.5,3.6,7),mat:leaf,p:[0,6.6,0],s:[1,1,1],col:pineCol},
-  {geo:new THREE.ConeGeometry(1.7,3,7),mat:leaf,p:[0,8.6,0],s:[1,1,1],col:pineCol}]);
- instParts(birch,[{geo:new THREE.CylinderGeometry(.2,.3,5.4,5),mat:bark,p:[0,2.7,0],s:[1,1,1]},
-  {geo:new THREE.IcosahedronGeometry(2,1),mat:leaf,p:[0,6,0],s:[1,1.2,1],col:birchCol,shadow:true},
-  {geo:new THREE.IcosahedronGeometry(1.3,1),mat:leaf,p:[.9,7.3,.3],s:[1,1,1],col:birchCol}]);
+  const oakCol=t=>hslL(.26+t.c*.07,.5,.27+t.c*.1),pineCol=t=>hslL(.36+t.c*.04,.45,.16+t.c*.07),birchCol=t=>hslL(.2+t.c*.06,.55,.38+t.c*.1);
+  instParts(oaks,[{geo:new THREE.CylinderGeometry(.35,.55,3.4,6),mat:trunk,p:[0,1.7,0],s:[1,1,1],shadow:true},
+   {geo:new THREE.IcosahedronGeometry(3,1),mat:leaf,p:[0,5.3,0],s:[1,.85,1],col:oakCol,shadow:true},
+   {geo:new THREE.IcosahedronGeometry(2.1,1),mat:leaf,p:[1.5,6.6,.5],s:[1,.9,1],col:oakCol},
+   {geo:new THREE.IcosahedronGeometry(1.9,1),mat:leaf,p:[-1.4,6.2,-.9],s:[1,.9,1],col:oakCol}]);
+  instParts(pines,[{geo:new THREE.CylinderGeometry(.3,.5,3,6),mat:trunk,p:[0,1.5,0],s:[1,1,1]},
+   {geo:new THREE.ConeGeometry(3.2,4.2,7),mat:leaf,p:[0,4.4,0],s:[1,1,1],col:pineCol,shadow:true},
+   {geo:new THREE.ConeGeometry(2.5,3.6,7),mat:leaf,p:[0,6.6,0],s:[1,1,1],col:pineCol},
+   {geo:new THREE.ConeGeometry(1.7,3,7),mat:leaf,p:[0,8.6,0],s:[1,1,1],col:pineCol}]);
+  instParts(birch,[{geo:new THREE.CylinderGeometry(.2,.3,5.4,5),mat:bark,p:[0,2.7,0],s:[1,1,1]},
+   {geo:new THREE.IcosahedronGeometry(2,1),mat:leaf,p:[0,6,0],s:[1,1.2,1],col:birchCol,shadow:true},
+   {geo:new THREE.IcosahedronGeometry(1.3,1),mat:leaf,p:[.9,7.3,.3],s:[1,1,1],col:birchCol}]);
+   }
+ /* the same tree models, leaf textures and tones as the trees on the ground; the old blob trees stay as a fallback */
+ const all=[].concat(oaks,pines,birch);all.forEach(t=>{const c=R();t.tone=c<.12?'pink':c<.2?'autumn':'green';t.v=R()<.5?0:1});
+ if(!skyTrees(all,oldTrees))oldTrees();
  /* grass tufts: three crossed blade cards, lots of them */
  const tg=(()=>{const ps=[],uvs=[],ns=[];for(let k=0;k<3;k++){const a=k*Math.PI/3,c=Math.cos(a)*.5,s=Math.sin(a)*.5;ps.push(-c,0,-s,c,0,s,c,1,s,-c,0,-s,c,1,s,-c,1,-s);uvs.push(0,0,1,0,1,1,0,0,1,1,0,1)}
   for(let i=0;i<18;i++)ns.push(0,1,0);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(ns,3));return g})();
