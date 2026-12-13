@@ -41,6 +41,28 @@ jobs:
           sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34" "cmdline-tools;latest" 2>&1 | tail -3 || true
           printf 'export/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" >> "$F"
           { echo "--- settings"; tail -8 "$F"; echo "--- sdk"; ls "$ANDROID_HOME" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms"; ls ~/.local/share/godot/export_templates/ 2>/dev/null; } | tee /tmp/env.log
+      - name: Android gradle template + in-app updater plugin
+        run: |
+          T=$(ls -d ~/.local/share/godot/export_templates/4.3* | head -1)
+          mkdir -p godot/android/build
+          unzip -q "$T/android_source.zip" -d godot/android/build
+          echo "4.3.stable" > godot/android/.build_version
+          touch godot/android/build/.gdignore
+          cp -r godot/android_overlay/. godot/android/build/
+          python3 - <<'PY2'
+          import pathlib
+          m=pathlib.Path('godot/android/build/AndroidManifest.xml'); t=m.read_text()
+          add = """
+              <meta-data android:name="org.godotengine.plugin.v2.RoxUpdater" android:value="com.roxslob.game.RoxUpdater" />
+              <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.rox.fileprovider" android:exported="false" android:grantUriPermissions="true">
+                  <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/rox_paths" />
+              </provider>
+          """
+          assert "</application>" in t
+          t=t.replace("</application>", add + "</application>", 1)
+          m.write_text(t)
+          PY2
+          ls godot/android/build | head -20
       - name: Version code
         run: sed -i "s/^version\/code=.*/version\/code=$VERSION_CODE/; s/^version\/name=.*/version\/name=\"build $GITHUB_RUN_NUMBER\"/" godot/export_presets.cfg
       - name: Import + export APK

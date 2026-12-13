@@ -32,11 +32,15 @@ func _ready() -> void:
 
 	var layer := CanvasLayer.new()
 	var label := Label.new()
-	label.text = "ROXSLOB native (Godot %s)" % Engine.get_version_info().string
+	var code := 0
+	if Engine.has_singleton("RoxUpdater"):
+		code = int(Engine.get_singleton("RoxUpdater").getVersionCode())
+	label.text = "ROXSLOB native (Godot %s) build %d" % [Engine.get_version_info().string, code]
 	label.position = Vector2(24, 20)
 	label.add_theme_font_size_override("font_size", 28)
 	layer.add_child(label)
 	add_child(layer)
+	add_child(preload("res://scripts/updater.gd").new())
 
 func _process(delta: float) -> void:
 	cube.rotate_y(delta * 1.2)

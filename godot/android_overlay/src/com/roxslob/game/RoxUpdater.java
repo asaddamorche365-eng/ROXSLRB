@@ -1,0 +1,55 @@
+package com.roxslob.game;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import org.godotengine.godot.Godot;
+import org.godotengine.godot.plugin.GodotPlugin;
+import org.godotengine.godot.plugin.UsedByGodot;
+
+/** Tiny in-app plugin: version code, "may install apps" check/settings, and fire the system installer for a downloaded APK. */
+public class RoxUpdater extends GodotPlugin {
+  public RoxUpdater(Godot godot) { super(godot); }
+
+  @Override public String getPluginName() { return "RoxUpdater"; }
+
+  @UsedByGodot
+  public int getVersionCode() {
+    try {
+      Activity a = getActivity();
+      PackageInfo p = a.getPackageManager().getPackageInfo(a.getPackageName(), 0);
+      return Build.VERSION.SDK_INT >= 28 ? (int) p.getLongVersionCode() : p.versionCode;
+    } catch (Throwable e) { return 0; }
+  }
+
+  @UsedByGodot
+  public boolean canInstall() {
+    Activity a = getActivity();
+    return Build.VERSION.SDK_INT < 26 || a.getPackageManager().canRequestPackageInstalls();
+  }
+
+  @UsedByGodot
+  public void openInstallSettings() {
+    Activity a = getActivity();
+    if (Build.VERSION.SDK_INT >= 26)
+      a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
+  }
+
+  @UsedByGodot
+  public boolean installApk(String path) {
+    try {
+      Activity a = getActivity();
+      Uri uri = FileProvider.getUriForFile(a, a.getPackageName() + ".rox.fileprovider", new File(path));
+      Intent i = new Intent(Intent.ACTION_VIEW);
+      i.setDataAndType(uri, "application/vnd.android.package-archive");
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+      a.startActivity(i);
+      return true;
+    } catch (Throwable e) { return false; }
+  }
+}
