@@ -4,13 +4,16 @@ extends Control
 
 signal chat_sent(text: String)
 signal exit_requested
+signal teleport_requested(id: String)
 signal paused_changed(paused: bool)
 
+const Maps := preload("res://scripts/maps.gd")
 const MAX_LINES := 5
 const MAX_LEN := 200
 const SHOW_SECONDS := 10.0
 
 var _menu_panel: PanelContainer
+var _travel_panel: PanelContainer   # 11.3
 var _chat_bar: HBoxContainer
 var _input: LineEdit
 var _log: VBoxContainer
@@ -75,11 +78,41 @@ func _ready() -> void:
 	var resume := _button("Resume", Color("#2e9e5b"), Vector2(0, 76))
 	resume.pressed.connect(func(): _set_menu(false))
 	col.add_child(resume)
+	var travel := _button("Teleport", Color("#8b5cf6"), Vector2(0, 76))
+	travel.pressed.connect(func():
+		_menu_panel.visible = false
+		_travel_panel.visible = true)
+	col.add_child(travel)
+	_build_travel()
 	var exit := _button("Exit to lobby", Color("#e5243b"), Vector2(0, 76))
 	exit.pressed.connect(func():
 		_set_menu(false)
 		exit_requested.emit())
 	col.add_child(exit)
+
+# 11.3 - one button per map
+func _build_travel() -> void:
+	_travel_panel = PanelContainer.new()
+	_travel_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_travel_panel.offset_left = -220
+	_travel_panel.offset_right = 220
+	_travel_panel.offset_top = -260
+	_travel_panel.offset_bottom = 260
+	_travel_panel.add_theme_stylebox_override("panel", _box(Color("#14171df5"), 24))
+	_travel_panel.visible = false
+	add_child(_travel_panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	_travel_panel.add_child(col)
+	for e in Maps.visible_maps():
+		var b := _button(str(e["title"]), Color(str(e["color"])), Vector2(0, 76))
+		b.pressed.connect(func():
+			_set_menu(false)
+			teleport_requested.emit(str(e["id"])))
+		col.add_child(b)
+	var back := _button("Back", Color("#3b4a6b"), Vector2(0, 76))
+	back.pressed.connect(func(): _set_menu(true))
+	col.add_child(back)
 
 func _process(delta: float) -> void:
 	if _log_timer > 0.0:
@@ -94,6 +127,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_toggle_chat()
 
 func _set_menu(open: bool) -> void:
+	if _travel_panel:
+		_travel_panel.visible = false
 	_menu_panel.visible = open
 	if open:
 		_chat_bar.visible = false

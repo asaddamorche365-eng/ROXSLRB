@@ -215,11 +215,6 @@ func _stairs(sx: float, sz: float, dx: float, dz: float, n: int, rise: float, ru
 func _ground() -> void:
 	_box("grass", 150.0, 1.0, 130.0, 0.0, -1.0, 5.0)
 	_solid(-75.0, 75.0, -60.0, 70.0, -1.0, 0.0)
-	# invisible fence round the grass
-	_solid(-76.0, -75.0, -60.0, 70.0, 0.0, 40.0)
-	_solid(75.0, 76.0, -60.0, 70.0, 0.0, 40.0)
-	_solid(-76.0, 76.0, -61.0, -60.0, 0.0, 40.0)
-	_solid(-76.0, 76.0, 70.0, 71.0, 0.0, 40.0)
 	# path from the gate
 	_box("concrete", 12.0, 0.12, 31.0, 0.0, 0.0, 43.5)
 	_solid(-6.0, 6.0, 28.0, 59.0, 0.0, 0.12)

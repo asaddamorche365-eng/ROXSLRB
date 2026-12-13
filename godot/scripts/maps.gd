@@ -7,7 +7,7 @@ extends RefCounted
 #   id      saved in Save "solo_map"
 #   title   shown in the picker and in the map title
 #   color   picker button colour
-#   offset  11.1: where this map's chunk sits in the one open world (maps build relative to their own origin)
+#   offset  11.3 (web layout, meadow = origin): 11.1: where this map's chunk sits in the one open world (maps build relative to their own origin)
 #   radius  11.2: size of the chunk (m), used to load / free it
 #   script  path of the map script (extends Node3D, has `const SPAWN := Vector3(...)`)
 #   ground  (optional) colour under the horizon of the sky, default green
@@ -17,9 +17,9 @@ extends RefCounted
 
 const LIST := [
 	{"id": "meadow", "radius": 36.0, "offset": Vector3(0, 0, 0), "title": "Meadow", "color": "#2fae62", "script": "res://scripts/meadow.gd", "zone": 0},
-	{"id": "sky_castle", "radius": 40.0, "offset": Vector3(0, 30, -115), "title": "Sky Castle", "color": "#8b5cf6", "script": "res://scripts/sky_castle.gd", "ground": "#a9d8ff", "zone": 1},
-	{"id": "villa", "radius": 34.0, "offset": Vector3(95, 0, 0), "title": "Luxury Villa", "color": "#e8930c", "script": "res://scripts/villa.gd", "zone": 10},
-	{"id": "skate_plaza", "radius": 30.0, "offset": Vector3(-95, 0, 0), "title": "Skate Plaza", "color": "#14b8a6", "script": "res://scripts/skate_plaza.gd", "zone": 9},
+	{"id": "sky_castle", "radius": 40.0, "offset": Vector3(-43, 29.2, -37), "title": "Sky Castle", "color": "#8b5cf6", "script": "res://scripts/sky_castle.gd", "ground": "#a9d8ff", "zone": 1},
+	{"id": "villa", "radius": 34.0, "offset": Vector3(-43.5, 0.012, -59), "title": "Luxury Villa", "color": "#e8930c", "script": "res://scripts/villa.gd", "zone": 10},
+	{"id": "skate_plaza", "radius": 30.0, "offset": Vector3(-10.6, 0.006, -147), "title": "Skate Plaza", "color": "#14b8a6", "script": "res://scripts/skate_plaza.gd", "zone": 9},
 ]
 
 static func visible_maps() -> Array:

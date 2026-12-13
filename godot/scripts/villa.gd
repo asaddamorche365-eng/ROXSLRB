@@ -228,11 +228,6 @@ func _lamp(lx: float, lz: float, y: float) -> void:
 func _ground() -> void:
 	_box("grass", 190.0, 1.0, 190.0, 0.0, -1.0, 5.0)
 	_solid(-95.0, 95.0, -90.0, 100.0, -1.0, 0.0)
-	# invisible fence round the lawn
-	_solid(-96.0, -95.0, -90.0, 100.0, 0.0, 40.0)
-	_solid(95.0, 96.0, -90.0, 100.0, 0.0, 40.0)
-	_solid(-96.0, 96.0, -91.0, -90.0, 0.0, 40.0)
-	_solid(-96.0, 96.0, 100.0, 101.0, 0.0, 40.0)
 
 func _house_floor() -> void:
 	_box("floor", 74.0, F, 46.0, 0.0, 0.0, 0.0)

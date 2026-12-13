@@ -4,6 +4,7 @@ extends "res://scripts/world.gd"
 
 const Maps := preload("res://scripts/maps.gd")
 const Streamer := preload("res://scripts/streamer.gd")
+const Roads := preload("res://scripts/roads.gd")
 
 var live_mode := Live.is_active() and not Live.room_info.is_empty()   # 9.3: opened by Join/Create Map
 var entry := _pick_entry()
@@ -34,13 +35,32 @@ func _build_map() -> void:
 	var start: Node3D = streamer.ensure(entry)   # the floor must exist before the player appears
 	spawn = start.position + Maps.spawn_of(start.get_script())
 	add_child(streamer)
+	add_child(Roads.new())
 
 # Just under the maps' own floors (their tops are at y = 0).
 func _shared_ground() -> void:
-	_block(Vector3(400, 1, 320), Vector3(0, -0.58, -40), Color("#426b24"))
+	_block(Vector3(260, 1, 320), Vector3(-20, -0.53, -70), Color("#426b24"))
+	for side in [-1, 1]:   # invisible walls round the whole world only
+		_block(Vector3(1, 90, 320), Vector3(-20 + side * 130.5, 45, -70), Color.TRANSPARENT)
+		_block(Vector3(260, 90, 1), Vector3(-20, 45, -70 + side * 160.5), Color.TRANSPARENT)
+
+# 11.3 - jump to a map from the pause menu
+func teleport(id: String) -> void:
+	var e := Maps.find(id)
+	var chunk: Node3D = streamer.ensure(e)
+	if not player.is_physics_processing():
+		map_menu.add_line("Teleport", "Get off the dragon first")
+		return
+	for child in get_children():
+		if child.has_method("nearest_free"):   # sitting.gd
+			child.stand()
+	player.position = chunk.position + Maps.spawn_of(chunk.get_script())
+	player.velocity = Vector3.ZERO
+	camera.snap()
 
 func _ready() -> void:
 	super._ready()
+	map_menu.teleport_requested.connect(teleport)
 	var ui := get_child(get_child_count() - 1)
 	var title := Label.new()
 	title.text = map_title

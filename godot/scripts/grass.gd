@@ -7,6 +7,7 @@ extends MultiMeshInstance3D
 const Graphics := preload("res://scripts/graphics.gd")
 const UNIT := 1.8 / 5.25
 const MASK := 256
+const Roads := preload("res://scripts/roads.gd")
 
 const SHADER := """
 shader_type spatial;
@@ -61,7 +62,7 @@ static func add(map: Node3D, area: Rect2, allowed: Callable) -> void:
 		for i in MASK:
 			var x := area.position.x + (i + 0.5) / MASK * area.size.x
 			var z := area.position.y + (j + 0.5) / MASK * area.size.y
-			if allowed.call(x, z):
+			if allowed.call(x, z) and not Roads.on_road(Vector2(map.position.x + x, map.position.z + z)):
 				img.set_pixel(i, j, Color.WHITE)
 	var tex := ImageTexture.create_from_image(img)
 	for small in [false, true]:

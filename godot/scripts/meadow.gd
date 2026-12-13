@@ -11,6 +11,7 @@ const SOIL_R := 10.5 * UNIT
 const Sitting := preload("res://scripts/sitting.gd")
 const Grass := preload("res://scripts/grass.gd")
 const Foliage := preload("res://scripts/foliage.gd")
+const Roads := preload("res://scripts/roads.gd")
 const BENCH_IN := 3.9 * UNIT
 const BENCH_OUT := 5.5 * UNIT
 const SEAT_Y := 1.75 * UNIT
@@ -92,19 +93,6 @@ func _ground() -> void:
 	instance.material_override = _material(Color("#426b24"))
 	body.add_child(instance)
 	add_child(body)
-	# invisible fence round the edge
-	var count := 36
-	for i in count:
-		var a := TAU * i / count
-		var wall := StaticBody3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(TAU * RADIUS / count + 0.6, 8, 1)
-		var c := CollisionShape3D.new()
-		c.shape = box
-		wall.add_child(c)
-		wall.position = Vector3(sin(a) * (RADIUS + 0.4), 4, cos(a) * (RADIUS + 0.4))
-		wall.rotation.y = a
-		add_child(wall)
 
 func _soil() -> void:
 	var mesh := CylinderMesh.new()
@@ -262,6 +250,10 @@ func _plants() -> void:
 		var a := TAU * i / 12.0 + 0.2
 		var r := RADIUS - 3.0 - tree_rng.randf() * 5.0
 		var at := Vector3(sin(a) * r, 0, cos(a) * r)
+		if Roads.on_road(Vector2(at.x, at.z), 1.5):   # 11.3: keep the paths clear
+			tree_rng.randf()
+			tree_rng.randf()
+			continue
 		Foliage.add_tree(self, at, 6.0 + tree_rng.randf() * 2.5, ["green", "pink", "green", "autumn"][i % 4], tree_rng.randf() * TAU, i)
 		var body := StaticBody3D.new()
 		var shape := CylinderShape3D.new()
