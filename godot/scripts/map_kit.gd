@@ -150,8 +150,8 @@ func _grass_tex() -> ImageTexture:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var img := Image.create_empty(128, 128, false, Image.FORMAT_RGB8)
-	img.fill(Color("#69a63e"))
-	var tones := [Color("#5b9835"), Color("#7bbb4b"), Color("#4e8a2f"), Color("#8ac85a"), Color("#74b244")]
+	img.fill(Color("#4a7a2a"))
+	var tones := [Color("#3d6a20"), Color("#5a8c30"), Color("#355c1c"), Color("#659a37"), Color("#528429")]
 	for i in 1800:
 		var x := rng.randi() % 128
 		var y := rng.randi() % 128

@@ -9,6 +9,8 @@ const RADIUS := 36.0            # walkable grass disc (m)
 const TREE_HEIGHT := 14.0       # m
 const SOIL_R := 10.5 * UNIT
 const Sitting := preload("res://scripts/sitting.gd")
+const Grass := preload("res://scripts/grass.gd")
+const Foliage := preload("res://scripts/foliage.gd")
 const BENCH_IN := 3.9 * UNIT
 const BENCH_OUT := 5.5 * UNIT
 const SEAT_Y := 1.75 * UNIT
@@ -63,7 +65,7 @@ func _ground() -> void:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.position.y = -0.5
-	instance.material_override = _material(Color("#5da64a"))
+	instance.material_override = _material(Color("#426b24"))
 	body.add_child(instance)
 	add_child(body)
 	# invisible fence round the edge
@@ -127,12 +129,14 @@ func _tree() -> void:
 				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR   # no sorting cost on phones
 				mat.alpha_scissor_threshold = 0.5
 			mi.set_surface_override_material(i, mat)
+			Foliage.sway(mi, i, mat, base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
 	if box.size.y < 0.001:
 		return
 	var k := TREE_HEIGHT / box.size.y
 	var mid := trunk.get_center() if has_trunk else box.get_center()
 	tree.scale = Vector3.ONE * k
-	tree.position = Vector3(-mid.x * k, -box.position.y * k, -mid.z * k)
+	var foot := _root_line(tree) if has_trunk else box.position.y   # a few thin roots hang far below
+	tree.position = Vector3(-mid.x * k, -foot * k, -mid.z * k)
 	var body := StaticBody3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = 1.1
@@ -142,6 +146,21 @@ func _tree() -> void:
 	c.position.y = 5.0
 	body.add_child(c)
 	add_child(body)
+
+# height (tree space) below which only the 4% lowest trunk vertices are: that is where the ground goes
+func _root_line(tree: Node3D) -> float:
+	var ys := PackedFloat32Array()
+	var inverse := tree.global_transform.affine_inverse()
+	for m in tree.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if not "trunk" in mi.name.to_lower():
+			continue
+		var xf := inverse * mi.global_transform
+		for i in mi.mesh.get_surface_count():
+			for v in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				ys.append((xf * (v as Vector3)).y)
+	ys.sort()
+	return ys[ys.size() / 25] if not ys.is_empty() else 0.0
 
 func _fallback_tree() -> void:
 	var trunk := MeshInstance3D.new()
@@ -188,19 +207,6 @@ func _bench() -> void:
 		corner.position = Vector3(sin(va) * rv, (SEAT_Y - 0.08) / 2.0, cos(va) * rv)
 		add_child(corner)
 
-func _blade_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 5:
-		var a := i * 1.26
-		var x := cos(a) * 0.06
-		var z := sin(a) * 0.06
-		var w := 0.025
-		for v in [Vector3(x - w, 0, z), Vector3(x + w, 0, z), Vector3(x * 2.6, 0.3 + (i % 3) * 0.08, z * 2.6)]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	return st.commit()
-
 func _head_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -220,22 +226,27 @@ func _plants() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6162
 	var low := Graphics.is_low()
-	var tufts := 700 if low else 1800
 	var flowers := 350 if low else 900
-	# grass tufts
-	var grass := MultiMesh.new()
-	grass.transform_format = MultiMesh.TRANSFORM_3D
-	grass.mesh = _blade_mesh()
-	grass.instance_count = tufts
-	for i in tufts:
-		var p := _spot(rng, 3.4, RADIUS - 1.0)
-		var s := 0.7 + rng.randf() * 0.8
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s)
-		grass.set_instance_transform(i, Transform3D(basis, Vector3(p.x, 0, p.y)))
-	var grass_node := MultiMeshInstance3D.new()
-	grass_node.multimesh = grass
-	grass_node.material_override = _material(Color("#6fa032"), true)
-	add_child(grass_node)
+	Grass.add(self, Rect2(-RADIUS, -RADIUS, RADIUS * 2.0, RADIUS * 2.0), func(x: float, z: float) -> bool:
+		var r := Vector2(x, z).length()
+		return r > SOIL_R + 0.2 and r < RADIUS - 0.3)
+	# lush trees round the edge (like the web lawns)
+	var tree_rng := RandomNumberGenerator.new()
+	tree_rng.seed = 5
+	for i in 12:
+		var a := TAU * i / 12.0 + 0.2
+		var r := RADIUS - 3.0 - tree_rng.randf() * 5.0
+		var at := Vector3(sin(a) * r, 0, cos(a) * r)
+		Foliage.add_tree(self, at, 6.0 + tree_rng.randf() * 2.5, ["green", "pink", "green", "autumn"][i % 4], tree_rng.randf() * TAU, i)
+		var body := StaticBody3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = 0.4
+		shape.height = 4.0
+		var c := CollisionShape3D.new()
+		c.shape = shape
+		c.position = at + Vector3(0, 2.0, 0)
+		body.add_child(c)
+		add_child(body)
 	# flower stems + heads
 	var stems := MultiMesh.new()
 	stems.transform_format = MultiMesh.TRANSFORM_3D

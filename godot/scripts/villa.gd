@@ -14,6 +14,9 @@ var roof: Node3D
 var world_player: Node3D
 var paint_cache := {}
 
+const Grass := preload("res://scripts/grass.gd")
+const Foliage := preload("res://scripts/foliage.gd")
+
 func _ready() -> void:
 	_kit_ready()
 	_materials()
@@ -509,43 +512,14 @@ func _garden() -> void:
 	rng.seed = 77
 	for p in spots:
 		var s := 0.9 + rng.randf() * 0.6
-		_cc("trunk", 0.7 * s, 1.0 * s, 8.0 * s, p.x, 4.0 * s, p.y, 7)
-		_sph("leaf", 5.0 * s, p.x, 11.0 * s, p.y, 0.9)
-		_sph("leaf", 3.4 * s, p.x + 2.2 * s, 13.0 * s, p.y + 0.8 * s, 0.9)
+		var n := spots.find(p)
+		Foliage.add_tree(self, Vector3(p.x, 0, p.y) * UNIT, 5.6 * s, ["green", "pink", "green", "autumn"][n % 4], rng.randf() * TAU, n)
 		_vcol(p.x - 1.0 * s, p.x + 1.0 * s, p.y - 1.0 * s, p.y + 1.0 * s, 20.0)
-
-func _blade_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 5:
-		var a := i * 1.26
-		var x := cos(a) * 0.06
-		var z := sin(a) * 0.06
-		var w := 0.025
-		for v in [Vector3(x - w, 0, z), Vector3(x + w, 0, z), Vector3(x * 2.6, 0.3 + (i % 3) * 0.08, z * 2.6)]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	return st.commit()
 
 func _plants() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 91
-	var tufts := 700 if Graphics.is_low() else 1800
-	var grass := MultiMesh.new()
-	grass.transform_format = MultiMesh.TRANSFORM_3D
-	grass.mesh = _blade_mesh()
-	grass.instance_count = tufts
-	for i in tufts:
-		var p := Vector2.ZERO
-		for k in 20:
-			p = Vector2(rng.randf_range(-92, 92), rng.randf_range(-88, 98))
-			if not (absf(p.x) < 42.0 and p.y > -26.0 and p.y < 38.0) and not (absf(p.x - 1.0) < 3.5 and p.y > 36.0):
-				break
-		var s := 0.7 + rng.randf() * 0.8
-		grass.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, 0, p.y) * UNIT))
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = grass
-	var m := _plain(Color("#6fa032"))
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	node.material_override = m
-	add_child(node)
+	Grass.add(self, Rect2(Vector2(-95, -90) * UNIT, Vector2(190, 190) * UNIT), func(mx: float, mz: float) -> bool:
+		var x := mx / UNIT
+		var z := mz / UNIT
+		return absf(x) < 94.0 and z > -89.0 and z < 99.0 and not (absf(x) < 38.0 and z > -24.0 and z < 36.0) and not (absf(x - 1.0) < 3.5 and z >= 36.0))
