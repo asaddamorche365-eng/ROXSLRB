@@ -70,4 +70,9 @@ updateWorldEntities=function(dt,t){
  if(state===2){spawnBoards();tilt(dt)}
  if(state!==2){p.y=SPAWN.y;playerState.velocity.set(0,0,0)}   /* hold while the model downloads */
 };
+/* the sky dome (radius 520), sun and moon are centred on the old world: carry them along while the player is in the park */
+const _dn=updateDayNightCycle;
+updateDayNightCycle=function(dt){_dn(dt);const p=playerState.position,on=inPark(p);
+ if(skyDome)skyDome.position.set(on?p.x:0,0,on?p.z:0);
+ if(on)[sunDisc,moonDisc].forEach(d=>{if(d){d.position.x+=p.x;d.position.z+=p.z}})};
 })();
