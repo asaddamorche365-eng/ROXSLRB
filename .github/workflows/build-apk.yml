@@ -7,12 +7,17 @@ on:
         required: false
   push:
     branches: [main]
-    paths: ["app/**", ".github/workflows/build-apk.yml"]
+    paths: ["app/**", "worker/public/**", "tools/make-manifest.js", ".github/workflows/build-apk.yml"]
+concurrency:
+  group: apk
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      GAME_URL: ${{ github.event.inputs.game_url || vars.GAME_URL || 'https://roxslob.asaddamorche365.workers.dev' }}
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4
@@ -20,11 +25,17 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
+      - name: Bundle game files into the app
+        working-directory: .
+        run: |
+          node tools/make-manifest.js worker/public
+          rm -rf app/www && mkdir -p app/www
+          cp -r worker/public/. app/www/
+          rm -f app/www/sw.js
+          du -sh app/www
       - name: Install
         run: npm install --no-audit --no-fund
       - name: Config
-        env:
-          GAME_URL: ${{ github.event.inputs.game_url || vars.GAME_URL || 'https://roxslob.asaddamorche365.workers.dev' }}
         run: node make-config.js
       - name: Add Android project
         run: |
@@ -45,8 +56,13 @@ jobs:
           b=re.sub(r'versionCode \d+', 'versionCode ${{ github.run_number }}', b, count=1)
           g.write_text(b)
           PY
-      - name: Immersive fullscreen activity
-        run: cp MainActivity.java android/app/src/main/java/com/roxslob/game/MainActivity.java
+      - name: Native code (immersive fullscreen + auto-update of game files)
+        run: |
+          D=android/app/src/main/java/com/roxslob/game
+          cp MainActivity.java OtaUpdater.java $D/
+          sed -i "s#__SERVER__#$GAME_URL#" $D/OtaUpdater.java
+          grep -n 'SERVER =' $D/OtaUpdater.java
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
       - name: Use persistent signing key (so new APK installs over the old one)
         env: { KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
         run: |
@@ -65,4 +81,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest ROXSLOB.apk --title "ROXSLOB Android APK (latest)" --notes "Install this APK. The game updates itself from the server; reinstall is only needed if the app shell changes."
+          gh release create latest ROXSLOB.apk --title "ROXSLOB Android APK (latest)" --notes "Install this APK. All game files are inside the app (works offline, no re-download). When the game changes on the server, only the changed files are downloaded in the background."

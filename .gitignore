@@ -2,4 +2,5 @@ node_modules
 .wrangler
 app/node_modules
 app/android
+app/www
 app/capacitor.config.json

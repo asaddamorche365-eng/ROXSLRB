@@ -34,3 +34,12 @@ Offline cache
 Default male hair
 - web/hair_male.glb is baked into the page as hair style "m1" (Sleek Cut), the default for male characters:
   python3 web/bake_hair.py worker/public/index.html   (safe to re-run; swap the GLB to change the look)
+
+Android app (APK) - game files inside the app + automatic file-by-file updates
+- app/ = Capacitor shell. The GitHub workflow "Build Android APK" bundles worker/public into the APK (works offline, nothing re-downloaded)
+  and publishes it at https://github.com/<you>/ROXSLRB/releases/download/latest/ROXSLOB.apk
+- On every start the app fetches /manifest.json (hashes of all files, a few KB) and downloads ONLY files that changed (applied on the next start).
+  worker/public/manifest.json is kept up to date by the "Update app manifest" workflow (or: node tools/make-manifest.js worker/public).
+- No CDN: three.js, GLTFLoader, fonts and a precompiled Tailwind CSS live in worker/public/vendor. After adding new Tailwind classes run: sh tools/build-tailwind.sh
+- python3 web/add_app_perf.py worker/public/index.html web/lobby.js   (re-apply after rebuilding the page with build.py; safe to re-run)
+- Low-end phone mode (window.ROX_LOW) turns on automatically (<=3 GB RAM or <=4 cores). Force: localStorage.rx_low = '1' or '0'.

@@ -15,7 +15,7 @@
   };
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
-  var apiBase = (store.get('rx_api') || window.RX_API || '').replace(/\/+$/, '');
+  var apiBase = (store.get('rx_api') || window.RX_API || (location.hostname === 'localhost' && !location.port ? 'https://roxslob.asaddamorche365.workers.dev' : '')).replace(/\/+$/, '');
   // the login token is kept in localStorage AND a long-lived cookie, so a browser that clears one still stays logged in
   var tokenStore = {
     get: function () {
@@ -464,7 +464,7 @@
     });
   }
 
-  function mapLink(id) { return location.origin + location.pathname + '#join=' + id; }
+  function mapLink(id) { return (apiBase ? apiBase + '/' : location.origin + location.pathname) + '#join=' + id; }
 
   // invite friends to a map (shown after creating, from "My maps", and from inside the world)
   function openInvitePanel(room, justCreated) {
