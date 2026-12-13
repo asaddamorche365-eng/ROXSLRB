@@ -81,7 +81,13 @@ function tower(cx,cz,size,h,roofH,withFlag){
  solid(cx-size/2,cx+size/2,cz-size/2,cz+size/2,SY-2,SY+h)}
 
 /* straight stair run hugging a wall: 18 steps x 0.5 = 9 m. axis 'x'|'z', start = where step 1 begins, dir = +1/-1 along the axis, c0..c1 = across */
-function stairRun(axis,start,dir,c0,c1,steps,rise,depth){
+function stairRun(axis,start,dir,c0,c1,steps,rise,depth,open){
+ const e=open>0?c1-.14:c0+.14,len=Math.hypot(steps*depth,steps*rise),mid=start+dir*steps*depth/2,hy=SY+rise*(steps+1)/2+1.15;
+ const bar=new THREE.BoxGeometry(.18,.18,len);bar.rotateX(-dir*Math.atan2(rise,depth));if(axis==='x')bar.rotateY(Math.PI/2),bar.scale(1,1,1);
+ if(axis==='x'){const g=new THREE.BoxGeometry(len,.18,.18);g.rotateZ(dir*Math.atan2(rise,depth));put('wood',g,mid,hy,e,0)}else put('wood',bar,e,hy,mid,0);
+ for(let i=0;i<steps;i++){const s=start+dir*(i+.5)*depth,h=rise*(i+1),a0=s-depth/2,a1=s+depth/2;
+  if(i%3===0||i===steps-1)axis==='x'?box('wood',.16,1.15,.16,s,SY+h,e,0,2):box('wood',.16,1.15,.16,e,SY+h,s,0,2);
+  axis==='x'?solid(a0,a1,e-.14,e+.14,SY+h-.6,SY+h+2,true):solid(e-.14,e+.14,a0,a1,SY+h-.6,SY+h+2,true)}
  for(let i=0;i<steps;i++){const s0=start+dir*i*depth,s1=start+dir*(i+1)*depth,a0=Math.min(s0,s1),a1=Math.max(s0,s1),h=rise*(i+1);
   if(axis==='x'){box('stone',a1-a0,h+.1,c1-c0,(a0+a1)/2,SY-.1,(c0+c1)/2,0,3);solid(a0,a1,c0,c1,SY-2,SY+h)}
   else{box('stone',c1-c0,h+.1,a1-a0,(c0+c1)/2,SY-.1,(a0+a1)/2,0,3);solid(c0,c1,a0,a1,SY-2,SY+h)}}}
@@ -114,11 +120,11 @@ function curtainWalls(){
   if(Math.abs(i)>14)box('dark',.5,1.5,.15,SX+i,SY+4.5,SZ+CW+T/2+.05,0,3)}
  /* wall-walk stairs on the inside: east, west, north, south-left, south-right */
  const ci=CW-T/2;
- stairRun('z',SZ-6,1,SX+ci-3,SX+ci,18,.5,.62);
- stairRun('z',SZ+6,-1,SX-ci,SX-ci+3,18,.5,.62);
- stairRun('x',SX-6,1,SZ-ci,SZ-ci+3,18,.5,.62);
- stairRun('x',SX-14,-1,SZ+ci-3,SZ+ci,18,.5,.62);
- stairRun('x',SX+14,1,SZ+ci-3,SZ+ci,18,.5,.62);
+ stairRun('z',SZ-6,1,SX+ci-3,SX+ci,18,.5,.62,-1);
+ stairRun('z',SZ+6,-1,SX-ci,SX-ci+3,18,.5,.62,1);
+ stairRun('x',SX-6,1,SZ-ci,SZ-ci+3,18,.5,.62,1);
+ stairRun('x',SX-14,-1,SZ+ci-3,SZ+ci,18,.5,.62,-1);
+ stairRun('x',SX+14,1,SZ+ci-3,SZ+ci,18,.5,.62,-1);
  /* torches at the gate (inside and out) */
  torch(SX-5.2,SZ+CW+4.2);torch(SX+5.2,SZ+CW+4.2);torch(SX-5.2,SZ+CW-4.5);torch(SX+5.2,SZ+CW-4.5)}
 
@@ -131,7 +137,7 @@ function keep(){
  /* ceiling slab (top = terrace floor); a hole over the stairs along the east inner wall */
  const slab=(x0,x1,z0,z1)=>{box('stone',x1-x0,1.2,z1-z0,(x0+x1)/2,SY+8,(z0+z1)/2,0,4);solid(x0,x1,z0,z1,SY+8,SY+H)};
  slab(KX-9,KX+6.6,KZ-6,KZ+6);slab(KX+6.6,KX+9,KZ-6,KZ-5.5);slab(KX+6.6,KX+9,KZ+5.5,KZ+6);
- stairRun('z',KZ+5.5,-1,KX+6.6,KX+9,20,.46,.55);
+ stairRun('z',KZ+5.5,-1,KX+6.6,KX+9,20,.46,.55,-1);
  /* terrace parapet */
  merlonLine(KX-10.5,KZ-7.5,KX+10.5,KZ-7.5,SY+H);merlonLine(KX-10.5,KZ+7.5,KX+10.5,KZ+7.5,SY+H);merlonLine(KX-10.5,KZ-7.5,KX-10.5,KZ+7.5,SY+H);merlonLine(KX+10.5,KZ-7.5,KX+10.5,KZ+7.5,SY+H);
  solid(KX-11,KX+11,KZ-8,KZ-7.1,SY+H-.5,SY+H+1.6);solid(KX-11,KX+11,KZ+7.1,KZ+8,SY+H-.5,SY+H+1.6);solid(KX-11,KX-10.1,KZ-8,KZ+8,SY+H-.5,SY+H+1.6);solid(KX+10.1,KX+11,KZ-8,KZ+8,SY+H-.5,SY+H+1.6);

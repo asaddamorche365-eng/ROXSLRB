@@ -120,7 +120,8 @@ function loadDragon(){
   const head=m.getObjectByName('Bip01_Head_9'),pel=m.getObjectByName('Bip01_Pelvis_3'),a=new THREE.Vector3(),c=new THREE.Vector3();
   let yaw0=0;if(head&&pel){head.getWorldPosition(a);pel.getWorldPosition(c);yaw0=Math.atan2(a.x-c.x,a.z-c.z)}
   DR.cal=new THREE.Group();DR.cal.rotation.y=-yaw0;DR.cal.add(m);DR.pivot=new THREE.Group();DR.pivot.add(DR.cal);root.add(DR.pivot);
-  DR.saddle=m.getObjectByName('Dummy_Saddle_63')||pel||m;DR.toes=TOE_NAMES.map(n=>m.getObjectByName(n)).filter(Boolean);
+  DR.saddle=m.getObjectByName('Dummy_Saddle_63')||pel||m;DR.wing=['L','R'].map(n=>{const f=p=>{let r=null;m.traverse(o=>{if(!r&&o.name.startsWith('Bip01_'+n+'_'+p))r=o});return r};return{side:n==='L'?1:-1,u:f('UpperArm'),f:f('Forearm'),h:f('Hand'),t:f('Finger0'),x:(f('Forearm')||{children:[]}).children.filter(c=>/^Bone/.test(c.name)&&c.children[0])}}).filter(w=>w.u&&w.f&&w.h&&w.t);
+  DR.seq=0;DR.toes=TOE_NAMES.map(n=>m.getObjectByName(n)).filter(Boolean);
   DR.mixer=new THREE.AnimationMixer(m);if(g.animations&&g.animations[0]){const act=DR.mixer.clipAction(g.animations[0]);act.play()}
   DR.idx=window.BENCH.length;window.BENCH.push({x:DR.x,z:DR.z,ry:0,dragon:true});window.SKY.dragon=DR;
  },undefined,e=>console.error('sky dragon',e));
@@ -136,23 +137,39 @@ function dragonStep(dt,t){
  if(!rid&&DR.riding){DR.riding=false;worldState.camDistance=DR.camPrev||worldState.camDistance;DR.speed=0;
   const ox=DR.x+Math.cos(DR.yaw)*8,oz=DR.z-Math.sin(DR.yaw)*8;playerState.position.set(ox,gFloor(ox,oz),oz);playerState.velocity.set(0,0,0)}
  const bound=WORLD_LIMIT-8;let ts=.25;
- if(DR.riding){
+ const flown=others_().some(s=>s.rd&&s.rd[0]==='bench'&&isDragon(s.rd[1])&&s.rd[2]===0);
+ if(DR.riding&&social.seat===1&&!flown){DR.orph=(DR.orph||0)+dt;if(DR.orph>1.5){social.seat=0;DR.orph=0;showToast('You are steering the dragon now')}}else DR.orph=0;
+ if(DR.riding&&social.seat===0){
+  if(DR.goal||!DR.mine){DR.seq+=1;DR.goal=null;DR.mine=true}
   const ax=getMoveAxes(),cf=[Math.sin(worldState.camYaw),Math.cos(worldState.camYaw)],mx=cf[0]*ax.forward-cf[1]*ax.right,mz=cf[1]*ax.forward+cf[0]*ax.right,mag=Math.min(1,Math.hypot(mx,mz));
   if(mag>.08){const ty=Math.atan2(mx,mz);let d=ty-DR.yaw;while(d<-Math.PI)d+=6.2832;while(d>Math.PI)d-=6.2832;DR.yaw+=d*Math.min(1,dt*2.6)}
   DR.speed+=((mag>.08?15*mag:0)-DR.speed)*Math.min(1,dt*2.2);
   const nx=Math.max(-bound,Math.min(bound,DR.x+Math.sin(DR.yaw)*DR.speed*dt)),nz=Math.max(-bound,Math.min(bound,DR.z+Math.cos(DR.yaw)*DR.speed*dt));
   if(!dragonBlocked(nx,nz)){DR.x=nx;DR.z=nz}else if(!dragonBlocked(nx,DR.z))DR.x=nx;else if(!dragonBlocked(DR.x,nz))DR.z=nz;else DR.speed=0;
   ts=.4+DR.speed/22;
- }else{DR.yaw+=Math.sin(t*.25)*dt*.04;DR.speed*=1-Math.min(1,dt*3)}
+ }else{DR.mine=false;DR.speed*=1-Math.min(1,dt*3);netDragon(dt);ts=.25+DR.speed/22}
  DR.pitch*=1-Math.min(1,dt*4);DR.roll*=1-Math.min(1,dt*4);
  const B=window.BENCH[DR.idx];B.x=DR.x;B.z=DR.z;
  DR.pivot.position.set(DR.x,DR.y,DR.z);DR.pivot.rotation.set(0,DR.yaw,0,'YXZ');
- DR.mixer.update(dt*ts);DR.pivot.updateMatrixWorld(true);
+ DR.mixer.update(dt*ts);DR.pivot.updateMatrixWorld(true);fold(t);
  /* pin the lowest toe to the ground (the animation moves the body up and down, the feet stay planted) */
  let lo=1e9;for(const b of DR.toes){b.getWorldPosition(DR.v);if(DR.v.y<lo)lo=DR.v.y}
  if(lo<1e8){const e=gFloor(DR.x,DR.z)-lo;DR.y+=DR.snapped?e*Math.min(1,dt*8):e;DR.snapped=true;DR.pivot.position.y=DR.y;DR.pivot.updateMatrixWorld(true)}
  DR.saddle.getWorldPosition(DR.sad);
 }
+/* standing/walking dragon: aim the wing bones so the wings lie folded along the back */
+const Q1=new THREE.Quaternion(),Q2=new THREE.Quaternion(),V1=new THREE.Vector3(),V2=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
+function aim(bone,child,x,y,z){bone.updateWorldMatrix(true,true);bone.getWorldPosition(V1);child.getWorldPosition(V2);V2.sub(V1).normalize();V1.set(x,y,z).normalize().applyAxisAngle(UP,DR.yaw);
+ Q1.setFromUnitVectors(V2,V1);bone.getWorldQuaternion(Q2);Q1.multiply(Q2);bone.parent.getWorldQuaternion(Q2);bone.quaternion.copy(Q2.invert().multiply(Q1));bone.updateWorldMatrix(false,true)}
+function fold(t){if(!DR.wing)return;const b=Math.sin(t*1.3)*.03;for(const w of DR.wing){const k=w.side;aim(w.u,w.f,k*.3,.22+b,-.93);aim(w.f,w.h,k*.14,.12+b,.98);aim(w.h,w.t,k*.12,-.22,-1);w.x.forEach((q,i)=>aim(q,q.children[0],k*(.14+.05*i),.12-.12*i+b,-1))}}
+/* online: the seat-0 rider walks the dragon; its resting spot travels in every player's state as dg=[x,z,yaw,seq] (highest seq wins) */
+const others_=()=>Object.keys(others).filter(id=>id!=='bot').map(id=>others[id].st).filter(Boolean);
+const turn=(a,b)=>{let d=b-a;while(d<-Math.PI)d+=6.2832;while(d>Math.PI)d-=6.2832;return d};
+window.SKY_DG=()=>DR.seq?[Math.round(DR.x*100)/100,Math.round(DR.z*100)/100,Math.round(DR.yaw*100)/100,DR.seq]:0;
+function netDragon(dt){let top=null;for(const s of others_()){const d=s.dg;if(Array.isArray(d)&&d.every(Number.isFinite)&&(!top||d[3]>top[3]))top=d}
+ if(top&&top[3]>DR.seq){DR.seq=top[3];DR.goal=top}else if(top&&top[3]===DR.seq&&DR.goal)DR.goal=top;
+ const g=DR.goal;if(!g)return;const k=Math.min(1,dt*9),dx=g[0]-DR.x,dz=g[1]-DR.z,far=Math.hypot(dx,dz);DR.speed=Math.min(15,far*9);
+ if(far>25){DR.x=g[0];DR.z=g[1];DR.snapped=false}else{DR.x+=dx*k;DR.z+=dz*k}DR.yaw+=turn(DR.yaw,g[2])*k}
 /* rider pose: sit astride the saddle (a second rider sits behind) */
 const _sa=seatAvatar;seatAvatar=function(parts,kind,index,seat,t){
  if(!(kind==='bench'&&isDragon(index)))return _sa.apply(this,arguments);
