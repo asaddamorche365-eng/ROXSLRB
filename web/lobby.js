@@ -203,11 +203,20 @@
     RXG.setAvatar(user.avatar || { name: user.username });
     showLobby();
     if (isNew) toast('Welcome to ROXSLOB, ' + user.username + '! Make your character, then add friends.', { kind: 'good', ms: 5000 });
-    handleHashJoin();
+    if (/join=/.test(location.hash || '')) handleHashJoin(); else if (!isNew) resumeLast();
+  }
+
+  // refresh-safe: the page remembers which map you were in and walks you back in
+  function resumeLast() {
+    var d = null;
+    try { d = JSON.parse(store.get('rx_resume') || 'null'); } catch (e) {}
+    if (!d) return;
+    if (d.solo) { startSolo(); return; }
+    if (d.r) joinById(d.r).then(function (ok) { if (!ok) store.del('rx_resume'); });
   }
 
   function forceLogout(msg) {
-    token = ''; tokenStore.del(); me = null; curRoom = null; ctxRoom = null;
+    token = ''; tokenStore.del(); store.del('rx_resume'); me = null; curRoom = null; ctxRoom = null;
     if (inWorld) { RXG.leave(); RXG.toHome(); }
     showAuth(msg);
   }
@@ -533,6 +542,7 @@
     var ok = RXG.enter(room.zone, function (cbs) { return makeTransport(room.id, ticket, cbs); });
     if (!ok) { curRoom = null; showLobby(); toast('Could not start the 3D world on this device', { kind: 'bad' }); return; }
     enterWorldUI();
+    store.set('rx_resume', JSON.stringify({ r: room.id }));
   }
 
   function startSolo() {
@@ -541,9 +551,11 @@
     unmountStage();
     if (!RXG.enter(0, null)) { showLobby(); toast('Could not start the 3D world on this device', { kind: 'bad' }); return; }
     enterWorldUI();
+    store.set('rx_resume', JSON.stringify({ solo: 1 }));
   }
 
   function toLobby() {
+    store.del('rx_resume');
     RXG.leave(); RXG.toHome();
     curRoom = null; solo = false; roster.clear();
     showLobby();
