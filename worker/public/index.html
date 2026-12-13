@@ -4450,7 +4450,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
 
         function onState(id, st) {
             if (!st || !worldScene) return;
-            const look = { gender: st.g === 'female' ? 'female' : 'male', hair: (typeof st.hs === 'string' && window.HAIR_DATA && window.HAIR_DATA[st.hs]) ? st.hs : '', hairColor: num(st.hc), body: { height: num(st.b && st.b[0]) || 1, waist: num(st.b && st.b[1]) || 1, hips: num(st.b && st.b[2]) || 1 }, makeup: { lip: num(st.m && st.m[0]), shadow: num(st.m && st.m[1]), blush: Number.isFinite(st.m && st.m[2]) ? st.m[2] : 1 }, skinColor: num(st.s), outfitColor: num(st.o), name: String(st.n || 'Player').slice(0, 16), ch: st.ch === 'furry' || st.ch === 'girl' ? st.ch : '' };
+            const look = { gender: st.g === 'female' ? 'female' : 'male', hair: (typeof st.hs === 'string' && window.HAIR_DATA && window.HAIR_DATA[st.hs]) ? st.hs : '', hairColor: num(st.hc), body: { height: num(st.b && st.b[0]) || 1, waist: num(st.b && st.b[1]) || 1, hips: num(st.b && st.b[2]) || 1 }, makeup: { lip: num(st.m && st.m[0]), shadow: num(st.m && st.m[1]), blush: Number.isFinite(st.m && st.m[2]) ? st.m[2] : 1 }, skinColor: num(st.s), outfitColor: num(st.o), name: String(st.n || 'Player').slice(0, 16), ch: ['furry', 'girl', 'boy'].includes(st.ch) ? st.ch : '' };
             const key = JSON.stringify(look);
             let p = others[id];
             if (!p || p.key !== key) {
@@ -5578,7 +5578,7 @@ buildHair=function(female,mat0){
 /* ===== Characters + Guns (GLB) ===== */
 (function(){
 const M={},pick={ch:0,gun:0};
-const CH=[['Default'],['Squid Guard','g'],['Special Forces','c','Object_4','Object_5'],['MixPat','c','Object_7'],['Tactical','c','Object_9'],['Officer','c','Object_11'],['Furry','s','furry'],['Sweater Girl','s','girl']];
+const CH=[['Default'],['Squid Guard','g'],['Special Forces','c','Object_4','Object_5'],['MixPat','c','Object_7'],['Tactical','c','Object_9'],['Officer','c','Object_11'],['Furry','s','furry'],['Sweater Girl','s','girl'],['Fox Boy','s','boy']];
 const GN=['No gun','Lobos Gun','Dual Lobos','Laser Minigun'];
 const flip={g:Math.PI,c:Math.PI},yaw=[0,-Math.PI/2,Math.PI/2,Math.PI];
 const load=k=>new Promise(r=>new THREE.GLTFLoader().parse(Uint8Array.from(atob(document.getElementById('glb-'+k).textContent.trim()),c=>c.charCodeAt(0)).buffer,'',g=>{g.scene.updateMatrixWorld(true);M[k]=g.scene;r()},e=>{console.error(k,e);r()}));

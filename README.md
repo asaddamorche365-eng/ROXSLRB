@@ -21,6 +21,6 @@ Character limbs (R15 style)
 - web/limbs.js builds the segmented arms + legs (elbows, knees and ankles bend on their own from the shoulder/hip angle)
 - python3 web/add_limbs.py worker/public/index.html   (safe to re-run; the old box limbs stay as fallback if the data is missing)
 
-Extra characters (Furry, Sweater Girl)
+Extra characters (Furry, Sweater Girl, Fox Boy)
 - python3 web/add_skins.py worker/public/index.html   (run once after build.py / add_limbs.py)
 - models: worker/public/skin_*.glb, credits: worker/public/CREDITS.txt (CC-BY, keep them)
