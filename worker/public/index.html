@@ -1150,8 +1150,18 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 setTimeout(() => playTone(2100, 650, 0.05, 'triangle', 0.05), 75);
                 setTimeout(() => playTone(900, 400, 0.04, 'sine', 0.03), 120);
             }
+            let petMeow = null;
+            function playPetMeow() {
+                if (!enabled) return;
+                try {
+                    if (!petMeow) { petMeow = new Audio('cat_meow.mp3'); petMeow.preload = 'auto'; }
+                    petMeow.volume = 0.5; petMeow.currentTime = 0;
+                    const pr = petMeow.play();
+                    if (pr && pr.catch) pr.catch(() => playCatMeow(1.1));
+                } catch (e) { playCatMeow(1.1); }
+            }
             function playPet(isCat) {
-                if (isCat) playCatMeow(1.1);
+                if (isCat) playPetMeow();
                 else playDogBark(1.0);
             }
             function playFootstep(phase) {
