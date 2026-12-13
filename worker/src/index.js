@@ -4,7 +4,7 @@ const ZONE_COUNT = 11;                    // must match TELEPORT_ZONES in the ga
 const SESSION_MS = 180 * 24 * 3600 * 1000;   // sliding: renewed every time you open the game
 const ONLINE_MS = 40 * 1000;             // "online" = lobby poll in the last 40s
 const ROOM_ALIVE_MS = 6 * 3600 * 1000;   // a map vanishes after 6h without players
-const ROOM_PURGE_MS = 30 * 24 * 3600 * 1000;   // my own maps stay in my list for 30 days
+const ROOM_PURGE_MS = 24 * 3600 * 1000;
 const INVITE_MS = 24 * 3600 * 1000;
 const MAX_FRIENDS = 100;
 const MAX_ROOMS_PER_USER = 4;
@@ -336,14 +336,14 @@ async function listRooms(req, env) {
   const now = Date.now();
   const rows = await env.DB.prepare(
     `SELECT r.*, u.username AS owner_name FROM rooms r JOIN users u ON u.id = r.owner_id
-     WHERE r.owner_id = ?2 OR (r.last_active > ?1 AND (
-       r.visibility = 'public'
+     WHERE r.last_active > ?1 AND (
+       r.owner_id = ?2 OR r.visibility = 'public'
        OR EXISTS (SELECT 1 FROM invites i WHERE i.room_id = r.id AND i.to_user = ?2)
        OR (r.visibility = 'friends' AND EXISTS (
             SELECT 1 FROM friendships f WHERE f.status = 'accepted'
             AND f.pair_key = (CASE WHEN r.owner_id < ?2 THEN CAST(r.owner_id AS TEXT) || ':' || CAST(?2 AS TEXT)
                                    ELSE CAST(?2 AS TEXT) || ':' || CAST(r.owner_id AS TEXT) END)))
-     ))
+     )
      ORDER BY (r.owner_id = ?2) DESC, r.players DESC, r.last_active DESC LIMIT 60`
   ).bind(now - ROOM_ALIVE_MS, me.id).all();
   const friendIds = await env.DB.prepare(
@@ -351,7 +351,7 @@ async function listRooms(req, env) {
   ).bind(me.id).all();
   const fset = new Set(friendIds.results.map((f) => f.fid));
   return json({
-    rooms: rows.results.map((r) => roomOut({ ...r, players: r.last_active > now - ROOM_ALIVE_MS ? r.players : 0, mine: r.owner_id === me.id }, { friend: fset.has(r.owner_id) })),
+    rooms: rows.results.map((r) => roomOut({ ...r, mine: r.owner_id === me.id }, { friend: fset.has(r.owner_id) })),
   });
 }
 
@@ -390,7 +390,7 @@ async function createRoom(req, env) {
 async function roomInfo(req, env, id) {
   const me = await requireUser(req, env);
   const room = await getRoom(env, id);
-  if (!room || (room.last_active < Date.now() - ROOM_ALIVE_MS && room.owner_id !== me.id)) throw new HttpError(404, 'Map not found (maybe it closed)');
+  if (!room || room.last_active < Date.now() - ROOM_ALIVE_MS) throw new HttpError(404, 'Map not found (maybe it closed)');
   if (!(await canJoin(env, me, room))) throw new HttpError(403, 'This map is invite-only');
   return json({ room: roomOut({ ...room, mine: room.owner_id === me.id }) });
 }
@@ -398,9 +398,9 @@ async function roomInfo(req, env, id) {
 async function joinRoom(req, env, id) {
   const me = await requireUser(req, env);
   const room = await getRoom(env, id);
-  if (!room || (room.last_active < Date.now() - ROOM_ALIVE_MS && room.owner_id !== me.id)) throw new HttpError(404, 'Map not found (maybe it closed)');
+  if (!room || room.last_active < Date.now() - ROOM_ALIVE_MS) throw new HttpError(404, 'Map not found (maybe it closed)');
   if (!(await canJoin(env, me, room))) throw new HttpError(403, 'This map is invite-only');
-  if (room.last_active > Date.now() - ROOM_ALIVE_MS && room.players >= room.max_players && me.room_id !== room.id) throw new HttpError(409, 'Map is full');
+  if (room.players >= room.max_players && me.room_id !== room.id) throw new HttpError(409, 'Map is full');
   const ticket = randomToken(24);
   const now = Date.now();
   await env.DB.batch([
@@ -415,7 +415,7 @@ async function inviteToRoom(req, env, id) {
   const me = await requireUser(req, env);
   const { username } = await readBody(req);
   const room = await getRoom(env, id);
-  if (!room || (room.last_active < Date.now() - ROOM_ALIVE_MS && room.owner_id !== me.id)) throw new HttpError(404, 'Map not found');
+  if (!room || room.last_active < Date.now() - ROOM_ALIVE_MS) throw new HttpError(404, 'Map not found');
   const isOwner = room.owner_id === me.id;
   if (!isOwner && (room.visibility === 'invite' || !(await canJoin(env, me, room)))) throw new HttpError(403, 'Only the host can invite to this map');
   const other = await env.DB.prepare('SELECT id, username FROM users WHERE username_lc = ?').bind(String(username || '').toLowerCase()).first();
