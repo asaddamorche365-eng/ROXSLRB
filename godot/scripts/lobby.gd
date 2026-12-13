@@ -13,6 +13,7 @@ var badges := {}
 var toast: Label
 var toast_tween: Tween
 var polling := false
+var settings: Control
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -291,7 +292,10 @@ func _apply(data: Dictionary) -> void:
 	_set_badge("top_invites", invites)
 
 func _action(act: String) -> void:
-	# The real screens arrive in later steps (3.4 settings, 4.4 character, 6.1 solo, 9.x social).
+	if act == "settings":
+		_open_settings()
+		return
+	# The real screens arrive in later steps (4.4 character, 6.1 solo, 9.x social).
 	_show_toast(act.capitalize() + ": coming soon")
 
 func _show_toast(msg: String) -> void:
@@ -304,3 +308,53 @@ func _show_toast(msg: String) -> void:
 	toast_tween.tween_interval(1.4)
 	toast_tween.tween_property(toast, "modulate:a", 0.0, 0.4)
 	toast_tween.tween_callback(toast.hide)
+
+func _open_settings() -> void:
+	if settings:
+		return
+	settings = ColorRect.new()
+	settings.color = Color(0, 0, 0, 0.55)
+	settings.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(settings)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(560, 0)
+	panel.add_theme_stylebox_override("panel", _box(Color("#112242"), 28, 32))
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 20)
+	panel.add_child(box)
+	box.add_child(_label("Settings", 40))
+	box.add_child(_label("Account: " + str(user.get("username", "player")), 28))
+
+	var remember := CheckButton.new()
+	remember.text = "Remember login"
+	remember.focus_mode = Control.FOCUS_NONE
+	remember.add_theme_font_size_override("font_size", 28)
+	remember.button_pressed = bool(Save.get_value("remember", true))
+	remember.toggled.connect(func(on: bool): Save.set_value("remember", on))
+	box.add_child(remember)
+
+	var out := _button("Log out", Color("#e5243b"), 30)
+	out.custom_minimum_size = Vector2(0, 76)
+	out.pressed.connect(_logout.bind(out))
+	box.add_child(out)
+	var close := _button("Close", Color("#3b4a6b"), 30)
+	close.custom_minimum_size = Vector2(0, 76)
+	close.pressed.connect(_close_settings)
+	box.add_child(close)
+
+func _close_settings() -> void:
+	settings.queue_free()
+	settings = null
+
+func _logout(button: Button) -> void:
+	button.disabled = true
+	button.text = "Logging out..."
+	# log out on this phone even if the server cannot be reached
+	await Net.request("POST", "/api/logout")
+	Net.set_token("")
+	Save.set_value("user", {})
+	get_tree().change_scene_to_file("res://scenes/login.tscn")

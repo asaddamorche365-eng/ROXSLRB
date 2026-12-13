@@ -7,6 +7,9 @@ var token: String = ""
 
 func _ready() -> void:
 	token = str(Save.get_value("token", ""))
+	# "Remember login" off (lobby settings): the login is dropped when the app starts again
+	if not bool(Save.get_value("remember", true)):
+		set_token("")
 
 func set_token(t: String) -> void:
 	token = t
