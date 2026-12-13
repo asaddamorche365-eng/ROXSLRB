@@ -24,3 +24,7 @@ Character limbs (R15 style)
 Extra characters (Furry, Sweater Girl, Fox Boy)
 - python3 web/add_skins.py worker/public/index.html   (run once after build.py / add_limbs.py)
 - models: worker/public/skin_*.glb, credits: worker/public/CREDITS.txt (CC-BY, keep them)
+
+Boom Skate Park
+- python3 web/add_skatepark.py worker/public/index.html  (safe to re-run)
+- model: worker/public/skate_park.glb

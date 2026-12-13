@@ -10,7 +10,7 @@ DONE
 - Headless real-browser test harness works (below).
 
 NOT DONE
-- **No game code yet.** `index.html` is unchanged, so the park does not show in the game. Do not merge to main until the items below work.
+**Step 1 done:** park loads and renders in game, teleport entry added, clamp opened (`web/skatepark.js`). Next: collision (to-do 5), then boards. Do not merge to main yet.
 
 ## To do
 1. Write `web/skatepark.js` + `web/add_skatepark.py` (copy the pattern of `web/add_meadow.py`: marked block inserted before the last `    })();\n    </script>`, safe to re-run). It must sit after the plaza/villa add-on so its wrappers are outermost.
