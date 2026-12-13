@@ -8,6 +8,7 @@ const EmoteMenu := preload("res://ui/emote_menu.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const SIZE := 60.0
 
+var spawn := Vector3.ZERO   # maps set this in _build_map()
 var player: CharacterBody3D
 var camera: Camera3D
 var controls: Control
@@ -16,16 +17,11 @@ var fps: Label
 func _ready() -> void:
 	Graphics.apply(get_viewport())
 	_build_sky()
-	_block(Vector3(SIZE, 1, SIZE), Vector3(0, -0.5, 0), Color("#6fbf5a"))
-	for side in [-1, 1]:   # invisible walls
-		_block(Vector3(1, 8, SIZE), Vector3(side * (SIZE / 2 + 0.5), 4, 0), Color.TRANSPARENT)
-		_block(Vector3(SIZE, 8, 1), Vector3(0, 4, side * (SIZE / 2 + 0.5)), Color.TRANSPARENT)
-	# x, z, width, height
-	for b in [[-4, -6, 2, 0.5], [-1.5, -9, 2, 1.0], [1.5, -11, 2, 1.5], [6, -4, 1, 3.0], [-8, 3, 3, 1.0], [7, 8, 2, 2.0]]:
-		_block(Vector3(b[2], b[3], b[2]), Vector3(b[0], b[3] / 2.0, b[1]), Color("#c9a26b"))
+	_build_map()
 
 	player = Player.new()
 	add_child(player)
+	player.position = spawn
 	camera = FollowCamera.new()
 	camera.target = player
 	camera.fov = 60.0
@@ -64,8 +60,18 @@ func _physics_process(_delta: float) -> void:
 	player.jump_held = controls.jump
 	player.camera_yaw = camera.yaw
 	if player.position.y < -10.0:
-		player.position = Vector3.ZERO
+		player.position = spawn
 		player.velocity = Vector3.ZERO
+
+# Override in a map scene (solo.gd builds the Meadow). Default = the flat test ground from 5.1.
+func _build_map() -> void:
+	_block(Vector3(SIZE, 1, SIZE), Vector3(0, -0.5, 0), Color("#6fbf5a"))
+	for side in [-1, 1]:   # invisible walls
+		_block(Vector3(1, 8, SIZE), Vector3(side * (SIZE / 2 + 0.5), 4, 0), Color.TRANSPARENT)
+		_block(Vector3(SIZE, 8, 1), Vector3(0, 4, side * (SIZE / 2 + 0.5)), Color.TRANSPARENT)
+	# x, z, width, height
+	for b in [[-4, -6, 2, 0.5], [-1.5, -9, 2, 1.0], [1.5, -11, 2, 1.5], [6, -4, 1, 3.0], [-8, 3, 3, 1.0], [7, 8, 2, 2.0]]:
+		_block(Vector3(b[2], b[3], b[2]), Vector3(b[0], b[3] / 2.0, b[1]), Color("#c9a26b"))
 
 func _build_sky() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
