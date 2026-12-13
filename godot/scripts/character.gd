@@ -161,7 +161,7 @@ func _pose_bones(frame: Array = []) -> void:
 	var down := 1.45 if skin_id == "furry" else 0.0
 	# emote offsets are in blocky units; bone positions are in model units (before model.scale)
 	var unit := (HEIGHT / Blocky.UNITS_TALL) / maxf(model.scale.x, 0.0001)
-	var twist := (pose["arm_r"] - pose["arm_l"]) * 0.14   # walking: shoulders swing against the hips
+	var twist: float = (float(pose["arm_r"]) - float(pose["arm_l"])) * 0.14   # walking: shoulders swing against the hips
 	for s in model.find_children("*", "Skeleton3D", true, false):
 		var skeleton := s as Skeleton3D
 		var hips := skeleton.find_bone("hips")
