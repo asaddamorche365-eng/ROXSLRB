@@ -1,11 +1,12 @@
 # Progress log (update after EVERY finished sub-task)
 
-Current: Step 1, next sub-task 1.4 (user verifies). User installs APK from release godot-latest; then push a tiny visible change (e.g. cube colour) to prove the update dialog appears.
+Current: Step 2, next sub-task 2.2. (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
 
 ## Log
 - 1.1 done: godot/ project (Godot 4.3, mobile renderer, sensor landscape), scenes/main.tscn + scripts/main.gd rotating cube built in code. Headless import + script check OK (the 'Parameter m is null' line in headless is the dummy renderer, ignore).
 - 1.2 done: godot/export_presets.cfg + .github/workflows/build-godot-apk.yml. APK (24 MB, arm64, debug-signed with ANDROID_KEYSTORE_B64, package com.roxslob.game, versionCode 100000+run) published at release `godot-latest` (ROXSLOB.apk + version.json). Needed: project setting textures/vram_compression/import_etc2_astc=true.
 - 1.3 done: gradle build template (CI unzips android_source.zip into godot/android/build + godot/android_overlay), plugin RoxUpdater (getVersionCode/canInstall/openInstallSettings/installApk) + RoxFileProvider (own subclass, Godot lib already has a FileProvider), scripts/updater.gd (checks release godot-latest/version.json, dialog, download to user://update.apk, install). Build ok; dex contains RoxUpdater. APK grew 24 -> 75 MB with gradle (check size in Step 10).
+- 2.1 done: models (6 skins/maps + hair_male.glb) in godot/assets/models, 8 mp3 in godot/assets/sounds, CREDITS.txt kept (CC-BY).
 
 ## Notes for the next AI
 - Actions logs are NOT readable via API/sandbox (blob domain blocked). The workflow pushes export.log + env.log to branch `ci-logs`; read with GET /repos/.../contents/export.log?ref=ci-logs.
