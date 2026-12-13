@@ -23,7 +23,7 @@ Legend: [ ] todo, [x] done
 - [x] 2.3 Test scene that loads and shows a skin model
 
 ## Step 3 - Login + lobby UI (connected to server)
-- [ ] 3.1 Read worker/src/index.js and list all HTTP/WS endpoints in `godot-plan/API.md`
+- [x] 3.1 Read worker/src/index.js and list all HTTP/WS endpoints in `godot-plan/API.md`
 - [ ] 3.2 Login/register screen (same accounts as web version)
 - [ ] 3.3 Lobby screen: same layout as web (top bar, Friends, Join Map, Character, Invites, Create Map, Solo Play), cloud background, character preview
 - [ ] 3.4 Settings, logout, remember login
