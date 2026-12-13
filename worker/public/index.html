@@ -6408,17 +6408,37 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
         }
         parts.leftArm.rotation.set(aL, 0, zL); parts.rightArm.rotation.set(aR, 0, zR); parts.headGroup.rotation.set(parts.wkOn ? 0 : head, parts.wkOn ? parts.wkYaw || 0 : 0, 0);
         const mate = sofaMate(index);
-        if (parts.wkOn && mate) {
-            // lean in toward the partner until the faces meet
-            const dx = mate.s.x - s.x, dz = mate.s.z - s.z, d = Math.hypot(dx, dz), k = (d - 1.65) / 2 / d * (parts.wku || 0);
-            g.position.x += dx * k; g.position.z += dz * k;
-            if (parts.wkHug) (sideOf(s, mate.s) > 0 ? parts.rightArm : parts.leftArm).rotation.z = sideOf(s, mate.s) * 0.5 * parts.wkHug;
-        } else if (parts === playerState.parts && social.wk && !mate) { social.wk = null; wheelKiss(parts, social.seat, -1); }
+        const self = parts === playerState.parts;
+        if (self && social.lap) {
+            // end when the partner gets up (a short grace covers network delay)
+            const L = social.lap;
+            if (mate && mate.id === L.id && modeOf(L.id) === (L.top ? 4 : 3)) L.ok = performance.now();
+            if (!mate || performance.now() - L.ok > 3000) endLap();
+        }
+        const lap = self ? (social.lap ? (social.lap.top ? 3 : 4) : 0) : mode;
+        if ((lap === 3 || lap === 4) && mate) lapPose(parts, lap === 3, s, mate.s);
         if (mode === 1 || parts._handCup) {
             const hc = handCup(parts); hc.visible = hand;
             if (hand) { hc.quaternion.copy(parts.rightArm.quaternion).invert(); hc.userData.steam.forEach((sp, i) => { const w = ((now / 1300) + i / 3) % 1; sp.position.set(0.05 * i - 0.05, 0.45 + w * 1.5, 0); sp.scale.setScalar(0.5 + w * 0.7); sp.material.opacity = 0.4 * (1 - w) * Math.max(0.15, steam); }); }
         }
         s._hand = hand ? now : (s._hand || 0);
+        markMods(parts);
+    }
+    // carrier sits normally, the other sits sideways on their thighs with faces meeting
+    function lapPose(parts, top, mine, other) {
+        const g = parts.group, k = parts.wkOn ? 1 : 0;
+        parts.torso.rotation.z = 0; parts.headGroup.position.x = 0;
+        if (top) {
+            const b = other, fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
+            g.rotation.set(0, b.yaw + Math.PI / 2, 0, 'YXZ'); g.position.set(b.x + fx * 1.36, b.hip - 1.35, b.z + fz * 1.36);
+            parts.leftLeg.rotation.set(-1.3, 0, 0); parts.rightLeg.rotation.set(-1.15 + Math.sin(nowMs() / 500) * 0.12, 0, 0);
+            parts.leftArm.rotation.set(-0.7, 0, 0); parts.rightArm.rotation.set(-0.5, 0, 1.9);
+            parts.headGroup.rotation.set(k * 0.12, k ? 1.55 : 1.15, 0);
+        } else {
+            parts.leftLeg.rotation.set(-1.5, 0, 0); parts.rightLeg.rotation.set(-1.5, 0, 0);
+            parts.leftArm.rotation.set(-1.15, 0, -0.1); parts.rightArm.rotation.set(-1.15, 0, 0.1);
+            parts.headGroup.rotation.set(-0.12 - k * 0.1, 0, 0);
+        }
         markMods(parts);
     }
     function startCoffee() { if (coffee.active) return; coffee.active = true; coffee.mode = 1; coffee.start = nowMs(); }
@@ -6459,13 +6479,25 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
         return null;
     }
     const sideOf = (s, o) => ((o.x - s.x) * Math.cos(s.yaw) - (o.z - s.z) * Math.sin(s.yaw)) > 0 ? 1 : -1;
+    let holding = false; // set while I am the one accepting
+    const _ak = answerKiss;
+    answerKiss = function (from, type) { holding = true; try { return _ak(from, type); } finally { holding = false; } };
+    const modeOf = (id) => { const r = others[id] && others[id].st && others[id].st.rd; return (r && r[3]) || 0; };
+    function endLap() {
+        if (!social.lap) return;
+        social.lap = null;
+        const p = playerState.parts; if (p) { p.torso.rotation.z = 0; p.headGroup.position.x = 0; }
+        if (social.wk) { social.wk = null; if (p) wheelKiss(p, social.seat, -1); }
+    }
     const _swk = startWheelKiss;
     startWheelKiss = function (id) {
         const r = myRide();
         if (!r || r[0] !== 'vseat') return _swk(id);
         const m = sofaMate(r[1]); if (!m || social.wk || social.kiss || social.act) return;
-        const s = VSEATS[r[1]], yaw = s.yaw + Math.PI - worldState.camYaw;
-        social.seat = sideOf(s, m.s) > 0 ? 0 : 1; coffee.active = false;
+        const s = VSEATS[r[1]], yaw = s.yaw + Math.PI + 1.6 - worldState.camYaw; // side view, so both faces show
+        coffee.active = false;
+        if (!social.lap) social.lap = { top: !holding, id: m.id, ok: performance.now() };
+        social.seat = 0;
         social.wk = { start: performance.now(), cy0: worldState.camYaw, cyd: Math.atan2(Math.sin(yaw), Math.cos(yaw)), index: -1 };
     };
 
@@ -6494,7 +6526,7 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
     toggleInteraction = function () {
         const sit = worldState.sit;
         if (sit && sit.kind === 'vseat') {
-            const s = VSEATS[sit.index]; worldState.sit = null; coffee.active = false;
+            const s = VSEATS[sit.index]; endLap(); worldState.sit = null; coffee.active = false;
             if (s) { const e = seatExit(s); playerState.position.set(e[0], s.floor, e[1]); playerState.velocity.set(0, 0, 0); }
             const pp = playerState.parts; if (pp) { pp.group.scale.set(1, 1, 1); pp.group.rotation.set(0, pp.group.rotation.y, 0); resetMods(pp); }
             updateRideButtonLabel(); return;
@@ -6518,7 +6550,7 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
     const _sp = skatePoseValues;
     skatePoseValues = function (c, t) { const K = _sp(c, t); K.pitch += c.slopeP || 0; return K; };
     const _mr = myRide;
-    myRide = function () { const r = _mr(); return r && r[0] === 'vseat' ? [r[0], r[1], r[2], coffee.active ? coffee.mode : 0] : r; };
+    myRide = function () { const r = _mr(); return r && r[0] === 'vseat' ? [r[0], r[1], r[2], social.lap ? (social.lap.top ? 3 : 4) : coffee.active ? coffee.mode : 0] : r; };
     const _os = onState;
     onState = function (id, st) { if (id === 'bot' && st && st.rd && st.rd[0] === 'vseat') st.rd = 0; return _os(id, st); };
     const _rb = renderBar;
@@ -6528,11 +6560,12 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
             const s = VSEATS[sit.index], nl = [];
             if (s && s.cup) nl.push([coffee.active && coffee.mode === 1 ? 'Drinking…' : 'Coffee', startCoffee]);
             if (s && s.kind === 'piano') nl.push([coffee.active && coffee.mode === 2 ? 'Stop' : 'Play', togglePiano]);
+            if (social.lap) { nl.length = 0; nl.push([social.lap.top ? 'Get down' : 'Let down', endLap]); }
             const m = sofaMate(sit.index);
             if (m && m.id !== 'me') {
                 const pid = m.id;
                 if (social.ask && performance.now() < social.ask.until && social.ask.from === pid) nl.push(['Accept kiss', () => answerKiss(pid, 'yes')], ['Not now', () => answerKiss(pid, 'no')], ['I\u2019m shy', () => answerKiss(pid, 'shy')]);
-                else nl.push(['Kiss', () => { social.asked = performance.now(); social.askedId = pid; send(pid, 'ask'); showToast('Kiss request sent'); }]);
+                else nl.push([social.lap ? 'Kiss again' : 'Lap kiss', () => { social.asked = performance.now(); social.askedId = pid; send(pid, 'ask'); showToast('Kiss request sent'); }]);
             }
             list = nl.concat(list);
         }
