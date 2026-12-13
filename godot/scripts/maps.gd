@@ -16,6 +16,7 @@ const LIST := [
 	{"id": "sky_castle", "title": "Sky Castle", "color": "#8b5cf6", "script": "res://scripts/sky_castle.gd", "ground": "#a9d8ff"},
 	{"id": "villa", "title": "Luxury Villa", "color": "#e8930c", "script": "res://scripts/villa.gd"},
 	{"id": "skate_plaza", "title": "Skate Plaza", "color": "#14b8a6", "script": "res://scripts/skate_plaza.gd"},
+	{"id": "boom_park", "title": "Boom Skate Park", "color": "#ef4444", "script": "res://maps/boom_park/boom_park.gd", "enabled": false},   # PLAN.md Step 11
 ]
 
 static func visible_maps() -> Array:

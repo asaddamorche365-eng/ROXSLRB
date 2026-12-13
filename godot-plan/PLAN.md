@@ -67,3 +67,8 @@ Legend: [ ] todo, [x] done
 - [ ] 10.2 Sound/music, loading screen, haptics
 - [ ] 10.3 Bug fixes from user testing
 - [ ] 10.4 Final signed release, merge decision with user
+
+## Step 11 - Boom Skate Park map (prepared on branch godot-skate-map; do after Step 10 or when asked)
+- [x] 11.1 Model, map script and registry entry (hidden): godot/maps/boom_park/ (see its README.md)
+- [ ] 11.2 Turn on (maps.gd + export_presets.cfg), [build], phone test (FPS, ramps, walls)
+- [ ] 11.3 Skateboards on the park, credits screen line
