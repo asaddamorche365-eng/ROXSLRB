@@ -13,7 +13,7 @@ import numpy as np
 
 PROFILE = np.array([(0, -.62), (.32, -.61), (.54, -.52), (.62, -.32), (.63, 0), (.62, .34), (.54, .52), (.32, .61), (0, .62)])  # game head (lathe)
 CENTER = np.array([0.0, 1.66, 0.01])       # scalp centre of the source hair model
-R_IN, THICK, GAP = 0.096, 5.5, 1.04        # model scalp radius, strand length scale, gap above the skull
+R_IN, THICK, GAP = 0.096, 6.0, 1.07        # model scalp radius, strand length scale, gap above the skull
 
 
 def load(path):
@@ -44,27 +44,93 @@ def head_radius(d):
     return best
 
 
+def ribbon(path, w0, flat):
+    """tapered ribbon along a polyline; flat = reference direction the ribbon faces away from"""
+    n = len(path); tan = np.gradient(path, axis=0); tan /= np.maximum(np.linalg.norm(tan, axis=1, keepdims=True), 1e-9)
+    side = np.cross(tan, flat); side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
+    s = np.linspace(0, 1, n)[:, None]; w = w0 * (1 - s) ** 0.85 + 0.002
+    return np.concatenate([path + side * w / 2, path - side * w / 2])
+
+
+def add_locks(H, I):
+    rng = np.random.default_rng(11)
+    verts, tris, shades = [H], [I], []
+    base = len(H)
+
+    def surf(e, a, lift):
+        d = np.array([np.cos(e) * np.sin(a), np.sin(e), np.cos(e) * np.cos(a)])
+        return d * (head_radius(d[None])[0] * (1.06 + lift)), d
+
+    def push(path, w0, shade, flat):
+        nonlocal base
+        n = len(path); V = ribbon(path, w0, flat)
+        T = []
+        for k in range(n - 1):
+            a, b, c, d = k, k + 1, n + k, n + k + 1
+            T += [[a, b, c], [b, d, c]]
+        verts.append(V); tris.append(np.array(T) + base); shades.append(np.full(len(V), shade)); base += len(V)
+
+    S = np.linspace(0, 1, 7)
+    # layered fringe: sweeps over the forehead from the crown, tips just touch the top of the eyes
+    for k in range(34):
+        a0 = rng.uniform(-0.85, 0.85); e0 = rng.uniform(1.1, 1.35)
+        sweep = rng.choice([-1, 1]) * rng.uniform(0.10, 0.35)
+        yend = rng.uniform(0.16, 0.30) if abs(a0) > 0.1 else rng.uniform(0.05, 0.14)
+        eend = np.arcsin(np.clip(yend / 0.7, -1, 1))
+        path = []; flat = []
+        for s in S:
+            p, d = surf(e0 + (eend - e0) * s, a0 + sweep * s, 0.05 * np.sin(np.pi * s) + 0.03 * s * s)
+            path.append(p); flat.append(d)
+        push(np.array(path), rng.uniform(0.07, 0.13), rng.uniform(0.55, 1.0), np.array(flat))
+    # flyaway wisps on top (the little loose hairs standing up and curling over)
+    for k in range(40):
+        e0 = rng.uniform(0.85, 1.5); a0 = rng.uniform(-np.pi, np.pi)
+        p0, d0 = surf(e0, a0, 0.0); tg = np.cross(d0, [0, 1, 0]); tg /= max(np.linalg.norm(tg), 1e-6)
+        if rng.random() < 0.5: tg = -tg
+        L = rng.uniform(0.28, 0.6); path = []
+        for s in S:
+            path.append(p0 + d0 * 0.18 * L * s * 5 * (1 - 0.5 * s) + tg * L * s * 0.9 - np.array([0, 1, 0]) * 0.4 * L * s * s)
+        push(np.array(path), rng.uniform(0.035, 0.06), rng.uniform(0.6, 1.0), np.tile(d0, (len(S), 1)))
+    # wispy side and nape locks that flare out past the jaw
+    for k in range(36):
+        a0 = rng.choice([-1, 1]) * rng.uniform(1.0, 2.6); e0 = rng.uniform(0.2, 0.8); eend = rng.uniform(-0.75, -0.3)
+        path = []; flat = []
+        for s in S:
+            p, d = surf(e0 + (eend - e0) * s, a0 + 0.2 * s * np.sign(a0), 0.02 + 0.12 * s * s)
+            path.append(p); flat.append(d)
+        push(np.array(path), rng.uniform(0.06, 0.11), rng.uniform(0.5, 0.95), np.array(flat))
+    return np.concatenate(verts), np.concatenate(tris).astype(np.uint32), np.concatenate(shades)
+
+
 def bake():
     P, I = load(__file__.rsplit('/', 1)[0] + '/hair_male.glb')
     Q = np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1).astype(np.float64)   # node matrix: Y-up
     V = Q - CENTER; r = np.linalg.norm(V, axis=1); D = V / r[:, None]
     # keep each vertex's direction, put the scalp layer just above the skull and stretch
     # strand length so the hair still hangs naturally
-    H = D * (head_radius(D) * GAP + np.maximum(r - R_IN, 0) * THICK)[:, None]
+    clump = 0.045 * np.sin(np.arctan2(D[:, 0], D[:, 2]) * 7 + D[:, 1] * 5) * (D[:, 1] > -0.2)   # chunky clumps
+    H = D * (head_radius(D) * GAP + clump + np.maximum(r - R_IN, 0) * THICK)[:, None]
     top = H[:, 1].max()
     # side-swept messy fringe: strands stop above the eyes, a few wisps fall between them and the
     # side locks frame the temples/cheeks (nothing ever covers the eyes themselves)
     rr = np.hypot(H[:, 0], H[:, 2]); cz = H[:, 2] / np.maximum(rr, 1e-6)
     f = np.clip((cz - 0.30) / 0.35, 0, 1); f = f * f * (3 - 2 * f)
-    floor = np.interp(np.abs(H[:, 0]), [0, 0.05, 0.09, 0.30, 0.42, 0.52], [0.08, 0.08, 0.25, 0.25, 0.02, -1.0])
+    floor = np.interp(np.abs(H[:, 0]), [0, 0.05, 0.09, 0.30, 0.42, 0.52], [0.07, 0.07, 0.19, 0.19, 0.0, -1.0])
     y2 = np.where(H[:, 1] < floor, floor - (floor - H[:, 1]) * 0.18, H[:, 1])
     H[:, 1] = H[:, 1] * (1 - f) + y2 * f
     # stand the fringe off the forehead a little for volume
     push = 1 + 0.05 * f * (H[:, 1] > -0.1)
     H[:, 0] *= push; H[:, 2] *= push
-    # root (dark) to tip (light) shade with a little per-vertex variation for glints
+    # extra thin tapered locks: layered fringe, flyaways on top, wispy side locks
+    H, I, extra_shade = add_locks(H, I)
+    # root (dark) to tip (light) shade with streaky highlights that follow the strands
+    top = H[:, 1].max()
+    az = np.arctan2(H[:, 0], H[:, 2])
     t = np.clip((top - H[:, 1]) / 1.25, 0, 1) ** 0.8
-    shade = np.clip(0.66 + 0.34 * t + np.random.default_rng(7).normal(0, 0.035, len(t)), 0.35, 1.0)
+    streak = 0.2 * np.maximum(0, np.sin(az * 11 + H[:, 1] * 3.0))
+    shade = 0.4 + 0.42 * t + streak + np.random.default_rng(7).normal(0, 0.04, len(t))
+    shade[len(P):] = extra_shade
+    shade = np.clip(shade, 0.3, 1.0)
     col = np.repeat((shade * 255).astype(np.uint8)[:, None], 3, 1)
     return H, I, col
 
@@ -75,7 +141,7 @@ if __name__ == '__main__':
         'p': base64.b64encode(np.round(H * 8000).astype('<i2').tobytes()).decode(),
         'i': base64.b64encode(I.astype('<u2').tobytes()).decode(),
         'c': base64.b64encode(col.tobytes()).decode(),
-        'name': 'Sleek Cut', 'col': 0x1f1e26, 'rough': 0.4, 'met': 0.12,
+        'name': 'Sleek Cut', 'col': 0x3a3a46, 'rough': 0.32, 'met': 0.12,
     }
     path = sys.argv[1]
     s = open(path, encoding='utf-8').read()
