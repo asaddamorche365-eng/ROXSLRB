@@ -1,0 +1,31 @@
+extends Camera3D
+# Step 5.1 - third person camera orbiting a target (same distance and angles as the web game).
+
+const UNIT := 1.8 / 5.25
+const DISTANCE := 17.0 * UNIT
+const LOOK_HEIGHT := 3.2 * UNIT
+const MIN_PITCH := 0.08
+const MAX_PITCH := 1.15
+
+var target: Node3D
+var yaw := PI
+var pitch := 0.32
+
+func turn(drag: Vector2) -> void:
+	yaw = wrapf(yaw - drag.x * 0.005, -PI, PI)
+	pitch = clampf(pitch + drag.y * 0.004, MIN_PITCH, MAX_PITCH)
+
+func snap() -> void:
+	position = _wanted()
+	look_at(_focus())
+
+func _focus() -> Vector3:
+	return target.global_position + Vector3(0, LOOK_HEIGHT, 0)
+
+func _wanted() -> Vector3:
+	var flat := cos(pitch) * DISTANCE
+	return _focus() + Vector3(-sin(yaw) * flat, sin(pitch) * DISTANCE, -cos(yaw) * flat)
+
+func _process(delta: float) -> void:
+	position = position.lerp(_wanted(), 1.0 - pow(0.78, delta * 60.0))
+	look_at(_focus())

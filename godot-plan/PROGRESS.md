@@ -1,6 +1,6 @@
 # Progress log (update after EVERY finished sub-task)
 
-Current: Step 4 done, next sub-task 5.1 (third-person camera + joystick + jump). (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
+Current: Step 5, next sub-task 5.2 (walk/run/idle/jump animations). (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
 
 ## Log
 - 1.1 done: godot/ project (Godot 4.3, mobile renderer, sensor landscape), scenes/main.tscn + scripts/main.gd rotating cube built in code. Headless import + script check OK (the 'Parameter m is null' line in headless is the dummy renderer, ignore).
@@ -18,6 +18,7 @@ Current: Step 4 done, next sub-task 5.1 (third-person camera + joystick + jump).
 - 4.2 done: "Classic" skin = web blocky character built in code (scripts/blocky.gd, default now), hair in scripts/hair.gd (10 styles + 9 colours, picker in lobby, saved locally: Save "hair"/"hair_color"). Assets come from web/export_godot_hair.py (assets/hair, assets/avatar; *.json added to export include_filter). Arms/legs are plain boxes under pivots ArmL/ArmR/LegL/LegR -> 4.3 splits them. Checked by Xvfb screenshots, no build.
 - 4.3 done: R15 limbs (web/limbs_data.js -> assets/avatar/limbs.json), joints Arm*/Elbow/Wrist, Leg*/Knee/Ankle; Blocky.bend() follows shoulder/hip angle every frame (character.gd _process), so animations (5.2) only rotate ArmL/ArmR/LegL/LegR. Checked posed by Xvfb screenshot, no build.
 - 4.4 done: scenes/character_edit.tscn + scripts/character_edit.gd (name, gender, hair, colours, height/waist/hips, lips, eye shadow, blush; drag to turn) saves with PUT /api/me/avatar. The server avatar is now the source of the look (the lobby hair picker from 4.2 was removed; only the skin choice is local). Face is layered PNGs (eyes/mouth/lips/shadow/blush). STEP 4 COMPLETE. Save not tested against the server (needs phone). No build yet.
+- 5.1 done: scripts/player.gd (CharacterBody3D, web speeds in metres), scripts/follow_camera.gd, ui/touch_controls.gd (multi-touch: stick left, jump right, drag elsewhere turns camera; WASD/space on PC), scripts/world.gd + scenes/maps/test_ground.tscn (flat ground + blocks; Solo Play opens it until 6.1/6.2). Touch events tested with injected input under Xvfb, not on a phone. No build.
 - Godot headless `--check-only --script` does not know autoloads (Identifier not found: Save is expected there); validate with a normal headless run instead.
 
 ## Notes for the next AI

@@ -302,10 +302,13 @@ func _action(act: String) -> void:
 	if act == "character":
 		get_tree().change_scene_to_file("res://scenes/character_edit.tscn")
 		return
+	if act == "solo":
+		get_tree().change_scene_to_file("res://scenes/maps/test_ground.tscn")
+		return
 	if act == "settings":
 		_open_settings()
 		return
-	# The real screens arrive in later steps (6.1 solo, 9.x social).
+	# The real screens arrive in later steps (9.x social).
 	_show_toast(act.capitalize() + ": coming soon")
 
 func _show_toast(msg: String) -> void:

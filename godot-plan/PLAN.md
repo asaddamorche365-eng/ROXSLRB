@@ -35,7 +35,7 @@ Legend: [ ] todo, [x] done
 - [x] 4.4 Character edit screen + save to server
 
 ## Step 5 - Movement + controls
-- [ ] 5.1 Third-person camera + joystick + jump (touch)
+- [x] 5.1 Third-person camera + joystick + jump (touch)
 - [ ] 5.2 Walk/run/idle/jump animations
 - [ ] 5.3 Emotes (with music from emote_*.mp3)
 - [ ] 5.4 Collision / ground, low-end phone profile
