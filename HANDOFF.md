@@ -73,3 +73,8 @@
 
 ## Progress log
 - [done] Reachability BFS (`t5.js`): all 31 seats, all rooms, plaza lookout reachable. Fixed: stairs were built upside-down (highest step far from deck), dining sideboard blocked north chairs, added `[0,-2.3]` exit candidate. Note: game's computeFloorHeight returns 0 exactly on a boundary shared by 2 adjacent stair colliders (single-point glitch, test uses an offset grid).
+- [done] Interior screenshots (kitchen/dining): furniture, windows, cups look right. (Floors render black in the headless test, same as the existing world ground; not an add-on bug.)
+- [done] Sit -> Coffee -> auto-end -> Exit flow works (`t11.js`): ride tuple `['vseat',i,0,mode]`, social bar shows ☕ Coffee, exit lands on a free spot.
+- [done] Plaza boards were NOT spawning (condition used `c.jy===undefined`); fixed. Board rides up the half-pipe ramp, `slopeP` pitch ~0.6 rad (`t12.js`). (At 1 fps headless the board tunnels over the ramp top; at 60 fps the step is ~0.35 so should be fine, but verify on a real device.)
+- [done] Top-down screenshots: no overlap with roads/river/parks; trees cleared inside both plots (`top_villa.png`, `top_plaza.png`).
+- [still open] two-player check, wall-fade visual check at real fps, piano sound, kiss on villa sofas, rebuild with build.py + wrangler deploy, real-device (phone) test of performance (villa adds 3 PointLights + fire light; plaza adds 1).
