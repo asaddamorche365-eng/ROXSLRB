@@ -4914,7 +4914,7 @@
             }
             if (social.wk) {
                 const w = social.wk, tw = now - w.start, r = myRide();
-                if (tw > KISS_MS || !r || r[0] !== 'wheel') { social.wk = null; wheelKiss(parts, social.seat, -1); }
+                if (tw > KISS_MS || !r || (r[0] !== 'wheel' && r[0] !== 'vseat')) { social.wk = null; wheelKiss(parts, social.seat, -1); }
                 else { wheelKiss(parts, social.seat, tw); wheelKissFx(w, tw); }
             } else pose(parts, social.kiss ? now - social.kiss.start : -1);
             if (social.bot) updateBot();
@@ -4925,7 +4925,7 @@
                 if (!st.rd) g.position.lerp(new THREE.Vector3(num(st.x), num(st.y), num(st.z)), 0.3);
                 if (st.f && !p.flower) { p.flower = makeFlower(); p.parts.rightArm.add(p.flower); }
                 if (!st.f && p.flower) { p.parts.rightArm.remove(p.flower); p.flower = null; }
-                if (st.rd && st.rd[0] === 'wheel' && st.k) { if (!p.wkT0) p.wkT0 = now; wheelKiss(p.parts, num(st.rd[2]), now - p.wkT0); }
+                if (st.rd && (st.rd[0] === 'wheel' || st.rd[0] === 'vseat') && st.k) { if (!p.wkT0) p.wkT0 = now; wheelKiss(p.parts, num(st.rd[2]), now - p.wkT0); }
                 else if (p.parts.wkOn) { p.wkT0 = 0; wheelKiss(p.parts, 0, -1); }
                 if (st.rd) return;
                 g.rotation.y = num(st.ry);
@@ -6406,7 +6406,14 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
         } else if (mode === 2) {
             aL = -1.4 + Math.sin(u / 170) * 0.12; aR = -1.4 + Math.sin(u / 140 + 1) * 0.12; zL = 0.1; zR = -0.1; head = 0.15 + Math.sin(u / 520) * 0.08;
         }
-        parts.leftArm.rotation.set(aL, 0, zL); parts.rightArm.rotation.set(aR, 0, zR); parts.headGroup.rotation.set(head, 0, 0);
+        parts.leftArm.rotation.set(aL, 0, zL); parts.rightArm.rotation.set(aR, 0, zR); if (!parts.wkOn) parts.headGroup.rotation.set(head, 0, 0);
+        const mate = sofaMate(index);
+        if (parts.wkOn && mate) {
+            // lean in toward the partner until the faces meet
+            const dx = mate.s.x - s.x, dz = mate.s.z - s.z, d = Math.hypot(dx, dz), k = (d - 1.65) / 2 / d * (parts.wku || 0);
+            g.position.x += dx * k; g.position.z += dz * k;
+            if (parts.wkHug) (sideOf(s, mate.s) > 0 ? parts.rightArm : parts.leftArm).rotation.z = sideOf(s, mate.s) * 0.5 * parts.wkHug;
+        } else if (parts === playerState.parts && social.wk && !mate) { social.wk = null; wheelKiss(parts, social.seat, -1); }
         if (mode === 1 || parts._handCup) {
             const hc = handCup(parts); hc.visible = hand;
             if (hand) { hc.quaternion.copy(parts.rightArm.quaternion).invert(); hc.userData.steam.forEach((sp, i) => { const w = ((now / 1300) + i / 3) % 1; sp.position.set(0.05 * i - 0.05, 0.45 + w * 1.5, 0); sp.scale.setScalar(0.5 + w * 0.7); sp.material.opacity = 0.4 * (1 - w) * Math.max(0.15, steam); }); }
@@ -6441,6 +6448,27 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
         return [s.x + 4, s.z];
     }
 
+    // ----- sofa kiss: reuses the Ferris wheel seated kiss -----
+    const near = (a, b) => a !== b && a.kind === 'sofa' && b.kind === 'sofa' && Math.abs(a.yaw - b.yaw) < 0.01 && Math.hypot(a.x - b.x, a.z - b.z) < 5.5;
+    // who sits next to this seat: {s: seat, id: player id or 'me'}
+    function sofaMate(index) {
+        const s = VSEATS[index]; if (!s) return null;
+        const me = worldState.sit;
+        if (me && me.kind === 'vseat' && near(s, VSEATS[me.index])) return { s: VSEATS[me.index], id: 'me' };
+        for (const id of Object.keys(others)) { const r = others[id].st && others[id].st.rd; if (id !== 'bot' && r && r[0] === 'vseat' && VSEATS[r[1]] && near(s, VSEATS[r[1]])) return { s: VSEATS[r[1]], id }; }
+        return null;
+    }
+    const sideOf = (s, o) => ((o.x - s.x) * Math.cos(s.yaw) - (o.z - s.z) * Math.sin(s.yaw)) > 0 ? 1 : -1;
+    const _swk = startWheelKiss;
+    startWheelKiss = function (id) {
+        const r = myRide();
+        if (!r || r[0] !== 'vseat') return _swk(id);
+        const m = sofaMate(r[1]); if (!m || social.wk || social.kiss || social.act) return;
+        const s = VSEATS[r[1]], yaw = s.yaw + Math.PI - worldState.camYaw;
+        social.seat = sideOf(s, m.s) > 0 ? 0 : 1; coffee.active = false;
+        social.wk = { start: performance.now(), cy0: worldState.camYaw, cyd: Math.atan2(Math.sin(yaw), Math.cos(yaw)), index: -1 };
+    };
+
     // ----- wrappers -----
     const _fni = findNearestInteractable;
     findNearestInteractable = function () {
@@ -6456,7 +6484,7 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
         if (worldState.drivingVehicle || worldState.sailingBoat || worldState.ridingCycle || worldState.ridingSwing || worldState.sit) return;
         const n = findNearestInteractable(); if (!n || n.kind !== 'vseat') return;
         const btn = document.getElementById('btn-hud-drive'), ti = document.getElementById('touch-drive-icon'), tl = document.getElementById('touch-drive-label');
-        if (btn) { btn.textContent = '🪑 Sit [E]'; }
+        if (btn) { btn.textContent = 'Sit [E]'; }
         if (ti) ti.textContent = '🪑'; if (tl) tl.textContent = 'SIT';
     };
     const _ti = toggleInteraction;
@@ -6473,7 +6501,6 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
             const n = findNearestInteractable();
             if (n && n.kind === 'vseat') {
                 const s = VSEATS[n.index]; social.seat = 0; worldState.sit = { kind: 'vseat', index: n.index }; coffee.active = false;
-                showToast(s.kind === 'piano' ? '🎹 Piano te boslo — Play chapo' : s.cup ? '🪑 Bosha holo — ☕ Coffee chapo, namte Exit' : '🪑 Bosha holo — namte Exit chapo');
                 updateRideButtonLabel(); return;
             }
         }
@@ -6496,8 +6523,14 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
         const sit = worldState.sit;
         if (sit && sit.kind === 'vseat' && !social.act && !social.kiss && !social.wk) {
             const s = VSEATS[sit.index], nl = [];
-            if (s && s.cup) nl.push([coffee.active && coffee.mode === 1 ? '☕ Pichhe…' : '☕ Coffee', startCoffee]);
-            if (s && s.kind === 'piano') nl.push([coffee.active && coffee.mode === 2 ? '⏹ Stop' : '🎹 Play', togglePiano]);
+            if (s && s.cup) nl.push([coffee.active && coffee.mode === 1 ? 'Drinking…' : 'Coffee', startCoffee]);
+            if (s && s.kind === 'piano') nl.push([coffee.active && coffee.mode === 2 ? 'Stop' : 'Play', togglePiano]);
+            const m = sofaMate(sit.index);
+            if (m && m.id !== 'me') {
+                const pid = m.id;
+                if (social.ask && performance.now() < social.ask.until && social.ask.from === pid) nl.push(['Accept kiss', () => answerKiss(pid, 'yes')], ['Not now', () => answerKiss(pid, 'no')], ['I\u2019m shy', () => answerKiss(pid, 'shy')]);
+                else nl.push(['Kiss', () => { social.asked = performance.now(); social.askedId = pid; send(pid, 'ask'); showToast('Kiss request sent'); }]);
+            }
             list = nl.concat(list);
         }
         return _rb(list);
