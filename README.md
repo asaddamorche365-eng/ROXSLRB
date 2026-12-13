@@ -30,3 +30,7 @@ Offline cache
   Every start each file is re-checked in the background (304 = nothing downloaded); changed files are replaced, deleted files are removed,
   and a "New update downloaded - Reload" bar appears when the page itself changed. /api/ and /ws/ are never cached.
 - python3 web/add_sw.py worker/public/index.html registers it.
+
+Default male hair
+- web/hair_male.glb is baked into the page as hair style "m1" (Sleek Cut), the default for male characters:
+  python3 web/bake_hair.py worker/public/index.html   (safe to re-run; swap the GLB to change the look)
