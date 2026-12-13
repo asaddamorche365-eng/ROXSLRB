@@ -1,7 +1,8 @@
 extends Node
 # Step 9.5 - sitting on benches / sofas / chairs / stools, and sitting on a partner's lap.
-# Maps register seats with add_seat(); seats are numbered in creation order, which is the same on every
-# phone (same map code), so the state field "si" tells the others which seat is taken.
+# Maps register seats with add_seat(). A seat number is chunk * 1000 + creation order inside the chunk,
+# the same on every phone even when chunks load in a different order (11.2), so the state field "si"
+# tells the others which seat is taken.
 # social.gd owns the buttons and the lap kiss requests; this node only moves and poses my player.
 
 const UNIT := 1.8 / 5.25
@@ -24,10 +25,20 @@ static func add_seat(map: Node3D, pos: Vector3, yaw: float, kind: String) -> voi
 	m.rotation.y = yaw
 	m.set_meta("kind", kind)
 	m.add_to_group(GROUP)
+	var n := int(map.get_meta("seats", 0))
+	map.set_meta("seats", n + 1)
+	m.set_meta("id", int(map.get_meta("chunk", 0)) * 1000 + n)
 	map.add_child(m)
 
 func _seats() -> Array:
 	return get_tree().get_nodes_in_group(GROUP)
+
+# the seat with this number, or null (standing, or its chunk is not loaded here)
+func _seat(i: int) -> Node3D:
+	for m in _seats():
+		if m.get_meta("id") == i:
+			return m
+	return null
 
 func sitting() -> bool:
 	return seat >= 0
@@ -50,8 +61,9 @@ func nearest_free() -> int:
 	var best := -1
 	var best_d := RANGE
 	var list := _seats()
-	for i in list.size():
-		var at: Vector3 = list[i].global_position
+	for m in list:
+		var i: int = m.get_meta("id")
+		var at: Vector3 = m.global_position
 		var rise := at.y - player.position.y
 		var d := Vector2(at.x - player.position.x, at.z - player.position.z).length()
 		if d < best_d and rise > -0.2 and rise < 1.5 and not _taken(i):
@@ -72,34 +84,35 @@ func mate() -> String:
 		return ""
 	if lap_with != "":
 		return lap_with
-	var list := _seats()
 	var best := ""
 	var best_d := NEIGHBOUR
 	for id in net_sync.remotes:
 		var r := _remote(id)
-		if r == null or r.seat < 0 or r.seat >= list.size() or r.character.sit_mode != "sit":
+		if r == null or r.seat < 0 or r.character.sit_mode != "sit":
 			continue
-		if neighbours(list[seat], list[r.seat]):
-			var d: float = list[seat].global_position.distance_to(list[r.seat].global_position)
+		var mine := _seat(seat)
+		var theirs := _seat(r.seat)
+		if mine and theirs and neighbours(mine, theirs):
+			var d: float = mine.global_position.distance_to(theirs.global_position)
 			if d < best_d:
 				best_d = d
 				best = id
 	return best
 
 func sit(i: int) -> void:
-	var list := _seats()
-	if i < 0 or i >= list.size() or seat >= 0:
+	var m := _seat(i)
+	if m == null or seat >= 0:
 		return
 	seat = i
 	stand_at = player.position
 	player.sitting = true
 	player.velocity = Vector3.ZERO
 	player.character.stop_emote()
-	player.character.sit_stool = str(list[i].get_meta("kind")) == "stool"
+	player.character.sit_stool = str(m.get_meta("kind")) == "stool"
 	_to_own_seat()
 
 func _to_own_seat() -> void:
-	var m: Node3D = _seats()[seat]
+	var m := _seat(seat)
 	player.position = m.global_position - Vector3(0, 1.9 * UNIT, 0)
 	player.character.rotation.y = m.rotation.y
 	player.character.head_yaw = 0.0
@@ -117,13 +130,12 @@ func stand() -> void:
 # top = I sit sideways on the partner's thighs, else I carry them (and keep my seat)
 func start_lap(id: String, top: bool) -> bool:
 	var r := _remote(id)
-	var list := _seats()
-	if r == null or seat < 0 or r.seat < 0 or r.seat >= list.size():
+	if r == null or seat < 0 or _seat(r.seat) == null:
 		return false
 	lap_with = id
 	_lap_ok = Time.get_ticks_msec() / 1000.0
 	if top:
-		var other: Node3D = list[r.seat]
+		var other := _seat(r.seat)
 		var yaw := other.rotation.y
 		var fwd := Vector3(sin(yaw), 0, cos(yaw))
 		player.position = other.global_position + fwd * 1.36 * UNIT - Vector3(0, 1.35 * UNIT, 0)

@@ -18,6 +18,8 @@ var clouds: Array = []
 const Grass := preload("res://scripts/grass.gd")
 const Foliage := preload("res://scripts/foliage.gd")
 
+var dragon: Node3D
+
 func _ready() -> void:
 	_kit_ready()
 	_materials()
@@ -29,10 +31,14 @@ func _ready() -> void:
 	_flush()
 	_trees()
 	_plants()
-	var dragon := Dragon.new()
+	dragon = Dragon.new()
 	dragon.island_r = ISL_R
 	dragon.wall_half = CW
 	add_child(dragon)
+
+# 11.2: never free the castle while I am on its dragon
+func busy() -> bool:
+	return dragon != null and dragon.riding
 
 func _process(delta: float) -> void:
 	_kit_process(delta)
