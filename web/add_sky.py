@@ -5,7 +5,11 @@ Models live next to the page: worker/public/sky_castle.glb (and later dragon_fly
 import sys
 from pathlib import Path
 p = Path(sys.argv[1]); h = p.read_text(encoding='utf-8')
-js = (Path(__file__).parent / 'sky.js').read_text(encoding='utf-8')
+here = Path(__file__).parent
+js = (here / 'sky.js').read_text(encoding='utf-8')
+inc = '/*@include sky_castle.js@*/'
+assert inc in js, 'include marker missing in sky.js'
+js = js.replace(inc, (here / 'sky_castle.js').read_text(encoding='utf-8'))
 blk = '/*sky-begin*/\n' + js + '/*sky-end*/\n'
 if '/*sky-begin*/' in h:
     a = h.index('/*sky-begin*/'); b = h.index('/*sky-end*/\n') + len('/*sky-end*/\n')

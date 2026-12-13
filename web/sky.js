@@ -8,9 +8,11 @@ let root=null,clouds=[],rocks=[],castle=null,done=false;
 function puffTex(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,4,64,64,64);
  r.addColorStop(0,'rgba(255,255,255,.95)');r.addColorStop(.5,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
 
-/* island: grass deck + rocky inverted cone below */
+/*@include sky_castle.js@*/
+
+/* island: rock face + rocky inverted cone below + floating rocks (the walkable top, trees and grass come from sky_castle.js) */
 function island(){
- const deck=new THREE.Mesh(new THREE.CylinderGeometry(ISL_R,ISL_R-1.5,2.4,56,1),[lam(0x6e5a48),lam(0x78b04e),lam(0x5a4a3c)]);
+ const deck=new THREE.Mesh(new THREE.CylinderGeometry(ISL_R,ISL_R-1.5,2.4,56,1,true),new THREE.MeshLambertMaterial({map:textures().rock}));   /* rock face + grass drips; the grass top is meadow()'s disc */
  deck.position.set(SX,SY-1.2,SZ);deck.receiveShadow=true;root.add(deck);
  /* rocky underside, jittered cone */
  const D=58,g=new THREE.ConeGeometry(ISL_R-1.5,D,40,9,true).toNonIndexed(),p=g.attributes.position,col=[];
@@ -25,11 +27,6 @@ function island(){
   m.position.set(SX+Math.cos(a)*r,SY-D+6-((i*29)%9),SZ+Math.sin(a)*r);m.scale.y=1.8;root.add(m)}
  for(let i=0;i<7;i++){const a=i*.9+2,r=ISL_R+10+((i*31)%14),s=2.5+((i*17)%5),m=new THREE.Mesh(new THREE.IcosahedronGeometry(s,0),lam(0x7a6a58));
   m.position.set(SX+Math.cos(a)*r,SY-6+((i*41)%16)-8,SZ+Math.sin(a)*r);m.userData={y:m.position.y,p:i};root.add(m);rocks.push(m)}
- /* a few trees + grass tufts on the rim so the deck feels alive */
- const trunk=lam(0x6b4428),leaf=lam(0x4f8f2e);
- for(let i=0;i<26;i++){const a=i/26*6.283+((i*13)%5)*.05,r=ISL_R-5-((i*7)%4),tx=SX+Math.cos(a)*r,tz=SZ+Math.sin(a)*r,s=.8+((i*11)%5)*.12;
-  const t=new THREE.Mesh(new THREE.CylinderGeometry(.35*s,.5*s,3.2*s,6),trunk);t.position.set(tx,SY+1.6*s,tz);root.add(t);
-  const c=new THREE.Mesh(new THREE.IcosahedronGeometry(2.6*s,0),leaf);c.position.set(tx,SY+4.4*s,tz);root.add(c)}
 }
 
 /* cloud ring under/around the island */
@@ -73,13 +70,13 @@ function stairs(){
  const tread=SA*SR*1.1,step=new THREE.InstancedMesh(new THREE.BoxGeometry(SW,.45,tread),marble,N),trim=new THREE.InstancedMesh(new THREE.BoxGeometry(SW+.3,.1,tread+.1),gold,N),d=new THREE.Object3D();
  for(let i=0;i<N;i++){const f=phiOf(i);d.position.set(AX+Math.sin(f)*SR,(i+1)*RISER-.225,AZ+Math.cos(f)*SR);d.rotation.set(0,rotYof(f),0);d.updateMatrix();step.setMatrixAt(i,d.matrix);
   d.position.y=(i+1)*RISER-.02;d.updateMatrix();trim.setMatrixAt(i,d.matrix);step.setColorAt(i,L(i%2?0xffffff:0xf1ecff))}
- step.castShadow=true;g.add(step,trim);
+ step.castShadow=true;step.frustumCulled=trim.frustumCulled=false;g.add(step,trim);
  /* gold handrails on both sides (helix tubes) + thin posts */
  for(const side of[-1,1]){const r=SR+side*(SW/2+.15),pts=[];for(let i=0;i<=N;i+=2){const f=PHI0+i*SA;pts.push(new THREE.Vector3(AX+Math.sin(f)*r,i*RISER+1.15,AZ+Math.cos(f)*r))}
   g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),N*2,.09,5,false),gold))}
  const posts=new THREE.InstancedMesh(new THREE.CylinderGeometry(.06,.06,1.1,5),gold,Math.ceil(N/3)*2);let q=0;
  for(let i=0;i<N;i+=3)for(const side of[-1,1]){const f=phiOf(i),r=SR+side*(SW/2+.15);d.position.set(AX+Math.sin(f)*r,(i+1)*RISER+.5,AZ+Math.cos(f)*r);d.rotation.set(0,0,0);d.updateMatrix();posts.setMatrixAt(q++,d.matrix)}
- g.add(posts);
+ posts.frustumCulled=false;g.add(posts);
  /* central pillar of light + drifting sparkles */
  pillar=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.4,SY+40,24,1,true),new THREE.MeshBasicMaterial({color:0xfff0b8,transparent:true,opacity:.2,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
  pillar.position.set(AX,(SY+40)/2,AZ);g.add(pillar);
@@ -108,11 +105,11 @@ function railHit(x,z,y){const dx=x-AX,dz=z-AZ,r=Math.hypot(dx,dz),e=Math.abs(r-S
 /* island deck: walkable at deck height; a low invisible fence on the rim (open where the stairs arrive) so nobody steps off by accident */
 const onDeck=(x,z)=>Math.hypot(x-SX,z-SZ)<ISL_R-.4;
 const rimHit=(x,z,y)=>{if(y<SY-1.2||y>SY+2.5)return false;const r=Math.hypot(x-SX,z-SZ);return r>ISL_R-.5&&r<ISL_R+8&&!(Math.abs(x-SX)<9&&z>SZ+ISL_R-12)};
-const _cf=computeFloorHeight;computeFloorHeight=function(x,z,y){let f=_cf(x,z,y);const t=stairTop(x,z,y);if(t>f)f=t;if(y>=SY-1.5&&onDeck(x,z)&&SY>f)f=SY;return f};
-const _cw=collidesWithWorld;collidesWithWorld=function(x,z,y){return _cw(x,z,y)||railHit(x,z,y)||rimHit(x,z,y)};
+const _cf=computeFloorHeight;computeFloorHeight=function(x,z,y){let f=_cf(x,z,y);const t=stairTop(x,z,y);if(t>f)f=t;if(y>=SY-1.5&&onDeck(x,z)){if(SY>f)f=SY;const b=cbFloor(x,z,y);if(b>f)f=b}return f};
+const _cw=collidesWithWorld;collidesWithWorld=function(x,z,y){return _cw(x,z,y)||railHit(x,z,y)||rimHit(x,z,y)||cbHit(x,z,y)};
 
 /* ================= DRAGON: hovers near the foot of the stairs; press Ride (E) next to it to climb on, then fly it ================= */
-const DR={pivot:null,cal:null,mixer:null,saddle:null,idx:-1,riding:false,x:AX+36,z:AZ-26,y:6,yaw:Math.PI*.75,speed:0,vy:0,roll:0,pitch:0,camPrev:null,v:new THREE.Vector3(),sad:new THREE.Vector3()};
+const DR={pivot:null,cal:null,mixer:null,saddle:null,toes:[],snapped:false,idx:-1,riding:false,x:AX+36,z:AZ-26,y:6,yaw:Math.PI*.75,speed:0,vy:0,roll:0,pitch:0,camPrev:null,v:new THREE.Vector3(),sad:new THREE.Vector3()};
 const isDragon=i=>i===DR.idx&&DR.idx>=0;
 function loadDragon(){
  new THREE.GLTFLoader().load(window.SKY_DRAGON_GLB||'dragon_fly.glb',g=>{
@@ -123,36 +120,38 @@ function loadDragon(){
   const head=m.getObjectByName('Bip01_Head_9'),pel=m.getObjectByName('Bip01_Pelvis_3'),a=new THREE.Vector3(),c=new THREE.Vector3();
   let yaw0=0;if(head&&pel){head.getWorldPosition(a);pel.getWorldPosition(c);yaw0=Math.atan2(a.x-c.x,a.z-c.z)}
   DR.cal=new THREE.Group();DR.cal.rotation.y=-yaw0;DR.cal.add(m);DR.pivot=new THREE.Group();DR.pivot.add(DR.cal);root.add(DR.pivot);
-  DR.saddle=m.getObjectByName('Dummy_Saddle_63')||pel||m;
+  DR.saddle=m.getObjectByName('Dummy_Saddle_63')||pel||m;DR.toes=TOE_NAMES.map(n=>m.getObjectByName(n)).filter(Boolean);
   DR.mixer=new THREE.AnimationMixer(m);if(g.animations&&g.animations[0]){const act=DR.mixer.clipAction(g.animations[0]);act.play()}
   DR.idx=window.BENCH.length;window.BENCH.push({x:DR.x,z:DR.z,ry:0,dragon:true});window.SKY.dragon=DR;
  },undefined,e=>console.error('sky dragon',e));
 }
-const altBox=on=>{const b=document.getElementById('touch-fly-altitude');if(!b)return;if(on){b.classList.remove('hidden');b.classList.add('flex')}else if(!worldState.isFlying){b.classList.add('hidden');b.classList.remove('flex')}};
+/* the dragon lives on the ground for good: it walks (never flies), its feet are pinned to the floor, and it is blocked by buildings and the angel stairs */
+const gFloor=(x,z)=>_cf(x,z,.6);
+const TOE_NAMES=['Bip01_L_Toe0Nub_83','Bip01_L_Toe1Nub_86','Bip01_L_Toe2Nub_89','Bip01_R_Toe0Nub_70','Bip01_R_Toe1Nub_73','Bip01_R_Toe2Nub_76'];
+const dragonBlocked=(x,z)=>_cw(x,z,.6)||Math.hypot(x-AX,z-AZ)<SR+SW/2+9;
 function dragonStep(dt,t){
  if(!DR.pivot)return;
  const sit=worldState.sit,rid=!!(sit&&sit.kind==='bench'&&isDragon(sit.index));
- if(rid&&!DR.riding){DR.riding=true;DR.camPrev=worldState.camDistance;worldState.camDistance=Math.max(worldState.camDistance,30);altBox(true);showToast('Dragon! WASD / Joystick = fly, Space = up, Shift = down, Exit = get off')}
+ if(rid&&!DR.riding){DR.riding=true;DR.camPrev=worldState.camDistance;worldState.camDistance=Math.max(worldState.camDistance,26);showToast('Dragon! WASD / Joystick = walk, Exit = get off')}
  if(!rid&&DR.riding){DR.riding=false;worldState.camDistance=DR.camPrev||worldState.camDistance;DR.speed=0;
-  playerState.position.set(DR.x+Math.cos(DR.yaw)*5,Math.max(0,DR.y-2),DR.z-Math.sin(DR.yaw)*5);playerState.velocity.set(0,0,0);
-  if(DR.y>7&&!worldState.isFlying)toggleFlyMode();else altBox(false)}
- const bound=WORLD_LIMIT-8;let ts=.6;
+  const ox=DR.x+Math.cos(DR.yaw)*8,oz=DR.z-Math.sin(DR.yaw)*8;playerState.position.set(ox,gFloor(ox,oz),oz);playerState.velocity.set(0,0,0)}
+ const bound=WORLD_LIMIT-8;let ts=.25;
  if(DR.riding){
   const ax=getMoveAxes(),cf=[Math.sin(worldState.camYaw),Math.cos(worldState.camYaw)],mx=cf[0]*ax.forward-cf[1]*ax.right,mz=cf[1]*ax.forward+cf[0]*ax.right,mag=Math.min(1,Math.hypot(mx,mz));
-  let dy=0;if(mag>.08){const ty=Math.atan2(mx,mz);let d=ty-DR.yaw;while(d<-Math.PI)d+=6.2832;while(d>Math.PI)d-=6.2832;const st=d*Math.min(1,dt*2.4);DR.yaw+=st;dy=st/Math.max(dt,.001)}
-  DR.speed+=((mag>.08?34*mag:0)-DR.speed)*Math.min(1,dt*1.6);
-  let up=0;if(pressedKeys['Space']||touchFlyAltitude.up)up+=1;if(pressedKeys['ShiftLeft']||pressedKeys['ShiftRight']||touchFlyAltitude.down)up-=1;
-  DR.vy+=(up*16-DR.vy)*Math.min(1,dt*2.5);
-  DR.x=Math.max(-bound,Math.min(bound,DR.x+Math.sin(DR.yaw)*DR.speed*dt));DR.z=Math.max(-bound,Math.min(bound,DR.z+Math.cos(DR.yaw)*DR.speed*dt));
-  const fl=Math.max(computeFloorHeight(DR.x,DR.z,1000),onDeck(DR.x,DR.z)?SY:0)+3.5;DR.y=Math.max(fl,Math.min(200,DR.y+DR.vy*dt));
-  DR.pitch+=(-Math.atan2(DR.vy,Math.max(10,DR.speed))*.7-DR.pitch)*Math.min(1,dt*3);DR.roll+=(Math.max(-.6,Math.min(.6,-dy*.32))-DR.roll)*Math.min(1,dt*3);
-  ts=.9+DR.speed/38+Math.max(0,DR.vy)/40;
- }else{
-  const fl=Math.max(computeFloorHeight(DR.x,DR.z,1000),onDeck(DR.x,DR.z)?SY:0)+5;DR.y+=(fl-DR.y)*Math.min(1,dt*.6);DR.pitch*=1-Math.min(1,dt*2);DR.roll*=1-Math.min(1,dt*2);DR.yaw+=Math.sin(t*.25)*dt*.05;
- }
+  if(mag>.08){const ty=Math.atan2(mx,mz);let d=ty-DR.yaw;while(d<-Math.PI)d+=6.2832;while(d>Math.PI)d-=6.2832;DR.yaw+=d*Math.min(1,dt*2.6)}
+  DR.speed+=((mag>.08?15*mag:0)-DR.speed)*Math.min(1,dt*2.2);
+  const nx=Math.max(-bound,Math.min(bound,DR.x+Math.sin(DR.yaw)*DR.speed*dt)),nz=Math.max(-bound,Math.min(bound,DR.z+Math.cos(DR.yaw)*DR.speed*dt));
+  if(!dragonBlocked(nx,nz)){DR.x=nx;DR.z=nz}else if(!dragonBlocked(nx,DR.z))DR.x=nx;else if(!dragonBlocked(DR.x,nz))DR.z=nz;else DR.speed=0;
+  ts=.4+DR.speed/22;
+ }else{DR.yaw+=Math.sin(t*.25)*dt*.04;DR.speed*=1-Math.min(1,dt*3)}
+ DR.pitch*=1-Math.min(1,dt*4);DR.roll*=1-Math.min(1,dt*4);
  const B=window.BENCH[DR.idx];B.x=DR.x;B.z=DR.z;
- DR.pivot.position.set(DR.x,DR.y+Math.sin(t*1.5)*(DR.riding?.25:.6),DR.z);DR.pivot.rotation.set(DR.pitch,DR.yaw,DR.roll,'YXZ');
- DR.mixer.update(dt*ts);DR.pivot.updateMatrixWorld(true);DR.saddle.getWorldPosition(DR.sad);
+ DR.pivot.position.set(DR.x,DR.y,DR.z);DR.pivot.rotation.set(0,DR.yaw,0,'YXZ');
+ DR.mixer.update(dt*ts);DR.pivot.updateMatrixWorld(true);
+ /* pin the lowest toe to the ground (the animation moves the body up and down, the feet stay planted) */
+ let lo=1e9;for(const b of DR.toes){b.getWorldPosition(DR.v);if(DR.v.y<lo)lo=DR.v.y}
+ if(lo<1e8){const e=gFloor(DR.x,DR.z)-lo;DR.y+=DR.snapped?e*Math.min(1,dt*8):e;DR.snapped=true;DR.pivot.position.y=DR.y;DR.pivot.updateMatrixWorld(true)}
+ DR.saddle.getWorldPosition(DR.sad);
 }
 /* rider pose: sit astride the saddle (a second rider sits behind) */
 const _sa=seatAvatar;seatAvatar=function(parts,kind,index,seat,t){
@@ -167,7 +166,7 @@ const _sa=seatAvatar;seatAvatar=function(parts,kind,index,seat,t){
 const _myr=myRide;myRide=function(){const r=_myr();if(r&&r[0]==='bench'&&isDragon(r[1]))return null;return r};   /* the dragon is local-only for now */
 const _url=updateRideButtonLabel;updateRideButtonLabel=function(){_url();if(DR.riding){const b=document.getElementById('btn-hud-drive');if(b)b.textContent='Get off [E]'}};
 
-function build(){root=new THREE.Group();root.userData.dyn=true;worldScene.add(root);island();cloudRing();loadCastle();stairs();loadDragon()}
+function build(){root=new THREE.Group();root.userData.dyn=true;worldScene.add(root);island();cloudRing();buildCastle();meadow();if(window.SKY_SCAN_CASTLE)loadCastle();stairs();loadDragon()}
 const _i=initWorldOnce;initWorldOnce=function(){_i();if(!done&&worldInitialized){done=true;try{build()}catch(e){console.error('sky',e)}}};
 const _u=updateWorldEntities;updateWorldEntities=function(dt,t){dragonStep(dt,t);_u(dt,t);
  for(const c of clouds){const u=c.userData;u.a+=u.sp*dt;c.position.x=SX+Math.cos(u.a)*u.r;c.position.z=SZ+Math.sin(u.a)*u.r}
