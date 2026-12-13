@@ -137,8 +137,8 @@ const _s=seatAvatar;seatAvatar=function(parts,kind,index,seat,t){
 const _b=updateSocialBar;updateSocialBar=function(now){const k=worldState.sit;
  if(!(k&&k.kind==='bench'&&isTree(k.index))||social.act||social.kiss)return _b(now);
  const list=[],set=n=>()=>{social.lean=n};
- if(partner())list.push(['🧘 Hilan diye bosho',set(0)],['🥰 Kadhe matha',set(1)],['😴 Kole matha',set(2)]);
+ if(partner())list.push(['Lean back',set(0)],['Head on shoulder',set(1)],['Head on lap',set(2)]);
  if(!Object.keys(others).some(i=>i!=='bot'))list.push([social.bot?'Remove test partner':'Test partner',toggleBot]);
  renderBar(list)};
-window.MEADOW={x:MX,z:MZ,go(){if(worldState.sit||worldState.drivingVehicle||worldState.sailingBoat||worldState.ridingCycle||worldState.ridingSwing)toggleInteraction();playerState.position.set(MX,0,MZ+AO+8);playerState.velocity.set(0,0,0);showToast('🌳 Meadow Tree')}};
+window.MEADOW={x:MX,z:MZ,go(){if(worldState.sit||worldState.drivingVehicle||worldState.sailingBoat||worldState.ridingCycle||worldState.ridingSwing)toggleInteraction();playerState.position.set(MX,0,MZ+AO+8);playerState.velocity.set(0,0,0);showToast('Meadow Tree')}};
 })();

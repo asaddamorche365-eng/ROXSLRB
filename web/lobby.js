@@ -38,9 +38,9 @@
 
   var ZONES = (RXG.zoneNames && RXG.zoneNames.length) ? RXG.zoneNames : ['Sakura Park', 'Downtown', 'Carnival', 'Stadium', 'Skate Park', 'Couple Park', 'Pine Camp', 'Beach', 'Suburbs'];
   var VIS = {
-    invite: { icon: '🔒', label: 'Invite only', hint: 'Only people you invite can join.' },
-    friends: { icon: '👥', label: 'Friends', hint: 'All your friends can see and join.' },
-    pub: { icon: '🌍', label: 'Public', hint: 'Anyone can see and join this map.' }
+    invite: { icon: '', label: 'Invite only', hint: 'Only people you invite can join.' },
+    friends: { icon: '', label: 'Friends', hint: 'All your friends can see and join.' },
+    pub: { icon: '', label: 'Public', hint: 'Anyone can see and join this map.' }
   };
   var visKey = function (v) { return v === 'public' ? 'pub' : v; };
 
@@ -308,7 +308,7 @@
     badge($('.rx-tabs2 .rx-badge'), S.incoming.length);
     var h = '';
     if (friendTab === 'friends') {
-      if (!S.friends.length) h = '<div class="rx-empty"><big>🌸</big>No friends yet.<br>Type a username above and press Add.</div>';
+      if (!S.friends.length) h = '<div class="rx-empty">No friends yet.<br>Type a username above and press Add.</div>';
       S.friends.forEach(function (f) {
         var status = f.room ? ('In map: ' + esc(f.room.name)) : f.online ? 'Online' : esc(ago(f.lastSeen));
         var acts = '';
@@ -320,7 +320,7 @@
         h += '<div class="rx-row' + (f.online ? '' : ' off') + '">' + avatarOf(f.username, f.online) + '<div class="mid"><b>' + esc(f.username) + '</b><small>' + status + '</small></div><div class="acts">' + acts + '</div></div>';
       });
     } else {
-      if (!S.incoming.length && !S.outgoing.length) h = '<div class="rx-empty"><big>📭</big>No pending requests.</div>';
+      if (!S.incoming.length && !S.outgoing.length) h = '<div class="rx-empty">No pending requests.</div>';
       S.incoming.forEach(function (r) {
         h += '<div class="rx-row">' + avatarOf(r.username) + '<div class="mid"><b>' + esc(r.username) + '</b><small>wants to be friends</small></div><div class="acts"><button class="rx-btn go" data-do="accept" data-u="' + esc(r.username) + '">Accept</button><button class="rx-btn" data-do="decline" data-u="' + esc(r.username) + '">✕</button></div></div>';
       });
@@ -336,7 +336,7 @@
     if (!name) return;
     api('POST', '/api/friends/request', { username: name }).then(function (j) {
       inp.value = '';
-      toast(j.accepted ? 'You and ' + j.username + ' are now friends! 🎉' : 'Request sent to ' + j.username, { kind: 'good' });
+      toast(j.accepted ? 'You and ' + j.username + ' are now friends!' : 'Request sent to ' + j.username, { kind: 'good' });
       return refresh();
     }).catch(function (e) { toast(e.message, { kind: 'bad' }); });
   }
@@ -349,7 +349,7 @@
     if (act === 'ask-remove') { confirmRemove = u; fillFriends(); clearTimeout(friendClick.t); friendClick.t = setTimeout(function () { confirmRemove = null; fillFriends(); }, 3000); return; }
     var call = act === 'remove' ? api('POST', '/api/friends/remove', { username: u })
       : api('POST', '/api/friends/respond', { username: u, accept: act === 'accept' });
-    call.then(function () { confirmRemove = null; if (act === 'accept') toast('You and ' + u + ' are friends now! 🎉', { kind: 'good' }); return refresh(); })
+    call.then(function () { confirmRemove = null; if (act === 'accept') toast('You and ' + u + ' are friends now!', { kind: 'good' }); return refresh(); })
       .catch(function (er) { toast(er.message, { kind: 'bad' }); });
   }
 
@@ -357,7 +357,7 @@
     if (!ctxRoom) return toast('Create or join a map first', { kind: 'bad' });
     if (btn) btn.disabled = true;
     api('POST', '/api/rooms/' + ctxRoom.id + '/invite', { username: u }).then(function () {
-      toast('Invite sent to ' + u + ' 💌', { kind: 'good' });
+      toast('Invite sent to ' + u + '', { kind: 'good' });
       if (btn) { btn.textContent = 'Invited ✓'; btn.className = 'rx-btn'; btn.disabled = true; }
     }).catch(function (e) { if (btn) btn.disabled = false; toast(e.message, { kind: 'bad' }); });
   }
@@ -373,9 +373,9 @@
       };
     }, function () {
       var list = $('#rx-inv-list'); if (!list) return;
-      if (!S.invites.length) { list.innerHTML = '<div class="rx-empty"><big>💌</big>No invites right now.<br>When a friend invites you to their map it shows up here.</div>'; return; }
+      if (!S.invites.length) { list.innerHTML = '<div class="rx-empty">No invites right now.<br>When a friend invites you to their map it shows up here.</div>'; return; }
       list.innerHTML = S.invites.map(function (i) {
-        return '<div class="rx-row"><div class="ava">🗺</div><div class="mid"><b>' + esc(i.name) + '</b><small>' + esc(i.from) + ' invited you · ' + esc(ZONES[i.zone] || '') + ' · ' + i.players + '/' + i.max + '</small></div>' +
+        return '<div class="rx-row"><div class="ava">' + esc(String(i.name || '?').charAt(0).toUpperCase()) + '</div><div class="mid"><b>' + esc(i.name) + '</b><small>' + esc(i.from) + ' invited you · ' + esc(ZONES[i.zone] || '') + ' · ' + i.players + '/' + i.max + '</small></div>' +
           '<div class="acts"><button class="rx-btn go" data-do="join" data-id="' + esc(i.room) + '">Join</button><button class="rx-btn" data-do="no" data-id="' + esc(i.room) + '">✕</button></div></div>';
       }).join('');
     });
@@ -413,14 +413,14 @@
         var v = VIS[visKey(r.visibility)];
         var full = r.players >= r.max;
         return '<div class="rx-row"><div class="ava">' + v.icon + '</div><div class="mid"><b>' + esc(r.name) + '</b><small>' + roomLine(r) + ' · ' + r.players + '/' + r.max + ' · ' + esc(r.id) + '</small></div><div class="acts">' +
-          (r.mine ? '<button class="rx-btn pink" data-do="invite" data-id="' + esc(r.id) + '" title="Invite friends">💌</button><button class="rx-btn warn" data-do="del" data-id="' + esc(r.id) + '" title="Delete">🗑</button>' : '') +
+          (r.mine ? '<button class="rx-btn pink" data-do="invite" data-id="' + esc(r.id) + '" title="Invite friends">Invite</button><button class="rx-btn warn" data-do="del" data-id="' + esc(r.id) + '" title="Delete">Delete</button>' : '') +
           '<button class="rx-btn go" data-do="join" data-id="' + esc(r.id) + '"' + (full ? ' disabled' : '') + '>' + (full ? 'Full' : 'Join') + '</button></div></div>';
       };
       var h = '';
       if (mine.length) h += '<div class="rx-sec">MY MAPS</div>' + mine.map(row).join('');
       if (fr.length) h += '<div class="rx-sec">FRIENDS\' MAPS</div>' + fr.map(row).join('');
       if (pub.length) h += '<div class="rx-sec">PUBLIC MAPS</div>' + pub.map(row).join('');
-      if (!h) h = '<div class="rx-empty"><big>🧭</big>No maps open right now.<br>Create one and invite your friends!</div>';
+      if (!h) h = '<div class="rx-empty">No maps open right now.<br>Create one and invite your friends!</div>';
       list.innerHTML = h;
     }).catch(function (e) { var l = $('#rx-room-list'); if (l) l.innerHTML = '<div class="rx-empty">' + esc(e.message) + '</div>'; });
   }
@@ -441,7 +441,7 @@
       $('#rx-c-minus').onclick = function () { f.max = Math.max(2, f.max - 1); paintMax(); };
       $('#rx-c-plus').onclick = function () { f.max = Math.min(10, f.max + 1); paintMax(); };
       var paintVis = function () {
-        $('#rx-c-vis').innerHTML = ['invite', 'friends', 'pub'].map(function (k) { return '<button type="button" data-v="' + k + '"' + (f.vis === k ? ' class="on"' : '') + '>' + VIS[k].icon + ' ' + VIS[k].label + '</button>'; }).join('');
+        $('#rx-c-vis').innerHTML = ['invite', 'friends', 'pub'].map(function (k) { return '<button type="button" data-v="' + k + '"' + (f.vis === k ? ' class="on"' : '') + '>' + VIS[k].label + '</button>'; }).join('');
         $('#rx-c-hint').textContent = VIS[f.vis].hint;
       };
       paintVis();
@@ -461,10 +461,10 @@
   function openInvitePanel(room, justCreated) {
     ctxRoom = room;
     var invited = {};
-    openSheet(justCreated ? 'Map ready! 🎉' : 'Invite friends', function (body) {
+    openSheet(justCreated ? 'Map ready!' : 'Invite friends', function (body) {
       body.innerHTML =
         '<div class="rx-code"><small>' + esc(room.name) + ' · ' + esc(ZONES[room.zone] || '') + '</small><big>' + esc(room.id) + '</big><small>Anyone allowed in can join with this code</small></div>' +
-        '<div class="rx-sheet-foot"><button class="rx-btn" id="rx-i-copy">📋 Copy link</button><button class="rx-btn" id="rx-i-share">📤 Share</button></div>' +
+        '<div class="rx-sheet-foot"><button class="rx-btn" id="rx-i-copy">Copy link</button><button class="rx-btn" id="rx-i-share">Share</button></div>' +
         '<div class="rx-sec">INVITE FRIENDS</div><div id="rx-i-list" style="display:flex;flex-direction:column;gap:.55em"></div>' +
         (inWorld && curRoom && curRoom.id === room.id ? '' : '<button class="rx-primary green" id="rx-i-enter">ENTER MAP ▶</button>');
       $('#rx-i-copy').onclick = function () { copyText(mapLink(room.id)).then(function () { toast('Link copied. Send it to a friend!', { kind: 'good' }); }); };
@@ -493,9 +493,9 @@
     openSheet('Settings', function (body) {
       body.innerHTML =
         '<div class="rx-row"><div class="ava">' + esc(me.username.charAt(0)) + '</div><div class="mid"><b>' + esc(me.username) + '</b><small>Logged in</small></div></div>' +
-        '<button class="rx-btn" id="rx-s-copy">🔗 Copy my username (friends add you with it)</button>' +
+        '<button class="rx-btn" id="rx-s-copy">Copy my username (friends add you with it)</button>' +
         '<button class="rx-btn" id="rx-s-full">⛶ Toggle fullscreen</button>' +
-        '<button class="rx-btn" id="rx-s-server">🌐 Server: ' + esc($('#rx-server-name').textContent) + ' (change)</button>' +
+        '<button class="rx-btn" id="rx-s-server">Server: ' + esc($('#rx-server-name').textContent) + ' (change)</button>' +
         '<button class="rx-btn warn" id="rx-s-out">⏻ Log out</button>';
       $('#rx-s-copy').onclick = function () { copyText(me.username).then(function () { toast('Username copied'); }); };
       $('#rx-s-full').onclick = toggleFullscreen;
@@ -571,7 +571,7 @@
   function chatBuild() {
     if (chatEl) return;
     chatEl = document.createElement('div'); chatEl.id = 'rx-chat'; chatEl.hidden = true;
-    chatEl.innerHTML = '<button id="rx-chat-btn" type="button" aria-label="Chat">\uD83D\uDCAC</button><div id="rx-chat-feed"></div>' +
+    chatEl.innerHTML = '<button id="rx-chat-btn" type="button" aria-label="Chat">Chat</button><div id="rx-chat-feed"></div>' +
       '<div id="rx-chat-bar" hidden><input id="rx-chat-in" maxlength="200" autocomplete="off" placeholder="Say something\u2026"><button id="rx-chat-go" type="button">Send</button></div>';
     document.body.appendChild(chatEl);
     var bar = chatEl.querySelector('#rx-chat-bar'), inp = chatEl.querySelector('#rx-chat-in');
@@ -634,7 +634,7 @@
     function handle(m) {
       switch (m.t) {
         case 'welcome': roster.clear(); (m.players || []).forEach(function (p) { roster.set(p.id, p.name); }); updatePill(); break;
-        case 'join': roster.set(m.id, m.name); updatePill(); toast(m.name + ' joined 👋', { ms: 2200 }); break;
+        case 'join': roster.set(m.id, m.name); updatePill(); toast(m.name + ' joined', { ms: 2200 }); break;
         case 'left': var n = roster.get(m.id); roster.delete(m.id); cbs.drop(m.id); updatePill(); if (n) toast(n + ' left', { ms: 2000 }); break;
         case 's': cbs.onState(m.id, m.st); break;
         case 'e': cbs.onEvent(m.ev); break;

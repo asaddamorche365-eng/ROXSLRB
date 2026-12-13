@@ -18,9 +18,9 @@
         <div class="rx-logo">ROXSLOB</div>
         <div class="rx-tag">Romantic Open World</div>
         <ul class="rx-perks">
-          <li><span>👥</span> Add friends</li>
-          <li><span>🗺️</span> Create your own map</li>
-          <li><span>💌</span> Invite &amp; play together</li>
+          <li>Add friends</li>
+          <li>Create your own map</li>
+          <li>Invite &amp; play together</li>
         </ul>
       </div>
       <form id="rx-auth-form" class="rx-auth-form" autocomplete="on" novalidate>
@@ -34,7 +34,7 @@
         <label class="rx-field"><span>Password</span>
           <span class="rx-pw">
             <input id="rx-pass" name="password" type="password" autocomplete="current-password" maxlength="72" placeholder="at least 6 characters">
-            <button type="button" id="rx-eye" aria-label="Show password" title="Show / hide">👁</button>
+            <button type="button" id="rx-eye" aria-label="Show password" title="Show / hide">Show</button>
           </span>
         </label>
         <label class="rx-field rx-reg-only" hidden><span>Confirm password</span>
@@ -56,15 +56,15 @@
         <div class="rx-me-txt"><b id="rx-me-name">player</b><small><i class="rx-dot"></i> Online</small></div>
       </div>
       <div class="rx-spacer"></div>
-      <div class="rx-chip rx-stat" title="Friends online"><span>👥</span><b id="rx-stat-friends">0/0</b><small>ONLINE</small></div>
-      <div class="rx-chip rx-stat" title="Public maps with players"><span>🗺️</span><b id="rx-stat-rooms">0</b><small>LIVE MAPS</small></div>
-      <button class="rx-chip rx-iconbtn" id="rx-top-invites" title="Invites"><span>✉️</span><i class="rx-badge" hidden>0</i></button>
-      <button class="rx-chip rx-iconbtn" id="rx-top-settings" title="Settings"><span>⚙️</span></button>
+      <div class="rx-chip rx-stat" title="Friends online"><b id="rx-stat-friends">0/0</b><small>ONLINE</small></div>
+      <div class="rx-chip rx-stat" title="Public maps with players"><b id="rx-stat-rooms">0</b><small>LIVE MAPS</small></div>
+      <button class="rx-chip rx-iconbtn" id="rx-top-invites" title="Invites"><span>Invites</span><i class="rx-badge" hidden>0</i></button>
+      <button class="rx-chip rx-iconbtn" id="rx-top-settings" title="Settings"><span>Settings</span></button>
     </header>
 
     <nav class="rx-rail" aria-label="Quick actions">
-      <button data-act="share" title="Copy my username"><span>🔗</span><small>Share</small></button>
-      <button data-act="fullscreen" title="Fullscreen"><span>⛶</span><small>Screen</small></button>
+      <button data-act="share" title="Copy my username"><small>Share</small></button>
+      <button data-act="fullscreen" title="Fullscreen"><small>Screen</small></button>
       <button data-act="logout" title="Log out"><span>⏻</span><small>Logout</small></button>
     </nav>
 
@@ -81,17 +81,17 @@
       <div class="rx-grid">
         <button class="rx-tile t-friends" data-act="friends">
           <i class="rx-badge" hidden>0</i>
-          <span class="rx-ico">👥</span><b>FRIENDS</b><small>Add &amp; manage</small>
+          <b>FRIENDS</b><small>Add &amp; manage</small>
         </button>
         <button class="rx-tile t-rooms" data-act="rooms">
-          <span class="rx-ico">🧭</span><b>JOIN MAP</b><small>Code · friends · public</small>
+          <b>JOIN MAP</b><small>Code · friends · public</small>
         </button>
         <button class="rx-tile t-char" data-act="character">
-          <span class="rx-ico">👗</span><b>CHARACTER</b><small>Hair · outfit · look</small>
+          <b>CHARACTER</b><small>Hair · outfit · look</small>
         </button>
         <button class="rx-tile t-invites" data-act="invites">
           <i class="rx-badge" hidden>0</i>
-          <span class="rx-ico">💌</span><b>INVITES</b><small>From friends</small>
+          <b>INVITES</b><small>From friends</small>
         </button>
         <button class="rx-tile t-create" data-act="create">
           <svg class="rx-art" viewBox="0 0 220 110" aria-hidden="true">
@@ -122,10 +122,9 @@
 
   <!-- in-world map chip -->
   <div id="rx-pill" hidden>
-    <span class="rx-pill-ico">🗺️</span>
     <span class="rx-pill-txt"><b id="rx-pill-name">Map</b><small><span id="rx-pill-count">1</span> in map · code <code id="rx-pill-code">------</code></small></span>
-    <button id="rx-pill-invite" title="Invite friends">💌 Invite</button>
-    <button id="rx-pill-lobby" title="Back to lobby">🚪</button>
+    <button id="rx-pill-invite" title="Invite friends">Invite</button>
+    <button id="rx-pill-lobby" title="Back to lobby">Lobby</button>
   </div>
   <div id="rx-toasts"></div>
 </div>
