@@ -1,0 +1,58 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+    inputs:
+      game_url:
+        description: "Live game URL (https://roxslob.<name>.workers.dev). Empty = use repo variable GAME_URL"
+        required: false
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/build-apk.yml"]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Config
+        env:
+          GAME_URL: ${{ github.event.inputs.game_url || vars.GAME_URL }}
+        run: node make-config.js
+      - name: Add Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+      - name: Patch (minSdk 24, fullscreen, landscape+portrait, hardware accel)
+        run: |
+          sed -i 's/minSdkVersion = .*/minSdkVersion = 24/' android/variables.gradle
+          python3 - <<'PY'
+          import re,pathlib
+          p=pathlib.Path('android/app/src/main/res/values/styles.xml'); s=p.read_text()
+          s=re.sub(r'(<style name="AppTheme.NoActionBar"[^>]*>)', r'\1\n        <item name="android:windowFullscreen">true</item>', s, count=1)
+          p.write_text(s)
+          m=pathlib.Path('android/app/src/main/AndroidManifest.xml'); t=m.read_text()
+          t=t.replace('<activity','<activity android:screenOrientation="sensor" android:hardwareAccelerated="true"',1)
+          m.write_text(t)
+          PY
+      - name: Build APK
+        working-directory: app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Rename
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk ROXSLOB.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: ROXSLOB-apk, path: app/ROXSLOB.apk }
+      - name: Publish to release "latest"
+        working-directory: app
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest ROXSLOB.apk --title "ROXSLOB Android APK (latest)" --notes "Install this APK. The game updates itself from the server; reinstall is only needed if the app shell changes."
