@@ -79,3 +79,4 @@
 - [done] Top-down screenshots: no overlap with roads/river/parks; trees cleared inside both plots (`top_villa.png`, `top_plaza.png`).
 - [still open] two-player check, wall-fade visual check at real fps, piano sound, kiss on villa sofas, rebuild with build.py + wrangler deploy, real-device (phone) test of performance (villa adds 3 PointLights + fire light; plaza adds 1).
 - [done] Remote player simulation (`t16.js`): remote avatar with ride tuple ['vseat',i,0,1] is placed on the chair and a seated avatar is visible; seat marked taken for others.
+- [done] Wall fade verified (east wall turns see-through when camera is behind it, `wall_fade.png`); piano flow verified (Play -> mode 2 -> Stop, exit resets arms/head). Not verified: actual piano audio (headless), camera view while sitting at the piano (camera may sit inside the piano body; consider a closer/higher default cam).
