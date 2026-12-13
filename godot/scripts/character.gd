@@ -15,6 +15,9 @@ const HEIGHT := 1.8
 
 var skin_id := ""
 var model: Node3D
+var pose := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
+var walk_phase := 0.0
+var clock := 0.0
 var look := {}   # gender, hair, hair_color, skin_color, outfit_color, body, makeup
 
 # The chosen skin is kept on the phone (the server avatar has no skin field).
@@ -55,6 +58,51 @@ func set_look(new_look: Dictionary) -> void:
 func _process(_delta: float) -> void:
 	if skin_id == "default" and model:
 		Blocky.bend(model)
+
+# Step 5.2 - call every frame while the character is being played.
+# speed: 0 = standing, 1 = full run. Same poses as the web game; "l" is the limb on -x.
+func animate(speed: float, airborne: bool, delta: float) -> void:
+	if model == null:
+		return
+	clock += delta
+	var want := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
+	var bob := 0.0
+	if airborne:
+		want = {"arm_l": -2.5, "arm_r": -2.5, "leg_l": 0.3, "leg_r": -0.3}
+	elif speed > 0.05:   # a gentle stick push walks, a full push runs
+		walk_phase += delta * lerpf(6.0, 13.0, speed)
+		var swing := sin(walk_phase) * lerpf(0.4, 0.85, speed)
+		want = {"arm_l": swing, "arm_r": -swing, "leg_l": -swing, "leg_r": swing}
+		bob = absf(cos(walk_phase)) * 0.08 * speed
+	else:
+		var breathe := sin(clock * 2.0) * 0.035
+		want["arm_l"] = breathe
+		want["arm_r"] = -breathe
+	var blend := 1.0 - exp(-delta * 18.0)
+	for key in pose:
+		pose[key] = lerpf(pose[key], want[key], blend)
+	model.rotation.x = lerpf(model.rotation.x, 0.1 if speed > 0.7 and not airborne else 0.0, blend)
+	if skin_id == "default":
+		for pair in [["ArmL", "arm_l"], ["ArmR", "arm_r"], ["LegL", "leg_l"], ["LegR", "leg_r"]]:
+			(model.get_node(pair[0]) as Node3D).rotation.x = pose[pair[1]]
+		(model.get_node("Torso") as Node3D).position.y = 2.82 + bob
+	else:
+		_pose_bones()
+
+# The .glb skins face the same way; their "L" bones are on +x (our "r" side).
+func _pose_bones() -> void:
+	var down := 1.45 if skin_id == "furry" else 0.0
+	for s in model.find_children("*", "Skeleton3D", true, false):
+		var skeleton := s as Skeleton3D
+		for item in [["armL", "arm_r", -down], ["armR", "arm_l", down], ["legL", "leg_r", 0.0], ["legR", "leg_l", 0.0]]:
+			var bone := skeleton.find_bone(item[0])
+			if bone >= 0:
+				var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+				skeleton.set_bone_pose_rotation(bone, rest * Quaternion(Vector3.RIGHT, pose[item[1]]) * Quaternion(Vector3.BACK, item[2]))
+		var tail := skeleton.find_bone("tail")
+		if tail >= 0:
+			var rest := skeleton.get_bone_rest(tail).basis.get_rotation_quaternion()
+			skeleton.set_bone_pose_rotation(tail, rest * Quaternion(Vector3.UP, 0.22 * sin(clock * 2.6)))
 
 func _rebuild() -> void:
 	if model:

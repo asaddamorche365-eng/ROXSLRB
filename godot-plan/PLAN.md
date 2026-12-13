@@ -36,7 +36,7 @@ Legend: [ ] todo, [x] done
 
 ## Step 5 - Movement + controls
 - [x] 5.1 Third-person camera + joystick + jump (touch)
-- [ ] 5.2 Walk/run/idle/jump animations
+- [x] 5.2 Walk/run/idle/jump animations
 - [ ] 5.3 Emotes (with music from emote_*.mp3)
 - [ ] 5.4 Collision / ground, low-end phone profile
 

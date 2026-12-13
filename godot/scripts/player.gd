@@ -43,3 +43,5 @@ func _physics_process(delta: float) -> void:
 	elif jump_held:
 		velocity.y = JUMP_SPEED
 	move_and_slide()
+	var speed := Vector2(get_real_velocity().x, get_real_velocity().z).length() / SPEED
+	character.animate(minf(speed, 1.0), not is_on_floor(), delta)
