@@ -20,6 +20,8 @@ var air := false
 var seat := -1                 # 9.5 seat number, -1 = standing
 var last_pos := Vector3.ZERO
 var have_pos := false
+var near := true               # 11.4: false = too far, not drawn or animated
+var latest := Vector3.ZERO     # newest received position
 var look_json := ""
 var skin := ""
 var viewer: Node3D             # the local player (for emote music volume)
@@ -61,6 +63,10 @@ func apply_state(st: Dictionary) -> void:
 		position = p
 		last_pos = p
 		have_pos = true
+	latest = p
+	if not near:
+		position = p   # no _process while far; social / sitting still read the position
+		last_pos = p
 	snaps.append({"t": now, "p": p, "ry": float(st.get("ry", 0.0))})
 	while snaps.size() > MAX_SNAPSHOTS:
 		snaps.pop_front()
@@ -83,6 +89,15 @@ func apply_state(st: Dictionary) -> void:
 			character.stop_emote()
 		else:
 			character.start_emote(em)
+
+# 11.4 - far players cost nothing: hidden, no animation, emote music paused
+func set_near(on: bool) -> void:
+	near = on
+	visible = on
+	process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	snaps.clear()
+	position = latest
+	last_pos = latest
 
 # 9.4 - chat bubble over the head for 6 s
 var bubble: Label3D

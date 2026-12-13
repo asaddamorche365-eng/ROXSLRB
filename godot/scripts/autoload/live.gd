@@ -155,11 +155,13 @@ func _send(msg: Dictionary) -> bool:
 	return _ws.send_text(s) == OK
 
 # My state (position, rotation, animation, skin...). Call as often as you like; it is limited to 15/s.
-func send_state(st: Dictionary) -> void:
+func send_state(st: Dictionary) -> bool:
 	if not connected or _since_state < STATE_INTERVAL:
-		return
-	if _send({"t": "s", "st": st}):
-		_since_state = 0.0
+		return false
+	if not _send({"t": "s", "st": st}):
+		return false
+	_since_state = 0.0
+	return true
 
 func send_event(to_id: String, ev: Dictionary) -> void:
 	if connected:

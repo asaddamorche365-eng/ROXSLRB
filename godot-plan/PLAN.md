@@ -77,7 +77,7 @@ Same idea as the web version (web/plaza_villa.js places Plaza/Villa at offsets, 
 - [x] 11.1 World layout: each map becomes a chunk node placed at its own offset (maps.gd gets `offset`), shared ground/sky/lighting, map scripts built relative to their chunk
 - [x] 11.2 Streaming for phones: build a chunk only when the player is near, free it when far (keep FPS/memory of the low-end profile); loading hint at chunk edges
 - [x] 11.3 Travel: roads/paths between chunks + zone teleport menu (Solo Play and Join Map enter this one world, optional spawn zone)
-- [ ] 11.4 Multiplayer in the open world: room = whole world, positions are world coordinates, interest radius so only nearby players are sent/drawn
+- [x] 11.4 Multiplayer in the open world: room = whole world, positions are world coordinates, interest radius so only nearby players are sent/drawn
 - [ ] 11.5 Zone-specific things stay local to their chunk (dragon in Sky Castle, skateboards at the Plaza, villa roof hide)
 
 ## Step 12 - Skateboard (requested by user, do after Step 11)

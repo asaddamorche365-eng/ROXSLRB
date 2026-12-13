@@ -4,7 +4,16 @@ extends Node
 
 const RemotePlayer := preload("res://scripts/remote_player.gd")
 const Character := preload("res://scripts/character.gd")
+const Graphics := preload("res://scripts/graphics.gd")
 const LOOK_EVERY := 3.0         # skin + look are repeated this often so late joiners see them
+# 11.4 - interest radius (horizontal metres). The room is the whole world and the server relays to
+# everyone, so each phone does the filtering: far players are not drawn, and while nobody is near I
+# only send a slow heartbeat.
+const DRAW_MARGIN := 10.0       # hide this far beyond draw_radius (stops flicker)
+const SEND_MARGIN := 25.0       # full send rate this far beyond draw_radius (before they can see me)
+const FAR_EVERY := 1.0          # heartbeat while nobody is near
+var draw_radius := 45.0 if Graphics.is_low() else 90.0
+var _since_send := 99.0
 
 var player: CharacterBody3D
 var remotes: Dictionary = {}    # id -> RemotePlayer
@@ -12,12 +21,15 @@ var sitting: Node               # 9.5 - scripts/sitting.gd (my seat number)
 var _since_look := 99.0
 
 func _ready() -> void:
+	Live.player_joined.connect(_on_joined)
 	Live.player_left.connect(_on_left)
 	Live.state_received.connect(_on_state)
 	Live.closed.connect(func(_c, _r): _clear())
 	Live.welcomed.connect(func(_id, _p): _since_look = 99.0)
 
 func _exit_tree() -> void:
+	if Live.player_joined.is_connected(_on_joined):
+		Live.player_joined.disconnect(_on_joined)
 	if Live.player_left.is_connected(_on_left):
 		Live.player_left.disconnect(_on_left)
 	if Live.state_received.is_connected(_on_state):
@@ -27,6 +39,10 @@ func _physics_process(delta: float) -> void:
 	if player == null or not Live.connected:
 		return
 	_since_look += delta
+	_since_send += delta
+	_update_interest()
+	if _since_send < FAR_EVERY and not _anyone_near():
+		return
 	var ch: Node3D = player.character
 	var st := {
 		"v": 2,
@@ -41,12 +57,38 @@ func _physics_process(delta: float) -> void:
 		"em": ch.emote_id,
 		"ac": ch.act_type,   # 9.4 partner act (kiss/shy/kick/fall), so the others play the same pose
 	}
-	if _since_look >= LOOK_EVERY:
+	var with_look := _since_look >= LOOK_EVERY
+	if with_look:
 		var user: Dictionary = Save.get_value("user", {})
 		st["sk"] = ch.skin_id
 		st["lk"] = Character.to_avatar(str(user.get("username", "")), ch.look)
-		_since_look = 0.0
-	Live.send_state(st)
+	if Live.send_state(st):   # false = rate limited: keep the look for the next one
+		_since_send = 0.0
+		if with_look:
+			_since_look = 0.0
+
+func _distance(at: Vector3) -> float:
+	return Vector2(at.x - player.position.x, at.z - player.position.z).length()
+
+# a player I have not heard from yet counts as near
+func _anyone_near() -> bool:
+	for id in Live.players:
+		var r = remotes.get(id)
+		if r == null or not is_instance_valid(r) or _distance(r.latest) < draw_radius + SEND_MARGIN:
+			return true
+	return false
+
+func _update_interest() -> void:
+	for r in remotes.values():
+		if is_instance_valid(r):
+			var d := _distance(r.latest)
+			if r.near and d > draw_radius + DRAW_MARGIN:
+				r.set_near(false)
+			elif not r.near and d < draw_radius:
+				r.set_near(true)
+
+func _on_joined(_id: String, _name: String) -> void:
+	_since_look = 99.0   # the newcomer gets my look at once
 
 func _on_state(id: String, st: Dictionary) -> void:
 	if id == Live.my_id:
@@ -58,7 +100,11 @@ func _on_state(id: String, st: Dictionary) -> void:
 		r.setup(id, str(Live.players.get(id, "?")))
 		r.viewer = player
 		remotes[id] = r
-	(r as Node3D).call("apply_state", st)
+		r.apply_state(st)
+		if _distance(r.latest) > draw_radius:
+			r.set_near(false)
+		return
+	r.apply_state(st)
 
 # 9.4 - someone's chat line: speech bubble over their head
 func say(id: String, text: String) -> void:
