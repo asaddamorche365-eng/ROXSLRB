@@ -7444,6 +7444,8 @@ function loadDragon(){
 }
 /* the dragon lives on the ground for good: it walks (never flies), its feet are pinned to the floor, and it is blocked by buildings and the angel stairs */
 const gFloor=(x,z)=>Math.hypot(x-SX,z-SZ)<ISL_R+2?SY:_cf(x,z,.6);   /* on the island the floor is the deck, not the ground far below */
+/* the pivot sits ~7 units above the toes, so every 'height above ground' test uses gF = the pivot height at which the toes touch the floor */
+const gF=(x,z)=>gFloor(x,z)-(DR.toeRel||-7.2);
 const TOE_NAMES=['Bip01_L_Toe0Nub_83','Bip01_L_Toe1Nub_86','Bip01_L_Toe2Nub_89','Bip01_R_Toe0Nub_70','Bip01_R_Toe1Nub_73','Bip01_R_Toe2Nub_76'];
 const dragonBlocked=(x,z)=>{if(Math.hypot(x-AX,z-AZ)<SR+SW/2+9)return true;
  const r=Math.hypot(x-SX,z-SZ);if(r<ISL_R+2){if(r>ISL_R-7)return true;const y=SY+.6,k=3.5;return cbHit(x,z,y)||cbHit(x+k,z,y)||cbHit(x-k,z,y)||cbHit(x,z+k,y)||cbHit(x,z-k,y)}
@@ -7457,7 +7459,7 @@ function dragonStep(dt,t){
  if(!rid&&DR.riding){DR.riding=false;worldState.camDistance=DR.camPrev||worldState.camDistance;DR.speed=0;
   let ox=DR.x+Math.cos(DR.yaw)*8,oz=DR.z-Math.sin(DR.yaw)*8;
   for(const [rr,aa] of[[8,0],[8,Math.PI],[10,.7],[10,-.7],[10,2.4],[10,-2.4],[12,1.5],[12,-1.5]]){const cx=DR.x+Math.cos(DR.yaw+aa)*rr,cz=DR.z-Math.sin(DR.yaw+aa)*rr;if(!_cw(cx,cz,gFloor(cx,cz)+.1)&&!cbHit(cx,cz,gFloor(cx,cz)+.1)){ox=cx;oz=cz;break}}
-  DR.vy=0;const hi=DR.y-gFloor(DR.x,DR.z);
+  DR.vy=0;const hi=DR.y-gF(DR.x,DR.z);
   if(hi>2.5){playerState.position.set(DR.x+Math.cos(DR.yaw)*6,DR.y,DR.z-Math.sin(DR.yaw)*6);playerState.velocity.set(0,0,0);if(!worldState.isFlying)toggleFlyMode()}
   else{playerState.position.set(ox,gFloor(ox,oz),oz);playerState.velocity.set(0,0,0)}}
  const bound=WORLD_LIMIT-8;let ts=.25;
@@ -7467,25 +7469,26 @@ function dragonStep(dt,t){
   if(DR.goal||!DR.mine){DR.seq+=1;DR.goal=null;DR.mine=true}
   const ax=getMoveAxes(),cf=[Math.sin(worldState.camYaw),Math.cos(worldState.camYaw)],mx=cf[0]*ax.forward-cf[1]*ax.right,mz=cf[1]*ax.forward+cf[0]*ax.right,mag=Math.min(1,Math.hypot(mx,mz));
   DR.dyaw=0;if(mag>.08){const ty=Math.atan2(mx,mz);let d=ty-DR.yaw;while(d<-Math.PI)d+=6.2832;while(d>Math.PI)d-=6.2832;DR.dyaw=d*Math.min(1,dt*2.6)/Math.max(dt,.001);DR.yaw+=d*Math.min(1,dt*2.6)}
-  const air0=DR.y>gFloor(DR.x,DR.z)+1.5;DR.speed+=((mag>.08?(air0?30:15)*mag:0)-DR.speed)*Math.min(1,dt*(air0?1.6:2.2));
+  const air0=DR.y>gF(DR.x,DR.z)+1.5;DR.speed+=((mag>.08?(air0?30:15)*mag:0)-DR.speed)*Math.min(1,dt*(air0?1.6:2.2));
   const nx=Math.max(-bound,Math.min(bound,DR.x+Math.sin(DR.yaw)*DR.speed*dt)),nz=Math.max(-bound,Math.min(bound,DR.z+Math.cos(DR.yaw)*DR.speed*dt));
   const blk=air0?flyBlocked:dragonBlocked;
   if(!blk(nx,nz)){DR.x=nx;DR.z=nz}else if(!blk(nx,DR.z))DR.x=nx;else if(!blk(DR.x,nz))DR.z=nz;else DR.speed=0;
-  {const f=gFloor(DR.x,DR.z);let up=0;if(pressedKeys['Space']||touchFlyAltitude.up)up=1;else if(pressedKeys['ShiftLeft']||pressedKeys['ShiftRight']||touchFlyAltitude.down)up=-1;
+  {const f=gF(DR.x,DR.z);let up=0;if(pressedKeys['Space']||touchFlyAltitude.up)up=1;else if(pressedKeys['ShiftLeft']||pressedKeys['ShiftRight']||touchFlyAltitude.down)up=-1;
    DR.vy+=((up?up*16:(DR.y>f+.3?-5:0))-DR.vy)*Math.min(1,dt*2.5);
-   if(DR.vy>.2||DR.y>f+.05){DR.y=Math.min(f+260,DR.y+DR.vy*dt);if(DR.y<=f){DR.y=f;DR.vy=0;DR.snapped=false}}
+   if(DR.vy>.2||DR.y>f+.15){DR.y=Math.min(f+260,DR.y+DR.vy*dt);if(DR.y<=f){DR.y=f;DR.vy=0;DR.snapped=false}}
    if(up>0)DR.wingUntil=t+.3}
   ts=air0?.9+DR.speed/38+Math.max(0,DR.vy)/40:.4+DR.speed/22;
- }else{DR.mine=false;DR.speed*=1-Math.min(1,dt*3);netDragon(dt);const f=gFloor(DR.x,DR.z);
-  if(DR.ty!=null&&DR.ty>f+1.2){DR.y+=(DR.ty-DR.y)*Math.min(1,dt*6);DR.vy=0}else if(DR.y>f+.05){DR.y=Math.max(f,DR.y-7*dt);if(DR.y<=f)DR.snapped=false}
+ }else{DR.mine=false;DR.speed*=1-Math.min(1,dt*3);netDragon(dt);const f=gF(DR.x,DR.z);
+  if(DR.ty!=null&&DR.ty>f+1.2){DR.y+=(DR.ty-DR.y)*Math.min(1,dt*6);DR.vy=0}else if(DR.y>f+.15){DR.y=Math.max(f,DR.y-7*dt);if(DR.y<=f)DR.snapped=false}
   ts=DR.y>f+1.2?.9:.25+DR.speed/22}
- if(DR.y>gFloor(DR.x,DR.z)+1.5){DR.pitch+=(-Math.atan2(DR.vy,Math.max(10,DR.speed))*.7-DR.pitch)*Math.min(1,dt*3);DR.roll+=(Math.max(-.6,Math.min(.6,-(DR.dyaw||0)*.32))-DR.roll)*Math.min(1,dt*3)}
+ if(DR.y>gF(DR.x,DR.z)+1.5){DR.pitch+=(-Math.atan2(DR.vy,Math.max(10,DR.speed))*.7-DR.pitch)*Math.min(1,dt*3);DR.roll+=(Math.max(-.6,Math.min(.6,-(DR.dyaw||0)*.32))-DR.roll)*Math.min(1,dt*3)}
  else{DR.pitch*=1-Math.min(1,dt*4);DR.roll*=1-Math.min(1,dt*4)}
  const B=window.BENCH[DR.idx];B.x=DR.x;B.z=DR.z;
  DR.pivot.position.set(DR.x,DR.y,DR.z);DR.pivot.rotation.set(0,DR.yaw,0,'YXZ');
- const airN=DR.y>gFloor(DR.x,DR.z)+1.2;DR.mixer.update(dt*ts);DR.pivot.updateMatrixWorld(true);if(!airN)fold(t);
+ const airN=DR.y>gF(DR.x,DR.z)+1.2;DR.mixer.update(dt*ts);DR.pivot.updateMatrixWorld(true);if(!airN)fold(t);
  /* pin the lowest toe to the ground (the animation moves the body up and down, the feet stay planted) */
  let lo=1e9;for(const b of DR.toes){b.getWorldPosition(DR.v);if(DR.v.y<lo)lo=DR.v.y}
+ if(lo<1e8)DR.toeRel=lo-DR.y;
  if(!airN&&DR.vy<.5&&lo<1e8){const e=gFloor(DR.x,DR.z)-lo;DR.y+=DR.snapped?e*Math.min(1,dt*8):e;DR.snapped=true;DR.pivot.position.y=DR.y;DR.pivot.updateMatrixWorld(true)}
  DR.saddle.getWorldPosition(DR.sad);
 }
