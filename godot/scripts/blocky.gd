@@ -25,27 +25,35 @@ static func build(look: Dictionary) -> Node3D:
 	print_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_add(torso, print_mesh, Vector3(0, 0, 0.48), print_mat)
 
+	# hip block and belt, closing the gap between the shirt and the rounded thighs
+	_box(torso, Vector3(1.88, 0.5, 0.93), Vector3(0, -0.95, 0), pants)
+	_box(torso, Vector3(1.92, 0.12, 0.97), Vector3(0, -0.7, 0), shoe)
+
+	var limbs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/avatar/limbs.json"))
+	var j: Dictionary = limbs["J"]
 	for sx in [-1, 1]:
 		var side := "L" if sx < 0 else "R"
-		var arm := _pivot(root, "Arm" + side, Vector3(sx * 1.4, 3.65, 0))
-		if female:   # bare upper arm, arm warmer, hand
-			_box(arm, Vector3(0.9, 0.7, 0.9), Vector3(0, -0.255, 0), skin)
-			_box(arm, Vector3(0.9, 0.9, 0.9), Vector3(0, -1.055, 0), cloth)
-			_box(arm, Vector3(0.88, 0.25, 0.88), Vector3(0, -1.63, 0), skin)
-		else:        # sleeve, hand
-			_box(arm, Vector3(0.9, 1.67, 0.9), Vector3(0, -0.74, 0), cloth)
-			_box(arm, Vector3(0.88, 0.18, 0.88), Vector3(0, -1.665, 0), skin)
+		var arm := _pivot(root, "Arm" + side, Vector3(sx * 1.29, 3.65, 0))
+		_limb(arm, limbs["aU"], sx, skin if female else cloth)
+		var elbow := _pivot(arm, "Elbow", Vector3(0, j["elbow"], 0))
+		_limb(elbow, limbs["aL"], sx, cloth)
+		var wrist := _pivot(elbow, "Wrist", Vector3(0, j["wrist"], 0))
+		_limb(wrist, limbs["aH"], sx, skin)
+
 		var leg := _pivot(root, "Leg" + side, Vector3(sx * 0.48, 1.9, 0))
-		_box(leg, Vector3(0.93, 1.72, 0.93), Vector3(0, -0.86, 0), pants)
-		_box(leg, Vector3(0.94, 0.18, 0.94), Vector3(0, -1.81, 0), shoe)
-		if female:   # flared trousers
+		_limb(leg, limbs["lU"], sx, pants)
+		var knee := _pivot(leg, "Knee", Vector3(0, j["knee"], 0))
+		_limb(knee, limbs["lL"], sx, pants)
+		var ankle := _pivot(knee, "Ankle", Vector3(0, j["ankle"], 0))
+		_limb(ankle, limbs["lF"], sx, shoe)
+		if female:   # flared trousers hang from the knee
 			var bell := CylinderMesh.new()
-			bell.top_radius = 0.66
-			bell.bottom_radius = 0.9
+			bell.top_radius = 0.6
+			bell.bottom_radius = 0.86
 			bell.height = 0.9
 			bell.radial_segments = 4
 			bell.rings = 0
-			var flare := _add(leg, bell, Vector3(0, -1.45, 0), cloth)
+			var flare := _add(knee, bell, Vector3(0, -1.45 - float(j["knee"]), 0), pants)
 			flare.rotation.y = PI / 4.0
 
 	var head := _pivot(root, "Head", Vector3(0, 4.46, 0))
@@ -61,6 +69,38 @@ static func build(look: Dictionary) -> Node3D:
 	_add(head, _lathe([Vector2(0.636, -0.5), Vector2(0.636, 0.5)], -0.8, 0.8, 24, true), Vector3.ZERO, face_mat)
 	head.add_child(Hair.build(str(look.get("hair", "")), int(look.get("hair_color", 0)), female))
 	return root
+
+# Elbows, knees and ankles follow the shoulder / hip angle (same rules as web/limbs.js).
+# Call every frame after posing ArmL/ArmR/LegL/LegR.
+static func bend(root: Node3D) -> void:
+	for side in ["L", "R"]:
+		var arm := root.get_node("Arm" + side) as Node3D
+		(arm.get_node("Elbow") as Node3D).rotation.x = -minf(0.5, absf(arm.rotation.x) * 0.2)
+		var leg := root.get_node("Leg" + side) as Node3D
+		var r := leg.rotation.x
+		var knee := leg.get_node("Knee") as Node3D
+		knee.rotation.x = minf(1.5, -r * 0.85) if r < 0.0 else minf(1.2, r * 0.6)
+		(knee.get_node("Ankle") as Node3D).rotation.x = -knee.rotation.x * 0.45
+
+# One baked limb mesh (int16 / 4000); the left side (sx < 0) is its mirror image.
+static func _limb(parent: Node3D, d: Dictionary, sx: int, mat: StandardMaterial3D) -> void:
+	var p := Marshalls.base64_to_raw(d["p"])
+	var raw := Marshalls.base64_to_raw(d["i"])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in p.size() / 6:
+		st.add_vertex(Vector3(p.decode_s16(i * 6) * sx, p.decode_s16(i * 6 + 2), p.decode_s16(i * 6 + 4)) / 4000.0)
+	for i in range(0, raw.size() / 2, 3):
+		var a := raw.decode_u16(i * 2)
+		var b := raw.decode_u16(i * 2 + 2)
+		var c := raw.decode_u16(i * 2 + 4)
+		# Godot winding is the reverse of the web's; mirroring already reverses it once
+		for v in ([a, b, c] if sx < 0 else [a, c, b]):
+			st.add_index(v)
+	st.generate_normals()
+	var both := mat.duplicate() as StandardMaterial3D
+	both.cull_mode = BaseMaterial3D.CULL_DISABLED   # thigh, hand and shoe meshes have small openings
+	_add(parent, st.commit(), Vector3.ZERO, both)
 
 # Surface of revolution around Y. profile = (radius, height) from bottom to top.
 static func _lathe(profile: Array, from: float, to: float, segments: int, with_uv: bool) -> ArrayMesh:

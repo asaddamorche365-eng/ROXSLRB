@@ -43,6 +43,10 @@ func set_look(new_look: Dictionary) -> void:
 	if skin_id == "default":
 		_rebuild()
 
+func _process(_delta: float) -> void:
+	if skin_id == "default" and model:
+		Blocky.bend(model)
+
 func _rebuild() -> void:
 	if model:
 		remove_child(model)

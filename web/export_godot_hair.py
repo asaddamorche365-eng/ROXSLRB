@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exports the web game's hair styles and face/torso prints into godot/assets (safe to re-run).
+"""Exports the web game's hair styles, limbs and face/torso prints into godot/assets (safe to re-run).
    npm i three@0.128.0   (in any folder)
    THREE_JS=<folder>/node_modules/three/build/three.min.js python3 web/export_godot_hair.py
 """
@@ -30,6 +30,10 @@ for key, d in data.items():
         save_url(d['tex'], hair_dir / f'{key}.{ext}')
         d['tex'] = f'{key}.{ext}'
     (hair_dir / f'{key}.json').write_text(json.dumps(d, separators=(',', ':')))
+
+# R15 limb meshes (web/limbs_data.js)
+limbs = (root / 'web/limbs_data.js').read_text(encoding='utf-8').strip()
+(av_dir / 'limbs.json').write_text(limbs[limbs.index('=') + 1:].rstrip(';'))
 
 # 2. girl's procedural default hair + face / torso prints, produced by the web code itself
 p0 = html.index('/* ===== Default hair: white-pink long waves')
