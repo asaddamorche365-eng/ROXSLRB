@@ -5,6 +5,7 @@ config_version=5
 
 config/name="ROXSLOB"
 run/main_scene="res://scenes/main.tscn"
+config/icon="res://icon.svg"
 config/features=PackedStringArray("4.3", "Mobile")
 
 [display]

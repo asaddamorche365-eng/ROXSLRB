@@ -54,7 +54,7 @@ jobs:
           m=pathlib.Path('godot/android/build/AndroidManifest.xml'); t=m.read_text()
           add = """
               <meta-data android:name="org.godotengine.plugin.v2.RoxUpdater" android:value="com.roxslob.game.RoxUpdater" />
-              <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.rox.fileprovider" android:exported="false" android:grantUriPermissions="true">
+              <provider android:name="com.roxslob.game.RoxFileProvider" android:authorities="${applicationId}.rox.fileprovider" android:exported="false" android:grantUriPermissions="true">
                   <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/rox_paths" />
               </provider>
           """
