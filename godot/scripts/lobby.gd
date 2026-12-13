@@ -37,6 +37,7 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 20)
 	root.add_child(body)
 	body.add_child(_build_stage())
+	_load_character()   # needs the model in the tree to measure it
 	body.add_child(_build_menu())
 
 	toast = Label.new()
@@ -172,7 +173,6 @@ func _build_stage() -> Control:
 	vp.add_child(cam)
 	holder = Node3D.new()
 	vp.add_child(holder)
-	_load_character()
 
 	var edit := _button("✎ Edit character", Color("#ff4f8a"), 26)
 	edit.custom_minimum_size = Vector2(280, 64)
