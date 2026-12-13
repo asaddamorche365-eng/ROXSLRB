@@ -31,7 +31,7 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
-      - name: Patch (minSdk 24, fullscreen, landscape+portrait, hardware accel)
+      - name: Patch (minSdk 24, fullscreen, auto-rotate, hardware accel, versionCode)
         run: |
           sed -i 's/minSdkVersion = .*/minSdkVersion = 24/' android/variables.gradle
           python3 - <<'PY'
@@ -40,9 +40,18 @@ jobs:
           s=re.sub(r'(<style name="AppTheme.NoActionBar"[^>]*>)', r'\1\n        <item name="android:windowFullscreen">true</item>', s, count=1)
           p.write_text(s)
           m=pathlib.Path('android/app/src/main/AndroidManifest.xml'); t=m.read_text()
-          t=t.replace('<activity','<activity android:screenOrientation="sensor" android:hardwareAccelerated="true"',1)
+          t=t.replace('<activity','<activity android:screenOrientation="fullSensor" android:hardwareAccelerated="true"',1)
           m.write_text(t)
+          g=pathlib.Path('android/app/build.gradle'); b=g.read_text()
+          b=re.sub(r'versionCode \d+', 'versionCode ${{ github.run_number }}', b, count=1)
+          g.write_text(b)
           PY
+      - name: Use persistent signing key (so new APK installs over the old one)
+        env: { KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
+        run: |
+          mkdir -p ~/.android
+          echo "$KS" | base64 -d > ~/.android/debug.keystore
+          test -s ~/.android/debug.keystore || { echo "ANDROID_KEYSTORE_B64 secret missing"; exit 1; }
       - name: Build APK
         working-directory: app/android
         run: ./gradlew assembleDebug --no-daemon
