@@ -1,0 +1,131 @@
+<!-- ROXSLOB lobby + account screens (injected by build.py) -->
+<div id="rx-root">
+
+  <!-- ============ shared anime rooftop backdrop ============ -->
+  <div id="rx-bg" aria-hidden="true">
+    <div class="rx-sun"></div>
+    <div class="rx-cloud c1"></div><div class="rx-cloud c2"></div><div class="rx-cloud c3"></div><div class="rx-cloud c4"></div>
+    <div class="rx-skyline" id="rx-skyline"></div>
+    <div class="rx-roof"></div>
+    <div class="rx-fence"></div>
+    <div class="rx-vignette"></div>
+  </div>
+
+  <!-- ============ ACCOUNT PAGE ============ -->
+  <section id="rx-auth" class="rx-screen" hidden>
+    <div class="rx-auth-card">
+      <div class="rx-auth-brand">
+        <div class="rx-logo">ROXSLOB</div>
+        <div class="rx-tag">Romantic Open World</div>
+        <ul class="rx-perks">
+          <li><span>👥</span> Add friends</li>
+          <li><span>🗺️</span> Create your own map</li>
+          <li><span>💌</span> Invite &amp; play together</li>
+        </ul>
+      </div>
+      <form id="rx-auth-form" class="rx-auth-form" autocomplete="on" novalidate>
+        <div class="rx-tabs" role="tablist">
+          <button type="button" role="tab" data-mode="login" class="on">Log in</button>
+          <button type="button" role="tab" data-mode="register">Create account</button>
+        </div>
+        <label class="rx-field"><span>Username</span>
+          <input id="rx-user" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" placeholder="e.g. sakura_fan">
+        </label>
+        <label class="rx-field"><span>Password</span>
+          <span class="rx-pw">
+            <input id="rx-pass" name="password" type="password" autocomplete="current-password" maxlength="72" placeholder="at least 6 characters">
+            <button type="button" id="rx-eye" aria-label="Show password" title="Show / hide">👁</button>
+          </span>
+        </label>
+        <label class="rx-field rx-reg-only" hidden><span>Confirm password</span>
+          <input id="rx-pass2" type="password" autocomplete="new-password" maxlength="72" placeholder="type it again">
+        </label>
+        <p class="rx-err" id="rx-auth-err" role="alert"></p>
+        <button class="rx-primary" id="rx-auth-go" type="submit">LOG IN</button>
+        <p class="rx-fine rx-reg-only" hidden>No email needed. There is no password reset, so remember it!</p>
+        <p class="rx-fine"><button type="button" class="rx-link" id="rx-server-link">Server: <span id="rx-server-name">this site</span> (change)</button></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ LOBBY ============ -->
+  <section id="rx-lobby" class="rx-screen" hidden>
+    <header class="rx-top">
+      <div class="rx-chip rx-me" id="rx-me-chip">
+        <div class="rx-me-ava" id="rx-me-ava">?</div>
+        <div class="rx-me-txt"><b id="rx-me-name">player</b><small><i class="rx-dot"></i> Online</small></div>
+      </div>
+      <div class="rx-spacer"></div>
+      <div class="rx-chip rx-stat" title="Friends online"><span>👥</span><b id="rx-stat-friends">0/0</b><small>ONLINE</small></div>
+      <div class="rx-chip rx-stat" title="Public maps with players"><span>🗺️</span><b id="rx-stat-rooms">0</b><small>LIVE MAPS</small></div>
+      <button class="rx-chip rx-iconbtn" id="rx-top-invites" title="Invites"><span>✉️</span><i class="rx-badge" hidden>0</i></button>
+      <button class="rx-chip rx-iconbtn" id="rx-top-settings" title="Settings"><span>⚙️</span></button>
+    </header>
+
+    <nav class="rx-rail" aria-label="Quick actions">
+      <button data-act="share" title="Copy my username"><span>🔗</span><small>Share</small></button>
+      <button data-act="fullscreen" title="Fullscreen"><span>⛶</span><small>Screen</small></button>
+      <button data-act="logout" title="Log out"><span>⏻</span><small>Logout</small></button>
+    </nav>
+
+    <div class="rx-stage-wrap">
+      <div class="rx-stage" id="rx-stage"></div>
+      <div class="rx-nameplate">
+        <b id="rx-plate-name">player</b>
+        <button class="rx-mini" data-act="character">✎ Edit character</button>
+      </div>
+    </div>
+
+    <main class="rx-menu" aria-label="Menu">
+      <div class="rx-menu-title">MENU</div>
+      <div class="rx-grid">
+        <button class="rx-tile t-friends" data-act="friends">
+          <i class="rx-badge" hidden>0</i>
+          <span class="rx-ico">👥</span><b>FRIENDS</b><small>Add &amp; manage</small>
+        </button>
+        <button class="rx-tile t-rooms" data-act="rooms">
+          <span class="rx-ico">🧭</span><b>JOIN MAP</b><small>Code · friends · public</small>
+        </button>
+        <button class="rx-tile t-char" data-act="character">
+          <span class="rx-ico">👗</span><b>CHARACTER</b><small>Hair · outfit · look</small>
+        </button>
+        <button class="rx-tile t-invites" data-act="invites">
+          <i class="rx-badge" hidden>0</i>
+          <span class="rx-ico">💌</span><b>INVITES</b><small>From friends</small>
+        </button>
+        <button class="rx-tile t-create" data-act="create">
+          <svg class="rx-art" viewBox="0 0 220 110" aria-hidden="true">
+            <rect width="220" height="110" fill="#7fd68a"/>
+            <path d="M0 78 C50 58 70 96 120 74 S190 62 220 80 V110 H0Z" fill="#4fc3f7"/>
+            <g fill="#3fa65a"><circle cx="30" cy="30" r="11"/><circle cx="52" cy="22" r="8"/><circle cx="190" cy="26" r="12"/><circle cx="168" cy="40" r="7"/></g>
+            <g><rect x="92" y="26" width="26" height="22" fill="#fff4d6"/><path d="M88 27 L105 12 L122 27Z" fill="#ff6b8b"/><rect x="100" y="34" width="9" height="14" fill="#c98a5a"/></g>
+            <g><rect x="132" y="38" width="20" height="16" fill="#e8f1ff"/><path d="M129 39 L142 28 L155 39Z" fill="#7b8cff"/></g>
+          </svg>
+          <span class="rx-plus">+</span>
+          <b>CREATE MAP</b><small>Make a world &amp; invite friends</small>
+        </button>
+        <button class="rx-tile t-solo" data-act="solo">
+          <span class="rx-ico">▶</span><b>SOLO PLAY</b><small>Explore alone</small>
+        </button>
+      </div>
+    </main>
+  </section>
+
+  <!-- ============ SHEETS (friends / maps / create / invites / settings) ============ -->
+  <div id="rx-sheet-layer" hidden>
+    <div class="rx-scrim"></div>
+    <aside class="rx-sheet" role="dialog" aria-modal="true">
+      <header><h2 id="rx-sheet-title"></h2><button class="rx-x" id="rx-sheet-x" aria-label="Close">✕</button></header>
+      <div class="rx-sheet-body" id="rx-sheet-body"></div>
+    </aside>
+  </div>
+
+  <!-- in-world map chip -->
+  <div id="rx-pill" hidden>
+    <span class="rx-pill-ico">🗺️</span>
+    <span class="rx-pill-txt"><b id="rx-pill-name">Map</b><small><span id="rx-pill-count">1</span> in map · code <code id="rx-pill-code">------</code></small></span>
+    <button id="rx-pill-invite" title="Invite friends">💌 Invite</button>
+    <button id="rx-pill-lobby" title="Back to lobby">🚪</button>
+  </div>
+  <div id="rx-toasts"></div>
+</div>

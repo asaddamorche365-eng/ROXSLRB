@@ -1,0 +1,12 @@
+{
+  "name": "roxslob-server",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init:local": "wrangler d1 execute roxslob --local --file=./schema.sql",
+    "db:init": "wrangler d1 execute roxslob --remote --file=./schema.sql"
+  },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}
