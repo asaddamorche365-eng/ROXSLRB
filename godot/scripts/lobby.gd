@@ -304,7 +304,7 @@ func _action(act: String) -> void:
 		get_tree().change_scene_to_file("res://scenes/character_edit.tscn")
 		return
 	if act == "solo":
-		get_tree().change_scene_to_file("res://scenes/maps/test_ground.tscn")
+		get_tree().change_scene_to_file("res://scenes/solo.tscn")
 		return
 	if act == "settings":
 		_open_settings()

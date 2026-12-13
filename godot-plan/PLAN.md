@@ -41,7 +41,7 @@ Legend: [ ] todo, [x] done
 - [x] 5.4 Collision / ground, low-end phone profile
 
 ## Step 6 - Solo play + first map (Meadow)
-- [ ] 6.1 Solo Play entry from lobby
+- [x] 6.1 Solo Play entry from lobby
 - [ ] 6.2 Meadow map (ground, trees, sky, lighting)
 - [ ] 6.3 Map menu (pause, exit to lobby), chat button
 

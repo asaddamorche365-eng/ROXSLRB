@@ -1,6 +1,6 @@
 # Progress log (update after EVERY finished sub-task)
 
-Current: Step 5 done, next sub-task 6.1 (Solo Play entry from lobby). (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
+Current: 6.1 done, next sub-task 6.2 (Meadow map). (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
 
 ## Log
 - 1.1 done: godot/ project (Godot 4.3, mobile renderer, sensor landscape), scenes/main.tscn + scripts/main.gd rotating cube built in code. Headless import + script check OK (the 'Parameter m is null' line in headless is the dummy renderer, ignore).
@@ -24,6 +24,7 @@ Current: Step 5 done, next sub-task 6.1 (Solo Play entry from lobby). (1.4 = use
 - 5.4 done: ground, blocks and edge walls collide (CharacterBody3D), camera no longer goes behind walls, scripts/graphics.gd low profile (3D at 70%, 45 FPS cap; auto under 4.5 GB RAM, switch in lobby Settings), FPS counter in the world. STEP 5 COMPLETE. Collision tested with scripted input under Xvfb; FPS/touch feel need a phone test. No build yet.
 - Build requested by user after Step 5 (version 0.5) for phone testing. Note: the workflow only runs on push when something under godot/ changed AND the message has [build].
 - Godot headless `--check-only --script` does not know autoloads (Identifier not found: Save is expected there); validate with a normal headless run instead.
+- 6.1 done: scenes/solo.tscn + scripts/solo.gd (extends world.gd, adds a "Solo Play" title); lobby Solo Play tile now opens solo.tscn instead of test_ground. Content is still the test ground until 6.2 (Meadow). NOT run: Godot binary could not be downloaded in this sandbox (github.com blocked by egress policy), so only code-reviewed; verify on next run/phone. No build.
 
 ## Notes for the next AI
 - Actions logs are NOT readable via API/sandbox (blob domain blocked). The workflow pushes export.log + env.log to branch `ci-logs`; read with GET /repos/.../contents/export.log?ref=ci-logs.
