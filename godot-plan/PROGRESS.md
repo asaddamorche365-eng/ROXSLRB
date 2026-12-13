@@ -22,6 +22,7 @@ Current: Step 5 done, next sub-task 6.1 (Solo Play entry from lobby). (1.4 = use
 - 5.2 done: character.gd animate(speed, airborne, delta) (web poses; speed scales walk->run, idle breathing, jump arms up); .glb skins are driven through bones armL/armR/legL/legR (mirrored: bone L = our R), tail wags. All 4 skins checked by Xvfb screenshot.
 - 5.3 done: web emote data -> assets/avatar/emotes.json (export script), scripts/emotes.gd + character.gd start_emote/stop_emote (same pose maths as web; .glb skins get the limb rotations only), ui/emote_menu.gd in the world, 4 songs. Moving or jumping stops it. Not done: GOJO subtitles; partner join comes with multiplayer (9.4). Checked by Xvfb screenshots; sound not heard.
 - 5.4 done: ground, blocks and edge walls collide (CharacterBody3D), camera no longer goes behind walls, scripts/graphics.gd low profile (3D at 70%, 45 FPS cap; auto under 4.5 GB RAM, switch in lobby Settings), FPS counter in the world. STEP 5 COMPLETE. Collision tested with scripted input under Xvfb; FPS/touch feel need a phone test. No build yet.
+- Build requested by user after Step 5 (version 0.5) for phone testing. Note: the workflow only runs on push when something under godot/ changed AND the message has [build].
 - Godot headless `--check-only --script` does not know autoloads (Identifier not found: Save is expected there); validate with a normal headless run instead.
 
 ## Notes for the next AI
