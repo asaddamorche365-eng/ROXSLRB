@@ -38,7 +38,7 @@ Legend: [ ] todo, [x] done
 - [x] 5.1 Third-person camera + joystick + jump (touch)
 - [x] 5.2 Walk/run/idle/jump animations
 - [x] 5.3 Emotes (with music from emote_*.mp3)
-- [ ] 5.4 Collision / ground, low-end phone profile
+- [x] 5.4 Collision / ground, low-end phone profile
 
 ## Step 6 - Solo play + first map (Meadow)
 - [ ] 6.1 Solo Play entry from lobby

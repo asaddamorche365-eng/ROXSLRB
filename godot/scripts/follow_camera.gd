@@ -7,7 +7,7 @@ const LOOK_HEIGHT := 3.2 * UNIT
 const MIN_PITCH := 0.08
 const MAX_PITCH := 1.15
 
-var target: Node3D
+var target: CollisionObject3D
 var yaw := PI
 var pitch := 0.32
 
@@ -28,4 +28,10 @@ func _wanted() -> Vector3:
 
 func _process(delta: float) -> void:
 	position = position.lerp(_wanted(), 1.0 - pow(0.78, delta * 60.0))
+	# do not let a wall or block come between the camera and the player
+	var query := PhysicsRayQueryParameters3D.create(_focus(), position)
+	query.exclude = [target.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		position = hit["position"].move_toward(_focus(), 0.25)
 	look_at(_focus())

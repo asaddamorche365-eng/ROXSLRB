@@ -5,13 +5,16 @@ const Player := preload("res://scripts/player.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const TouchControls := preload("res://ui/touch_controls.gd")
 const EmoteMenu := preload("res://ui/emote_menu.gd")
+const Graphics := preload("res://scripts/graphics.gd")
 const SIZE := 60.0
 
 var player: CharacterBody3D
 var camera: Camera3D
 var controls: Control
+var fps: Label
 
 func _ready() -> void:
+	Graphics.apply(get_viewport())
 	_build_sky()
 	_block(Vector3(SIZE, 1, SIZE), Vector3(0, -0.5, 0), Color("#6fbf5a"))
 	for side in [-1, 1]:   # invisible walls
@@ -48,6 +51,13 @@ func _ready() -> void:
 	back.add_theme_font_size_override("font_size", 28)
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
 	ui.add_child(back)
+	fps = Label.new()
+	fps.position = Vector2(184, 42)
+	fps.add_theme_font_size_override("font_size", 22)
+	ui.add_child(fps)
+
+func _process(_delta: float) -> void:
+	fps.text = "%d FPS%s" % [Engine.get_frames_per_second(), " (low)" if Graphics.is_low() else ""]
 
 func _physics_process(_delta: float) -> void:
 	player.move = controls.move

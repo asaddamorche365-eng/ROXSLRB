@@ -1,6 +1,6 @@
 # Progress log (update after EVERY finished sub-task)
 
-Current: Step 5, next sub-task 5.4 (collision, low-end phone profile). (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
+Current: Step 5 done, next sub-task 6.1 (Solo Play entry from lobby). (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
 
 ## Log
 - 1.1 done: godot/ project (Godot 4.3, mobile renderer, sensor landscape), scenes/main.tscn + scripts/main.gd rotating cube built in code. Headless import + script check OK (the 'Parameter m is null' line in headless is the dummy renderer, ignore).
@@ -21,6 +21,7 @@ Current: Step 5, next sub-task 5.4 (collision, low-end phone profile). (1.4 = us
 - 5.1 done: scripts/player.gd (CharacterBody3D, web speeds in metres), scripts/follow_camera.gd, ui/touch_controls.gd (multi-touch: stick left, jump right, drag elsewhere turns camera; WASD/space on PC), scripts/world.gd + scenes/maps/test_ground.tscn (flat ground + blocks; Solo Play opens it until 6.1/6.2). Touch events tested with injected input under Xvfb, not on a phone. No build.
 - 5.2 done: character.gd animate(speed, airborne, delta) (web poses; speed scales walk->run, idle breathing, jump arms up); .glb skins are driven through bones armL/armR/legL/legR (mirrored: bone L = our R), tail wags. All 4 skins checked by Xvfb screenshot.
 - 5.3 done: web emote data -> assets/avatar/emotes.json (export script), scripts/emotes.gd + character.gd start_emote/stop_emote (same pose maths as web; .glb skins get the limb rotations only), ui/emote_menu.gd in the world, 4 songs. Moving or jumping stops it. Not done: GOJO subtitles; partner join comes with multiplayer (9.4). Checked by Xvfb screenshots; sound not heard.
+- 5.4 done: ground, blocks and edge walls collide (CharacterBody3D), camera no longer goes behind walls, scripts/graphics.gd low profile (3D at 70%, 45 FPS cap; auto under 4.5 GB RAM, switch in lobby Settings), FPS counter in the world. STEP 5 COMPLETE. Collision tested with scripted input under Xvfb; FPS/touch feel need a phone test. No build yet.
 - Godot headless `--check-only --script` does not know autoloads (Identifier not found: Save is expected there); validate with a normal headless run instead.
 
 ## Notes for the next AI
