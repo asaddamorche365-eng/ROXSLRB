@@ -1,6 +1,6 @@
 # Progress log (update after EVERY finished sub-task)
 
-Current: STEP 7 COMPLETE (7.4 done). Step 8 COMPLETE. STEP 9 COMPLETE (9.5 done). Next: 10.1 performance pass. Build 0.6 requested by user after Step 6. (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
+Current: STEP 7 COMPLETE (7.4 done). Step 8 COMPLETE. STEP 9 COMPLETE (9.5 done). Next: 10.1 performance pass (9.7 user request done first). Build 0.6 requested by user after Step 6. (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
 
 ## Log
 - 1.1 done: godot/ project (Godot 4.3, mobile renderer, sensor landscape), scenes/main.tscn + scripts/main.gd rotating cube built in code. Headless import + script check OK (the 'Parameter m is null' line in headless is the dummy renderer, ignore).
@@ -52,6 +52,8 @@ Current: STEP 7 COMPLETE (7.4 done). Step 8 COMPLETE. STEP 9 COMPLETE (9.5 done)
 - Seen while testing (not from 9.5): the Meadow tree trunk looks like it floats above the bench in Xvfb screenshots -> check on phone, fix in 10.3.
 
 - 9.6 done (user request): scripts/grass.gd = web tall grass (5-blade tufts in one MultiMesh that wraps around the player, mask per map, wind in the vertex shader; 14000 tufts / 30 m, low profile 5500 / 22 m). scripts/foliage.gd = web lush trees (assets/models/trees.glb taken from the web build, CC-BY Igor_K.; green/pink/autumn, wind) replacing the ball trees on Villa, Skate Plaza, Sky Castle, plus 12 on Meadow; the big Meadow tree also sways and no longer floats (hanging roots are now below ground). Set shader colours from code: defaults of source_color uniforms come out pale in the mobile renderer. Checked with the mobile renderer on software Vulkan (apt mesa-vulkan-drivers) and gl_compatibility. FPS on a real phone NOT measured - check in 10.1. The web city / carnival zones are still not in Godot. Version 0.9.1.
+
+- 9.7 done (user request, before 10.1): grass.gd now adds TWO layers per map from one shared mask: big grass (as before) + small grass (height x0.45, lighter, denser, 18 m patch; low profile 3500 tufts / 14 m), both in the same shader wind, wind made stronger (sway 0.18/0.06 -> 0.28/0.09; trees push x1.5). foliage.gd: every 3rd tree (variant % 3 == 0) and the big Meadow tree shed leaves (CPUParticles3D drifting +x with the wind, shrink at the ground; Foliage.leaf_fall, 5 particles low / 10 normal, 9-12 on the big tree). Floating trees: the trunk foot was exactly at y=0 so it looked like a flat-cut stump standing on the grass; trunks are now sunk 0.1 m and each tree gets a low brown soil mound (shared mesh/material, Foliage._soil). Checked under Xvfb (gl_compatibility) on all 4 maps: no script errors, screenshots show small+big grass, drifting leaves, mound at the trunk. Wind movement and FPS NOT checked on a phone (extra grass layer = +9000 tufts, measure in 10.1). Version 0.9.2 [build].
 
 ## Notes for the next AI
 - Actions logs are NOT readable via API/sandbox (blob domain blocked). The workflow pushes export.log + env.log to branch `ci-logs`; read with GET /repos/.../contents/export.log?ref=ci-logs.

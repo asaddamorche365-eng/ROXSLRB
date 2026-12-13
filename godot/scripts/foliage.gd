@@ -2,7 +2,9 @@ extends RefCounted
 # Web "lush trees" (worker/public/index.html, build()): textured leaf-card trees from trees.glb
 # (CC-BY, Igor_K.) in green / pink / autumn, darker inside the crown, swaying in the wind.
 
+const Graphics := preload("res://scripts/graphics.gd")
 const MODEL := "res://assets/models/trees.glb"
+const LEAF_COLORS := {"green": Color("#7fb23a"), "pink": Color("#f096b4"), "autumn": Color("#d7822d")}
 const WIND := """
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0);
@@ -15,9 +17,9 @@ void vertex() {
 	tall = VERTEX.y;
 	float h = clamp(wp.y - 1.0, 0.0, 6.0);
 	float phase = MODEL_MATRIX[3].x * 0.3 + MODEL_MATRIX[3].z * 0.2;
-	vec3 push = vec3(sin(TIME * 1.6 + phase) * 0.030, 0.0, cos(TIME * 1.2 + phase) * 0.018) * h;
-	push.x += sin(TIME * 3.9 + wp.y * 3.1 + wp.z * 2.3) * 0.012 * min(h, 1.0);
-	push.y += sin(TIME * 3.1 + wp.x * 2.7 + wp.z * 3.3) * 0.009 * min(h, 1.0);
+	vec3 push = vec3(sin(TIME * 1.6 + phase) * 0.045, 0.0, cos(TIME * 1.2 + phase) * 0.027) * h;   // 9.7: stronger wind
+	push.x += sin(TIME * 3.9 + wp.y * 3.1 + wp.z * 2.3) * 0.018 * min(h, 1.0);
+	push.y += sin(TIME * 3.1 + wp.x * 2.7 + wp.z * 3.3) * 0.013 * min(h, 1.0);
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * (push * strength);
 }
 """
@@ -119,7 +121,7 @@ static func add_tree(parent: Node3D, pos: Vector3, height: float, tone: String, 
 	var proto: Dictionary = _protos[variant % _protos.size()]
 	var mi := MeshInstance3D.new()
 	mi.mesh = proto["mesh"]
-	mi.position = pos
+	mi.position = pos - Vector3(0, 0.1, 0)   # 9.7: trunk sunk into the ground, no flat cut on top of the grass
 	mi.rotation.y = yaw
 	mi.scale = Vector3.ONE * height
 	for s in proto["leaf"].size():
@@ -137,6 +139,75 @@ static func add_tree(parent: Node3D, pos: Vector3, height: float, tone: String, 
 		mi.set_surface_override_material(s, _mats[key])
 	mi.extra_cull_margin = 1.0
 	parent.add_child(mi)
+	_soil(parent, pos, height)
+	if variant % 3 == 0:   # 9.7: every third tree sheds leaves in the wind
+		var box: AABB = (proto["mesh"] as ArrayMesh).get_aabb()
+		leaf_fall(parent, pos, height * 0.5, maxf(box.size.x, box.size.z) * 0.5 * height * 0.7, tone)
+
+# 9.7 - a low mound of soil round the trunk foot (shared mesh + material)
+static var _soil_mesh: CylinderMesh
+static var _soil_mat: StandardMaterial3D
+
+static func _soil(parent: Node3D, pos: Vector3, height: float) -> void:
+	if _soil_mesh == null:
+		_soil_mesh = CylinderMesh.new()
+		_soil_mesh.top_radius = 0.4
+		_soil_mesh.bottom_radius = 1.0
+		_soil_mesh.height = 1.0
+		_soil_mesh.radial_segments = 14
+		_soil_mesh.rings = 1
+		_soil_mesh.cap_bottom = false
+		_soil_mat = StandardMaterial3D.new()
+		_soil_mat.albedo_color = Color("#5b3a22")
+		_soil_mat.roughness = 1.0
+	var s := height * 0.13   # 6 m tree -> 0.8 m wide, 0.12 m high mound
+	var mound := MeshInstance3D.new()
+	mound.mesh = _soil_mesh
+	mound.material_override = _soil_mat
+	mound.scale = Vector3(s, s * 0.15, s)
+	mound.position = pos + Vector3(0, s * 0.15 * 0.5 - 0.02, 0)
+	mound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mound)
+
+# 9.7 - leaves that blow off the crown and drift down in the wind (+x), shrinking away at the ground
+static func leaf_fall(parent: Node3D, pos: Vector3, crown_y: float, crown_r: float, tone: String) -> void:
+	var low := Graphics.is_low()
+	var p := CPUParticles3D.new()
+	p.position = pos + Vector3(0, crown_y, 0)
+	p.amount = 5 if low else 10
+	p.lifetime = crown_y / 0.8
+	p.preprocess = p.lifetime
+	p.local_coords = false
+	p.fixed_fps = 30
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(crown_r, 0.15, crown_r)
+	p.direction = Vector3(0.55, -1.0, 0.15)
+	p.spread = 14.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.75
+	p.initial_velocity_max = 1.1
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	p.angular_velocity_min = -140.0
+	p.angular_velocity_max = 140.0
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 1.4
+	var curve := Curve.new()
+	curve.add_point(Vector2(0.0, 1.0))
+	curve.add_point(Vector2(0.85, 1.0))
+	curve.add_point(Vector2(1.0, 0.0))
+	p.scale_amount_curve = curve
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.2, 0.14)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = LEAF_COLORS.get(tone, LEAF_COLORS["green"])
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	quad.material = mat
+	p.mesh = quad
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
 
 # the same wind for an already loaded model (the big Meadow tree)
 static func sway(mi: MeshInstance3D, surface: int, base: BaseMaterial3D, leaf: bool) -> void:

@@ -17,6 +17,8 @@ uniform sampler2D mask : filter_nearest, repeat_disable;
 uniform vec4 area;
 uniform vec2 center;
 uniform float patch_size;
+uniform float height_mul = 1.0;   // 9.7: 1.0 = big grass, ~0.45 = small grass
+uniform float wind_amp = 1.0;
 varying float up;
 void vertex() {
 	vec2 w = mod(INSTANCE_CUSTOM.xy - center, patch_size) - 0.5 * patch_size + center;
@@ -31,9 +33,11 @@ void vertex() {
 	vec3 p = VERTEX * k;
 	float a = INSTANCE_CUSTOM.z * 6.283;
 	p.xz = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * p.xz;
-	float sway = sin(TIME * 2.0 + w.x * 0.72 + w.y * 0.58) * 0.18 + sin(TIME * 3.7 + w.x * 2.0) * 0.06;
+	// 9.7: stronger wind (was 0.18 / 0.06), the same for big and small grass
+	float sway = sin(TIME * 2.0 + w.x * 0.72 + w.y * 0.58) * 0.28 + sin(TIME * 3.7 + w.x * 2.0) * 0.09;
 	float gust = 0.6 + 0.4 * sin(TIME * 0.7 + w.x * 0.11 - w.y * 0.07);
-	p.x += sway * gust * h * h * k / 0.22;
+	p.x += sway * gust * h * h * k * wind_amp / 0.22;
+	p.y *= height_mul;
 	p.xz += w;
 	VERTEX = p;
 	NORMAL = vec3(0.0, 1.0, 0.0);
@@ -48,15 +52,9 @@ void fragment() {
 var material: ShaderMaterial
 var world: Node
 
+# 9.7: two layers over the whole map, big grass (as before) + small grass (short, denser, lighter),
+# both in the same wind. The mask is built once and shared.
 static func add(map: Node3D, area: Rect2, allowed: Callable) -> void:
-	var g: MultiMeshInstance3D = load("res://scripts/grass.gd").new()
-	map.add_child(g)
-	g.call("setup", area, allowed)
-
-func setup(area: Rect2, allowed: Callable) -> void:
-	var low := Graphics.is_low()
-	var size := 22.0 if low else 30.0
-	var count := 5500 if low else 14000
 	var img := Image.create_empty(MASK, MASK, false, Image.FORMAT_L8)
 	for j in MASK:
 		for i in MASK:
@@ -64,23 +62,35 @@ func setup(area: Rect2, allowed: Callable) -> void:
 			var z := area.position.y + (j + 0.5) / MASK * area.size.y
 			if allowed.call(x, z):
 				img.set_pixel(i, j, Color.WHITE)
+	var tex := ImageTexture.create_from_image(img)
+	for small in [false, true]:
+		var g: MultiMeshInstance3D = load("res://scripts/grass.gd").new()
+		map.add_child(g)
+		g.call("setup", area, tex, small)
+
+func setup(area: Rect2, tex: Texture2D, small: bool) -> void:
+	var low := Graphics.is_low()
+	var size := (22.0 if low else 30.0) if not small else (14.0 if low else 18.0)
+	var count := (5500 if low else 14000) if not small else (3500 if low else 9000)
 	var shader := Shader.new()
 	shader.code = SHADER
 	material = ShaderMaterial.new()
 	material.shader = shader
 	# set from code: the phone renderer only converts sRGB colours that are passed in like this
-	material.set_shader_parameter("base_color", Color("#2c4a12"))
-	material.set_shader_parameter("tip_color", Color("#76a030"))
-	material.set_shader_parameter("mask", ImageTexture.create_from_image(img))
+	material.set_shader_parameter("base_color", Color("#2c4a12") if not small else Color("#3a5f1a"))
+	material.set_shader_parameter("tip_color", Color("#76a030") if not small else Color("#93bd3e"))
+	material.set_shader_parameter("mask", tex)
 	material.set_shader_parameter("area", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
 	material.set_shader_parameter("patch_size", size)
+	material.set_shader_parameter("height_mul", 1.0 if not small else 0.45)
+	material.set_shader_parameter("wind_amp", 1.0 if not small else 0.7)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = _tuft()
 	mm.instance_count = count
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 41
+	rng.seed = 41 if not small else 77
 	for i in count:
 		mm.set_instance_transform(i, Transform3D.IDENTITY)
 		mm.set_instance_custom_data(i, Color(rng.randf() * size, rng.randf() * size, rng.randf(), 0))

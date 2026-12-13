@@ -137,6 +137,7 @@ func _tree() -> void:
 	tree.scale = Vector3.ONE * k
 	var foot := _root_line(tree) if has_trunk else box.position.y   # a few thin roots hang far below
 	tree.position = Vector3(-mid.x * k, -foot * k, -mid.z * k)
+	Foliage.leaf_fall(self, Vector3.ZERO, TREE_HEIGHT * 0.45, 5.0, "green")   # 9.7
 	var body := StaticBody3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = 1.1
