@@ -1,0 +1,27 @@
+name = "roxslrb"
+main = "worker/src/index.js"
+compatibility_date = "2025-09-01"
+
+# The game page itself (public/index.html) is served by the same Worker,
+# so the API and the page share one origin (no CORS headaches).
+[assets]
+directory = "./worker/public"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/ws/*"]
+not_found_handling = "single-page-application"
+
+# Accounts, friends, maps live here.
+# 1) npx wrangler d1 create roxslob     -> paste the database_id below
+[[d1_databases]]
+binding = "DB"
+database_name = "roxslob"
+database_id = "8886cb95-b7a2-4a86-a783-0632616dc89a"
+
+# Live map (room) = one Durable Object per room code. Relays player positions.
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "RoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDO"]
