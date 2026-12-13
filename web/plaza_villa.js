@@ -12,7 +12,7 @@
     const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
     const seg = (t, a, b) => ease((t - a) / (b - a));
     const nowMs = () => performance.now();
-    let frameNo = 0;
+    let frameNo = 1;
 
     // ---------------------------------------------------------------
     // Merge many static boxes/cylinders into one mesh per material
@@ -127,7 +127,7 @@
     const PX = -16, PZ = -128;              // plaza centre (world)
     const PLAZA = { x0: PX - 38, x1: PX + 38, z0: PZ - 27, z1: PZ + 27 };
     NOTREE.push([PLAZA.x0 - 6, PLAZA.x1 + 6, PLAZA.z0 - 6, PLAZA.z1 + 6]);
-    TELEPORT_ZONES.push({ name: '🛹 Skate Plaza', pos: new T.Vector3(PX, 0, PZ + 38) });
+    TELEPORT_ZONES.push({ name: 'Skate Plaza', pos: new T.Vector3(PX, 0, PZ + 38) });
     const inPlaza = (p) => p.x > PLAZA.x0 - 3 && p.x < PLAZA.x1 + 3 && p.z > PLAZA.z0 - 3 && p.z < PLAZA.z1 + 3;
 
     function buildPlaza() {
@@ -299,7 +299,7 @@
     const inVilla = (p, pad) => p.x > VILLA.x0 - (pad || 0) && p.x < VILLA.x1 + (pad || 0) && p.z > VILLA.z0 - (pad || 0) && p.z < VILLA.z1 + (pad || 0);
     const inVillaArea = (p) => p.x > VILLA.x0 - 8 && p.x < VILLA.x1 + 8 && p.z > VILLA.z0 - 8 && p.z < VILLA.z1 + 40;
     NOTREE.push([VX - 46, VX + 46, VZ - 32, VZ + 68]);
-    TELEPORT_ZONES.push({ name: '🏡 Luxury Villa', pos: new T.Vector3(VX + 1, 0, VZ + 50) });
+    TELEPORT_ZONES.push({ name: 'Luxury Villa', pos: new T.Vector3(VX + 1, 0, VZ + 50) });
     let villaGroup = null, villaRoof = null, villaLights = [], villaLamps = [], villaWalls = [], fireFlames = [], fireLight = null;
 
     function buildVilla() {
@@ -579,7 +579,7 @@
         } else if (mode === 2) {
             aL = -1.4 + Math.sin(u / 170) * 0.12; aR = -1.4 + Math.sin(u / 140 + 1) * 0.12; zL = 0.1; zR = -0.1; head = 0.15 + Math.sin(u / 520) * 0.08;
         }
-        parts.leftArm.rotation.set(aL, 0, zL); parts.rightArm.rotation.set(aR, 0, zR); if (!parts.wkOn) parts.headGroup.rotation.set(head, 0, 0);
+        parts.leftArm.rotation.set(aL, 0, zL); parts.rightArm.rotation.set(aR, 0, zR); parts.headGroup.rotation.set(parts.wkOn ? 0 : head, parts.wkOn ? parts.wkYaw || 0 : 0, 0);
         const mate = sofaMate(index);
         if (parts.wkOn && mate) {
             // lean in toward the partner until the faces meet
@@ -641,6 +641,9 @@
         social.seat = sideOf(s, m.s) > 0 ? 0 : 1; coffee.active = false;
         social.wk = { start: performance.now(), cy0: worldState.camYaw, cyd: Math.atan2(Math.sin(yaw), Math.cos(yaw)), index: -1 };
     };
+
+    const _wk = wheelKiss;
+    wheelKiss = function (parts, seat, t) { _wk(parts, seat, t); parts.wkYaw = t < 0 ? 0 : parts.headGroup.rotation.y; };
 
     // ----- wrappers -----
     const _fni = findNearestInteractable;
@@ -712,7 +715,7 @@
     updateZoneBadge = function () {
         _uzb(); const el = document.getElementById('hud-zone-badge'); if (!el) return;
         const p = playerState.position;
-        if (inPlaza(p)) el.textContent = '🛹 Skate Plaza'; else if (inVillaArea(p) && p.z < VZ + 62) el.textContent = '🏡 Luxury Villa';
+        if (inPlaza(p)) el.textContent = 'Skate Plaza'; else if (inVillaArea(p) && p.z < VZ + 62) el.textContent = 'Luxury Villa';
     };
 
     // ----- per-frame -----
@@ -736,7 +739,6 @@
     const slopeH = (x, z) => { let b = 0; for (let i = 0; i < SLOPES.length; i++) { const s = SLOPES[i]; if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue; const h = s.h(x, z); if (h > b) b = h; } return b; };
     let lastT = 0;
     function tick(dt, t) {
-        frameNo++;
         const p = playerState.position, night = !!worldState.lightsOn;
         spawnPlazaBoards();
         // boards follow the ramp slope
@@ -778,6 +780,7 @@
             }
         }
         sweepMods();
+        frameNo++; // poses set during this frame carry this number, so only stale ones are reset
     }
     const _uwe = updateWorldEntities;
     updateWorldEntities = function (dt, t) { _uwe(dt, t); if (worldInitialized) { try { tick(dt, t); } catch (e) { if (!tick.err) { tick.err = 1; console.error('plaza/villa tick', e); } } } };
