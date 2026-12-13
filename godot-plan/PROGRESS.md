@@ -1,6 +1,6 @@
 # Progress log (update after EVERY finished sub-task)
 
-Current: STEP 7 COMPLETE (7.4 done). Step 8 COMPLETE. STEP 9 COMPLETE (9.5 done). 10.2 done. STEP 11 COMPLETE. Next: 12.1 skateboard (10.3 waits for user testing). Build 0.6 requested by user after Step 6. (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
+Current: STEP 7 COMPLETE (7.4 done). Step 8 COMPLETE. STEP 9 COMPLETE (9.5 done). 10.2 done. STEP 11 COMPLETE. 12.1 done. Next: 12.2 riding physics (10.3 waits for user testing). Build 0.6 requested by user after Step 6. (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
 
 ## Log
 - 1.1 done: godot/ project (Godot 4.3, mobile renderer, sensor landscape), scenes/main.tscn + scripts/main.gd rotating cube built in code. Headless import + script check OK (the 'Parameter m is null' line in headless is the dummy renderer, ignore).
@@ -64,6 +64,7 @@ Current: STEP 7 COMPLETE (7.4 done). Step 8 COMPLETE. STEP 9 COMPLETE (9.5 done)
 - 11.3 done (user: arrange the maps into one connected map like the web game): offsets = web layout with meadow at origin (villa -43.5,-59; skate -10.6,-147; sky castle -43,29,-37), scripts/roads.gd paths meadow->villa and meadow->plaza, per-map invisible fences removed (one outer wall), Menu > Teleport, normal graphics keeps all maps loaded (load 130 m), low graphics 35 m. Tested under Xvfb: walked both paths, teleported to all 4, overview screenshot. No build (user: not after every step).
 - 11.4 done: the room already is the whole world and positions are world coordinates (also on the dragon). Added interest radius in net_sync.gd, client side only (worker unchanged, it still relays to all): players beyond 90 m (low 45 m) are hidden and not animated; with nobody within radius+25 m state is sent 1/s instead of 15/s. Fixed an old bug: skin/look was lost when the frame carrying it was rate limited (Live.send_state now returns bool). No build.
 - 11.5 done: dragon stays within 40 m of the Sky Castle centre (it could fly over every map before); villa roof only hides when the player is below it; the 56 deg floor angle applies only inside the Skate Plaza (it was left on for the whole world); Meadow tree song and dragon wing volume use 3D distance. Skateboards do not exist yet (Step 12), the board rack is already local. STEP 11 COMPLETE. No build.
+- 12.1 done: scripts/skateboard.gd (model in code: deck, kicktails, trucks, wheels; 4 boards in the plaza rack). Near the rack Take board / Put back; with a board Ride / Get off (E). Carried at the side when not riding; returns to the rack when leaving the plaza. While riding: no walk cycle or footsteps, movement is still walking speed (12.2), pose 12.3, not synced to others (12.4). No build.
 
 ## Notes for the next AI
 - Actions logs are NOT readable via API/sandbox (blob domain blocked). The workflow pushes export.log + env.log to branch `ci-logs`; read with GET /repos/.../contents/export.log?ref=ci-logs.

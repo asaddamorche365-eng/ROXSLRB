@@ -71,6 +71,6 @@ func _feet(delta: float) -> void:
 		Fx.buzz(35)
 	_air = 0.0
 	_walked += Vector2(get_real_velocity().x, get_real_velocity().z).length() * delta
-	if _walked > 1.8:
+	if _walked > 1.8 and not character.skating:
 		_walked = 0.0
 		Fx.play("step")

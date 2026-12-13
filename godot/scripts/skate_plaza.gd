@@ -4,9 +4,10 @@ extends "res://scripts/map_kit.gd"
 # ledges, rail and a bank (south-west), fence with an entrance arch, lamps, benches, bins, board rack.
 # Web units * UNIT = metres, origin = plaza centre, y = 0 ground. Ramps are real curves: visual mesh
 # plus one convex collision piece per segment, so the player walks up them (floor angle raised).
-# Not done (later): skateboards, sitting on benches, plaza lights at night.
+# Skateboards: scripts/skateboard.gd (12.x). Not done (later): sitting on benches, plaza lights at night.
 
 const Graphics := preload("res://scripts/graphics.gd")
+const Skateboard := preload("res://scripts/skateboard.gd")
 const S := 0.1                  # painted slab top (web: 0.15)
 const SPAWN := Vector3(0.0, 0.3, 48.0) * UNIT   # on the path in front of the gate, looking at the plaza
 const RAMP_SEGMENTS := 10
@@ -387,6 +388,10 @@ func _props() -> void:
 	for dx in [-4.2, 4.2]:
 		_bc("dark", 0.3, 1.8, 0.3, rx + dx, 0.9, 24.1)
 	_solid(rx - 4.5, rx + 4.5, 22.6, 24.3, 0.0, 1.8)
+	var boards := Skateboard.new()   # 12.1
+	boards.radius = RADIUS
+	boards.position = Vector3(rx, 0.35, 23.3) * UNIT
+	add_child(boards)
 
 func _trees() -> void:
 	var spots := [Vector2(-58, -36), Vector2(-62, 6), Vector2(-56, 42), Vector2(56, -42), Vector2(63, 2), Vector2(58, 40),

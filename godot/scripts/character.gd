@@ -22,6 +22,7 @@ var walk_phase := 0.0
 var clock := 0.0
 var emote_id := ""
 var seated := false   # 7.4 - sitting astride the dragon
+var skating := false  # 12.1 - standing on a skateboard: no walk cycle (skate pose = 12.3)
 var sit_mode := ""    # 9.5 - "" / "sit" / "lap_top" / "lap_bottom" (sitting.gd)
 var sit_stool := false
 var head_yaw := 0.0   # 9.5 - head turned toward the partner while seated (rad)
@@ -90,6 +91,8 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 		return
 	var want := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 	var bob := 0.0
+	if skating:
+		speed = 0.0
 	if seated:
 		want = {"arm_l": -1.05, "arm_r": -1.05, "leg_l": -1.15, "leg_r": -1.15}
 	elif airborne:
