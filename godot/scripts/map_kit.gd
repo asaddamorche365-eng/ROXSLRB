@@ -4,6 +4,7 @@ extends Node3D
 # in one StaticBody3D, billboard flames. All helpers take web units (* UNIT = metres).
 
 const UNIT := 1.8 / 5.25
+const Sitting := preload("res://scripts/sitting.gd")
 
 var solids: StaticBody3D
 var bk := {}                    # material key -> SurfaceTool
@@ -106,6 +107,10 @@ func _solid(x0: float, x1: float, z0: float, z1: float, y0: float, y1: float) ->
 	c.shape = shape
 	c.position = Vector3((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0) * UNIT
 	solids.add_child(c)
+
+# 9.5 - hip point in web units (about 0.25 above the seat surface)
+func _seat(x: float, z: float, yaw: float, hip: float, kind: String) -> void:
+	Sitting.add_seat(self, Vector3(x, hip, z) * UNIT, yaw, kind)
 
 func _flush() -> void:
 	for key in bk:

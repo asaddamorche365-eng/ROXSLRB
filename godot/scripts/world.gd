@@ -9,6 +9,7 @@ const Graphics := preload("res://scripts/graphics.gd")
 const MapMenu := preload("res://ui/map_menu.gd")
 const NetSync := preload("res://scripts/net_sync.gd")
 const Social := preload("res://scripts/social.gd")
+const Sitting := preload("res://scripts/sitting.gd")
 const SIZE := 60.0
 
 var spawn := Vector3.ZERO   # maps set this in _build_map()
@@ -40,9 +41,15 @@ func _ready() -> void:
 	net_sync = NetSync.new()   # 8.2: sends my state / shows other players while Live is connected
 	net_sync.player = player
 	add_child(net_sync)
+	var sitting := Sitting.new()   # 9.5: seats and laps
+	sitting.player = player
+	sitting.net_sync = net_sync
+	add_child(sitting)
+	net_sync.sitting = sitting
 	var social := Social.new()   # 9.4: kiss / shy / kick with the nearest player
 	social.player = player
 	social.net_sync = net_sync
+	social.sitting = sitting
 	add_child(social)
 	Live.chat_received.connect(_on_live_chat)   # 9.4
 

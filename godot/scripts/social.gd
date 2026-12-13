@@ -1,5 +1,8 @@
 extends Node
-# Step 9.4 - partner interactions in a live map (standing ones; lap / seated come with sitting, 9.5).
+# Step 9.4 / 9.5 - partner interactions in a live map, and the Sit / Stand up buttons (sitting.gd).
+# Seated (9.5): sitting next to someone on a sofa / bench gives "Lap kiss"; on "yes" the asker moves onto
+# the other's lap and both kiss. Then "Kiss again" or "Get down" / "Let down" (event "lapoff").
+# No kick while seated. A standing player and a sitting one cannot ask each other.
 # Protocol (events go through Live.send_event, the server adds "from"; names as in the web game):
 #   ask   I ask the nearest player for a kiss          -> they see Accept / Not now / I'm shy / Kick
 #   yes   accepted -> both walk to the midpoint, face each other, "kiss" (hearts)
@@ -19,6 +22,8 @@ const ASK_SHOW := 10.0
 
 var player: CharacterBody3D
 var net_sync: Node
+var sitting: Node
+var free_seat := -1
 var bar: HBoxContainer
 var toast: Label
 var toast_tween: Tween
@@ -65,6 +70,8 @@ func _reset() -> void:
 	ask_from = ""
 	if not act.is_empty():
 		_end_act()
+	if sitting:
+		sitting.end_lap()
 
 # ---------- who is around ----------
 
@@ -82,7 +89,7 @@ func _nearest() -> String:
 	var best_d := RANGE
 	for id in net_sync.remotes:
 		var r := _remote(id)
-		if r == null:
+		if r == null or r.seat >= 0:
 			continue
 		var d := Vector2(r.position.x - player.position.x, r.position.z - player.position.z).length()
 		if d < best_d:
@@ -99,34 +106,95 @@ func _process(delta: float) -> void:
 	_scan -= delta
 	if _scan <= 0.0:
 		_scan = 0.2
-		near_id = _nearest() if Live.connected and act.is_empty() and not player.character.seated else ""
+		near_id = ""
+		if Live.connected and act.is_empty() and not player.character.seated:
+			near_id = sitting.mate() if sitting.sitting() else _nearest()
+		free_seat = sitting.nearest_free() if act.is_empty() else -1
+	_face_mate(delta)
 	_update_bar()
 
+# while seated, turn my head toward the neighbour during a kiss
+func _face_mate(delta: float) -> void:
+	if not sitting.sitting():
+		return
+	var want := 0.0
+	if not act.is_empty() and act["type"] == "kiss" and sitting.lap_with == "":
+		var r := _remote(str(act["with"]))
+		if r:
+			var local: Vector3 = player.character.global_basis.orthonormalized().inverse() * (r.position - player.position)
+			want = clampf(atan2(local.x, local.z), -1.2, 1.2)
+	player.character.head_yaw = lerpf(player.character.head_yaw, want, 1.0 - exp(-delta * 10.0))
+
 func _update_bar() -> void:
-	var key := "-"
-	if not act.is_empty() or not Live.connected or player.character.seated:
-		key = "-"
-	elif ask_from != "":
-		key = "answer:" + ask_from
-	elif asked_id != "":
-		key = "wait:" + asked_id
-	elif near_id != "":
-		key = "ask:" + near_id
+	var seated: bool = sitting.sitting()
+	var online: bool = Live.connected and not player.character.seated
+	var ask := ""
+	if online:
+		if ask_from != "":
+			ask = "answer:" + ask_from
+		elif asked_id != "":
+			ask = "wait:" + asked_id
+		elif near_id != "":
+			ask = "ask:" + near_id
+	var seat_key := "stand" if seated else ("sit" if free_seat >= 0 else "")
+	var key := "-" if not act.is_empty() else "%s|%s|%s" % [seat_key, ask, sitting.lap_with]
 	if key == _bar_key:
 		return
 	_bar_key = key
 	for c in bar.get_children():
 		c.queue_free()
-	if key.begins_with("answer:"):
+	if key == "-":
+		return
+	if ask.begins_with("answer:"):
 		bar.add_child(_label(_name_of(ask_from) + " wants a kiss"))
 		bar.add_child(_button("Accept", Color("#27ae60"), _answer.bind("yes")))
 		bar.add_child(_button("Not now", Color("#3a4a6b"), _answer.bind("no")))
 		bar.add_child(_button("I'm shy", Color("#d96aa0"), _answer.bind("shy")))
-		bar.add_child(_button("Kick!", Color("#b03a48"), _answer.bind("kick")))
-	elif key.begins_with("wait:"):
+		if not seated:
+			bar.add_child(_button("Kick!", Color("#b03a48"), _answer.bind("kick")))
+		return
+	if ask.begins_with("wait:"):
 		bar.add_child(_label("Waiting for " + _name_of(asked_id) + "..."))
-	elif key.begins_with("ask:"):
-		bar.add_child(_button("Kiss " + _name_of(near_id), Color("#e5527f"), _ask))
+	elif ask.begins_with("ask:"):
+		var text := "Kiss " + _name_of(near_id)
+		if seated:
+			text = "Kiss again" if sitting.lap_with != "" else "Lap kiss " + _name_of(near_id)
+		bar.add_child(_button(text, Color("#e5527f"), _ask))
+	if sitting.lap_with != "":
+		var down := "Get down" if player.character.sit_mode == "lap_top" else "Let down"
+		bar.add_child(_button(down, Color("#3a4a6b"), _leave_lap))
+	if seat_key == "sit":
+		bar.add_child(_button("Sit", Color("#2f7fd1"), _sit))
+	elif seat_key == "stand":
+		bar.add_child(_button("Stand up", Color("#2f7fd1"), _stand))
+
+# ---------- sitting ----------
+
+func _sit() -> void:
+	if act.is_empty():
+		sitting.sit(free_seat)
+		ask_from = ""
+		asked_id = ""
+		_scan = 0.0
+
+func _stand() -> void:
+	if act.is_empty():
+		_tell_lap_off()
+		sitting.stand()
+		ask_from = ""
+		asked_id = ""
+		_scan = 0.0
+
+func _leave_lap() -> void:
+	if act.is_empty():
+		_tell_lap_off()
+		sitting.end_lap()
+		asked_id = ""
+		_scan = 0.0
+
+func _tell_lap_off() -> void:
+	if sitting.lap_with != "" and Live.connected:
+		Live.send_event(sitting.lap_with, {"type": "lapoff"})
 
 # ---------- requests ----------
 
@@ -144,6 +212,15 @@ func _answer(type: String) -> void:
 	if from == "" or not act.is_empty():
 		return
 	Live.send_event(from, {"type": type})
+	if sitting.sitting():
+		match type:
+			"yes":
+				_seated_kiss(from, false)
+			"shy":
+				_start_act("shy", from, 0.0)
+			_:
+				_toast("You said not now")
+		return
 	match type:
 		"yes":
 			_start_pair("kiss", from, KISS_GAP)
@@ -160,8 +237,15 @@ func _on_event(ev: Dictionary) -> void:
 	if from == "" or from == Live.my_id or not Live.players.has(from):
 		return
 	var now := Time.get_ticks_msec() / 1000.0
+	if type == "lapoff":
+		if sitting.lap_with == from:
+			sitting.end_lap()
+		return
 	if type == "ask":
-		if not act.is_empty():
+		# seated requests only between neighbours, standing ones only between standing players
+		var r := _remote(from)
+		var wrong: bool = sitting.mate() != from if sitting.sitting() else (r != null and r.seat >= 0)
+		if not act.is_empty() or wrong:
 			Live.send_event(from, {"type": "no"})
 			return
 		ask_from = from
@@ -174,16 +258,27 @@ func _on_event(ev: Dictionary) -> void:
 	asked_id = ""
 	match type:
 		"yes":
-			_start_pair("kiss", from, KISS_GAP)
+			if sitting.sitting():
+				_seated_kiss(from, true)
+			else:
+				_start_pair("kiss", from, KISS_GAP)
 		"no":
 			_toast(_name_of(from) + " said not now")
 		"shy":
 			_toast(_name_of(from) + " is feeling shy")
 		"kick":
+			if sitting.sitting():
+				return
 			_toast(_name_of(from) + " kicked you!")
 			_start_pair("fall", from, KICK_GAP)
 
 # ---------- acts ----------
+
+# the asker sits on the other's lap (once), then both kiss without walking anywhere
+func _seated_kiss(id: String, i_asked: bool) -> void:
+	if sitting.lap_with == "" and not sitting.start_lap(id, i_asked):
+		return
+	_start_act("kiss", id, 0.0)
 
 # both players stand `gap` apart around the midpoint, facing each other (both sides compute the same)
 func _start_pair(type: String, id: String, gap: float) -> void:
@@ -192,6 +287,10 @@ func _start_pair(type: String, id: String, gap: float) -> void:
 func _start_act(type: String, id: String, gap: float) -> void:
 	var r := _remote(id)
 	if r == null or not act.is_empty():
+		return
+	if sitting.sitting():
+		act = {"type": type, "t": 0.0, "with": id, "seated": true}
+		player.character.start_act(type)
 		return
 	var me := player.position
 	var d := Vector3(me.x - r.position.x, 0, me.z - r.position.z)
@@ -202,7 +301,7 @@ func _start_act(type: String, id: String, gap: float) -> void:
 		target = Vector3(mid.x + dir.x * gap / 2.0, me.y, mid.z + dir.z * gap / 2.0)
 	var ry := atan2(-dir.x, -dir.z)   # facing the other player
 	var ry0: float = player.character.rotation.y
-	act = {"type": type, "t": 0.0, "p0": me, "p1": target, "ry0": ry0, "dry": wrapf(ry - ry0, -PI, PI), "ry": ry}
+	act = {"type": type, "t": 0.0, "with": id, "seated": false, "p0": me, "p1": target, "ry0": ry0, "dry": wrapf(ry - ry0, -PI, PI), "ry": ry}
 	player.locked = true
 	player.velocity = Vector3.ZERO
 	player.character.start_act(type)
@@ -212,6 +311,10 @@ func _physics_process(delta: float) -> void:
 		return
 	act["t"] += delta
 	var t: float = act["t"]
+	if act["seated"]:
+		if t >= Acts.duration(act["type"]):
+			_end_act()
+		return
 	var u := smoothstep(0.0, WALK_IN, t)
 	var pos: Vector3 = (act["p0"] as Vector3).lerp(act["p1"], u)
 	var back := -Vector3(sin(act["ry"]), 0, cos(act["ry"])) * Acts.slide(act["type"], t * 1000.0)

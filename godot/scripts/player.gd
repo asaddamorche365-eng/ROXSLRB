@@ -14,6 +14,7 @@ var move := Vector2.ZERO   # x = right, y = forward, length 0..1
 var camera_yaw := 0.0
 var jump_held := false
 var locked := false   # 9.4 - partner act playing (social.gd): no walking / jumping
+var sitting := false  # 9.5 - on a seat or a lap (sitting.gd places me): no physics at all
 
 func _ready() -> void:
 	var shape := CapsuleShape3D.new()
@@ -31,6 +32,10 @@ func _ready() -> void:
 	character.set_skin(Character.saved_skin(str(Save.get_value("skin", ""))))
 
 func _physics_process(delta: float) -> void:
+	if sitting:
+		velocity = Vector3.ZERO
+		character.animate(0.0, false, delta)
+		return
 	var forward := Vector3(sin(camera_yaw), 0, cos(camera_yaw))
 	var right := forward.cross(Vector3.UP)
 	var stick := Vector2.ZERO if locked else move

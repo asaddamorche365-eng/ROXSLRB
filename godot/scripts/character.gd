@@ -22,6 +22,9 @@ var walk_phase := 0.0
 var clock := 0.0
 var emote_id := ""
 var seated := false   # 7.4 - sitting astride the dragon
+var sit_mode := ""    # 9.5 - "" / "sit" / "lap_top" / "lap_bottom" (sitting.gd)
+var sit_stool := false
+var head_yaw := 0.0   # 9.5 - head turned toward the partner while seated (rad)
 var emote_time := 0.0
 var act_type := ""    # 9.4 - partner act (kiss/shy/kick/fall) playing; stays set until stop_act()
 var act_time := 0.0
@@ -76,6 +79,9 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	if model == null:
 		return
 	clock += delta
+	if sit_mode != "":
+		_play_sit(delta)
+		return
 	if act_type != "":
 		_play_act(delta)
 		return
@@ -110,7 +116,7 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 
 # Step 5.3 - emotes. animate() plays them; moving or jumping stops them (player.gd).
 func start_emote(id: String) -> void:
-	if not Emotes.has(id) or act_type != "":
+	if not Emotes.has(id) or act_type != "" or sit_mode != "":
 		return
 	stop_emote()
 	emote_id = id
@@ -187,12 +193,76 @@ func _play_act(delta: float) -> void:
 	position.y = a["lift"]
 	_set_dizzy(a["dizzy"])
 	if act_type == "kiss":
-		if ms > 1700.0 and not _act_done.has("h1"):
-			_act_done["h1"] = true
-			_hearts(3)
-		if ms > 2900.0 and not _act_done.has("h2"):
-			_act_done["h2"] = true
-			_hearts(4)
+		_kiss_hearts(ms)
+
+# 9.5 - seat poses (numbers from web/plaza_villa.js vSeatPose / lapPose). A kiss or "shy" act played
+# while seated only moves the upper body, the legs stay on the seat.
+func set_sit(mode: String) -> void:
+	if mode == sit_mode:
+		return
+	stop_emote()
+	sit_mode = mode
+	if mode == "" and model:
+		model.rotation.x = 0.0
+		_reset_pose()
+
+func _play_sit(delta: float) -> void:
+	var leg := -1.15 if sit_stool else -1.5
+	var leg_l := Quaternion(Vector3.RIGHT, leg)
+	var leg_r := Quaternion(Vector3.RIGHT, leg)
+	var arm_l := Quaternion(Vector3.RIGHT, -0.5)
+	var arm_r := Quaternion(Vector3.RIGHT, -0.5)
+	var pitch := 0.0
+	var yaw := head_yaw
+	var lean := 0.0      # 0..1 how far into the kiss
+	if sit_mode == "lap_top":
+		leg_l = Quaternion(Vector3.RIGHT, -1.3)
+		leg_r = Quaternion(Vector3.RIGHT, -1.15 + sin(clock * 2.0) * 0.12)
+		arm_l = Quaternion(Vector3.RIGHT, -0.7)
+		arm_r = Quaternion(Vector3.RIGHT, -0.5) * Quaternion(Vector3.BACK, 1.9)   # round the partner
+		yaw = 1.15
+	elif sit_mode == "lap_bottom":
+		arm_l = Quaternion(Vector3.RIGHT, -1.15) * Quaternion(Vector3.BACK, -0.1)
+		arm_r = Quaternion(Vector3.RIGHT, -1.15) * Quaternion(Vector3.BACK, 0.1)
+		yaw = 0.35
+		pitch = -0.12
+	if act_type != "":
+		act_time += delta
+		var ms := act_time * 1000.0
+		if act_type == "kiss":
+			lean = Acts.seg(ms, 700.0, 1500.0) * (1.0 - Acts.seg(ms, 3500.0, 4300.0))
+			_kiss_hearts(ms)
+		elif act_type == "shy":
+			var hands := Acts.seg(ms, 100.0, 600.0) * (1.0 - Acts.seg(ms, 1900.0, 2300.0))
+			arm_l = arm_l.slerp(Quaternion(Vector3.UP, 0.7) * Quaternion(Vector3.RIGHT, -2.1), hands)
+			arm_r = arm_r.slerp(Quaternion(Vector3.UP, -0.7) * Quaternion(Vector3.RIGHT, -2.1), hands)
+			pitch += 0.4 * hands
+	var side := 0.0      # side-by-side kiss: lean toward the partner
+	if sit_mode == "sit" and absf(head_yaw) > 0.05:
+		side = signf(head_yaw) * lean
+	elif sit_mode == "lap_top":
+		yaw += 0.4 * lean
+		pitch += 0.1 * lean
+	elif sit_mode == "lap_bottom":
+		yaw += 0.15 * lean
+		pitch -= 0.1 * lean
+	var frame := [
+		[Quaternion(Vector3.BACK, -0.2 * side), Vector3.ZERO],
+		[Quaternion(Vector3.UP, yaw) * Quaternion(Vector3.RIGHT, pitch), Vector3(0.45 * side, 0, 0)],
+		[arm_l, Vector3.ZERO], [arm_r, Vector3.ZERO], [leg_l, Vector3.ZERO], [leg_r, Vector3.ZERO]]
+	model.rotation.x = 0.0
+	if skin_id != "default":
+		_pose_bones(frame)
+	else:
+		_apply_frame(frame)
+
+func _kiss_hearts(ms: float) -> void:
+	if ms > 1700.0 and not _act_done.has("h1"):
+		_act_done["h1"] = true
+		_hearts(3)
+	if ms > 2900.0 and not _act_done.has("h2"):
+		_act_done["h2"] = true
+		_hearts(4)
 
 # floating hearts above the head
 func _hearts(n: int) -> void:

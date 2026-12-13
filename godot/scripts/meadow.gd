@@ -8,6 +8,7 @@ const UNIT := 1.8 / 5.25
 const RADIUS := 36.0            # walkable grass disc (m)
 const TREE_HEIGHT := 14.0       # m
 const SOIL_R := 10.5 * UNIT
+const Sitting := preload("res://scripts/sitting.gd")
 const BENCH_IN := 3.9 * UNIT
 const BENCH_OUT := 5.5 * UNIT
 const SEAT_Y := 1.75 * UNIT
@@ -176,6 +177,7 @@ func _bench() -> void:
 		seat.position = Vector3(sin(ry) * centre, SEAT_Y - 0.04, cos(ry) * centre)
 		seat.rotation.y = ry
 		add_child(seat)
+		Sitting.add_seat(self, Vector3(sin(ry) * centre, SEAT_Y + 0.25 * UNIT, cos(ry) * centre), ry, "bench")   # 9.5
 		var va := ry + PI / 8.0
 		var corner := MeshInstance3D.new()
 		var pb := BoxMesh.new()

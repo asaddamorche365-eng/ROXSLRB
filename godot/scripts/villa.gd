@@ -160,6 +160,7 @@ func _chair(lx: float, lz: float, yaw: float) -> void:
 	_bc("woodDark", 2.6, 2.6, 0.25, lx - sx * 1.2, F + 3.0, lz - cz * 1.2, yaw)
 	_bc("fabric2", 2.3, 0.18, 2.3, lx, F + 1.78, lz, yaw)
 	_fcol(lx, lz, 2.8, 2.8, yaw, F + 1.7)
+	_seat(lx, lz, yaw, F + 2.1, "chair")
 
 func _sofa(lx: float, lz: float, yaw: float, length: float, n: int) -> void:
 	var sx := sin(yaw)
@@ -176,12 +177,16 @@ func _sofa(lx: float, lz: float, yaw: float, length: float, n: int) -> void:
 	for i in n:
 		part.call("cushion", cw - 0.12, 0.45, 3.1, -length / 2.0 + 1.2 + cw * (i + 0.5), 0.35, F + 1.8)
 	_fcol(lx, lz, length, 4.4, yaw, F + 2.2)
+	for i in n:
+		var at: Vector2 = p.call(-length / 2.0 + 1.2 + cw * (i + 0.5), 0.2)
+		_seat(at.x, at.y, yaw, F + 2.25, "sofa")
 
 func _stool(lx: float, lz: float) -> void:
 	_cc("woodDark", 0.9, 0.9, 0.3, lx, F + 2.4, lz, 12)
 	_cc("steel", 0.12, 0.12, 2.3, lx, F + 1.2, lz, 6)
 	_cc("steel", 0.9, 0.9, 0.12, lx, F + 0.06, lz, 12)
 	_vcol(lx - 0.9, lx + 0.9, lz - 0.9, lz + 0.9, F + 2.6)
+	_seat(lx, lz, 0.0, F + 2.95, "stool")   # kitchen: faces the island
 
 func _frame(i: int, w: float, h: float, x: float, y: float, z: float, ry: float) -> void:
 	_bc("woodLight", w + 0.5, h + 0.5, 0.15, x, F + y, z, ry)
@@ -408,6 +413,8 @@ func _hall() -> void:
 	_bc("leather", 7.4, 0.9, 2.6, 1.0, F + 1.3, -4.0)
 	_bc("woodDark", 7.4, 0.25, 0.25, 1.0, F + 0.6, -2.8)
 	_fcol(1.0, -4.0, 7.4, 2.6, 0.0, F + 1.8)
+	for a in [-1.8, 1.8]:
+		_seat(1.0 + a, -4.0, 0.0, F + 2.15, "bench")
 	_sph("lamp", 1.6, 1.0, F + 10.8, 0.0)
 	_cc("black", 0.08, 0.08, 2.6, 1.0, F + 12.2, 0.0, 6)
 
@@ -472,6 +479,7 @@ func _terrace() -> void:
 		_cc("woodDark", 1.1, 1.1, 0.3, sx, TD + 1.6, sz, 10)
 		_cc("woodDark", 0.15, 0.15, 1.6, sx, TD + 0.8, sz, 6)
 		_vcol(sx - 1.1, sx + 1.1, sz - 1.1, sz + 1.1, TD + 2.2)
+		_seat(sx, sz, atan2(x - sx, z - sz), TD + 2.0, "stool")
 	_cc("white", 0.12, 0.12, 8.0, x, TD + 4.0, z, 6)
 	_cc("pink", 0.1, 6.0, 1.4, x, TD + 8.4, z, 12)
 	var sx2 := 13.0
@@ -479,6 +487,7 @@ func _terrace() -> void:
 		_bc("white", 3.0, 0.7, 7.0, sx2 + o, TD + 1.2, z)
 		_bc("white", 3.0, 1.7, 1.0, sx2 + o, TD + 2.1, z - 3.2)
 		_vcol(sx2 + o - 1.5, sx2 + o + 1.5, z - 3.5, z + 3.5, TD + 1.7)
+		_seat(sx2 + o, z - 1.2, 0.0, TD + 1.8, "sofa")
 	_plant(-22.0, 28.0, 1.4)
 	_plant(22.0, 28.0, 1.4)
 	var px := -22.0

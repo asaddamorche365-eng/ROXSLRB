@@ -61,7 +61,7 @@ Legend: [ ] todo, [x] done
 - [x] 9.2 Invites (send/accept)
 - [x] 9.3 Create Map / Join Map (code, friends, public)
 - [x] 9.4 In-game chat + standing partner interactions (kiss request / accept / not now / shy / kick + fall)
-- [ ] 9.5 Seated partner interactions: sit on benches/sofas, lap, lap kiss (needs a sitting system, none exists yet; web: web/plaza_villa.js sofa/lap code)
+- [x] 9.5 Seated partner interactions: sit on benches/sofas, lap, lap kiss (needs a sitting system, none exists yet; web: web/plaza_villa.js sofa/lap code)
 
 ## Step 10 - Polish + release
 - [ ] 10.1 Performance pass on low-end phone (FPS, memory, load time)

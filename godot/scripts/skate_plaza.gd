@@ -368,6 +368,8 @@ func _bench(lx: float, lz: float, ry: float) -> void:
 	for px in [-1.2, 1.2]:
 		place.call(0.2, 0.9, 0.8, px, 0.45, 0.0, "dark")
 	_solid(lx - 2.5, lx + 2.5, lz - 1.0, lz + 1.0, 0.0, 2.0)
+	for x in [-1.0, 1.0]:   # 9.5 two seats
+		_seat(lx + x * c * s, lz - x * sn * s, ry, 1.97, "bench")
 
 func _props() -> void:
 	for b in [[-24.0, 24.2, PI], [-17.0, 24.2, PI], [14.0, 24.2, PI], [-2.0, -24.5, 0.0]]:

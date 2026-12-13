@@ -8,6 +8,7 @@ const LOOK_EVERY := 3.0         # skin + look are repeated this often so late jo
 
 var player: CharacterBody3D
 var remotes: Dictionary = {}    # id -> RemotePlayer
+var sitting: Node               # 9.5 - scripts/sitting.gd (my seat number)
 var _since_look := 99.0
 
 func _ready() -> void:
@@ -31,8 +32,12 @@ func _physics_process(delta: float) -> void:
 		"v": 2,
 		"x": snappedf(player.position.x, 0.01), "y": snappedf(player.position.y, 0.01), "z": snappedf(player.position.z, 0.01),
 		"ry": snappedf(ch.rotation.y, 0.01),
-		"air": not player.is_on_floor() and not ch.seated,
+		"air": not player.is_on_floor() and not ch.seated and not player.sitting,
 		"sd": ch.seated,
+		"sm": ch.sit_mode,   # 9.5 seat pose, seat number, stool legs, head turn
+		"si": sitting.seat if sitting else -1,
+		"st": ch.sit_stool,
+		"hy": snappedf(ch.head_yaw, 0.01),
 		"em": ch.emote_id,
 		"ac": ch.act_type,   # 9.4 partner act (kiss/shy/kick/fall), so the others play the same pose
 	}

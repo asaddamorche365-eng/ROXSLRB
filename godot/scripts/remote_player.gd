@@ -17,6 +17,7 @@ var character: Node3D
 var label: Label3D
 var snaps: Array = []          # {t, p: Vector3, ry: float}
 var air := false
+var seat := -1                 # 9.5 seat number, -1 = standing
 var last_pos := Vector3.ZERO
 var have_pos := false
 var look_json := ""
@@ -65,6 +66,11 @@ func apply_state(st: Dictionary) -> void:
 		snaps.pop_front()
 	air = bool(st.get("air", false))
 	character.seated = bool(st.get("sd", false))
+	seat = int(st.get("si", -1))   # 9.5
+	character.sit_stool = bool(st.get("st", false))
+	character.head_yaw = clampf(float(st.get("hy", 0.0)), -1.6, 1.6)
+	var sm := str(st.get("sm", ""))
+	character.set_sit(sm if sm in ["sit", "lap_top", "lap_bottom"] else "")
 	var ac := str(st.get("ac", ""))   # 9.4 partner act
 	if ac != character.act_type:
 		if ac == "":
