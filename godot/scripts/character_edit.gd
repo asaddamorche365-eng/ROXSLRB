@@ -44,11 +44,12 @@ func _build_preview() -> Control:
 	view.size_flags_stretch_ratio = 40.0
 	view.gui_input.connect(_turn)
 	var vp := SubViewport.new()
-	vp.transparent_bg = true
-	vp.own_world_3d = true
+	vp.own_world_3d = true   # opaque on purpose: a transparent SubViewport showed striped garbage rows on a phone GPU
 	view.add_child(vp)
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color("#7cc4f5")   # same as the screen background behind it
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color.WHITE
 	e.ambient_light_energy = 0.5
