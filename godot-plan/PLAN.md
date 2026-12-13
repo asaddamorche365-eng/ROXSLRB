@@ -49,7 +49,7 @@ Legend: [ ] todo, [x] done
 - [x] 7.1 Sky Castle (walkable)
 - [x] 7.2 Plaza / Villa (Villa done here; the skate plaza from the same web file is 7.3)
 - [x] 7.3 Skate park
-- [ ] 7.4 Dragon (fly/ride), sky partner ride
+- [x] 7.4 Dragon (fly/ride); sky partner seat + angel staircase wait for multiplayer (Step 8/9)
 
 ## Step 8 - Multiplayer live sync
 - [ ] 8.1 WebSocket client to Durable Object (/ws), join/leave

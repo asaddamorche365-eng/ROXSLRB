@@ -35,4 +35,5 @@ func _process(delta: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		position = hit["position"].move_toward(_focus(), 0.25)
-	look_at(_focus())
+	if position.distance_to(_focus()) > 0.05:   # inside a wall (dragon next to the castle): keep the last look
+		look_at(_focus())
