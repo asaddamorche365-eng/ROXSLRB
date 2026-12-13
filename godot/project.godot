@@ -8,6 +8,12 @@ run/main_scene="res://scenes/main.tscn"
 config/icon="res://icon.svg"
 config/features=PackedStringArray("4.3", "Mobile")
 
+[autoload]
+
+Config="*res://scripts/autoload/config.gd"
+Save="*res://scripts/autoload/save.gd"
+Net="*res://scripts/autoload/net.gd"
+
 [display]
 
 window/size/viewport_width=1280

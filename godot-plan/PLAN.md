@@ -19,7 +19,7 @@ Legend: [ ] todo, [x] done
 
 ## Step 2 - Assets + project structure
 - [x] 2.1 Copy .glb models (skin_boy, skin_girl, skin_furry, hair_male, dragon_fly, sky_castle, meadow_tree) and sounds into `godot/assets/`
-- [ ] 2.2 Folder structure (scenes/, scripts/, assets/, ui/), autoload singletons: Config (server URL), Net, Save
+- [x] 2.2 Folder structure (scenes/, scripts/, assets/, ui/), autoload singletons: Config (server URL), Net, Save
 - [ ] 2.3 Test scene that loads and shows a skin model
 
 ## Step 3 - Login + lobby UI (connected to server)

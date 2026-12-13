@@ -1,7 +1,7 @@
 extends Node
 # In-app update: checks version.json on GitHub, asks, downloads the APK inside the app, opens the system installer.
 
-const VERSION_URL := "https://github.com/asaddamorche365-eng/ROXSLRB/releases/download/godot-latest/version.json"
+const VERSION_URL := Config.UPDATE_URL
 
 var plugin: Object
 var info: Dictionary
