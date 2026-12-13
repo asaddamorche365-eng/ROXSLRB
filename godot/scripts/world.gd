@@ -16,6 +16,7 @@ var player: CharacterBody3D
 var camera: Camera3D
 var controls: Control
 var fps: Label
+var players_label: Label   # 8.3: players in the live map
 var bubble: Label3D
 
 func _ready() -> void:
@@ -61,9 +62,17 @@ func _ready() -> void:
 	fps.position = Vector2(336, 42)
 	fps.add_theme_font_size_override("font_size", 22)
 	ui.add_child(fps)
+	players_label = Label.new()
+	players_label.position = Vector2(336, 74)
+	players_label.add_theme_font_size_override("font_size", 22)
+	players_label.visible = false
+	ui.add_child(players_label)
 
 func _process(_delta: float) -> void:
 	fps.text = "%d FPS%s" % [Engine.get_frames_per_second(), " (low)" if Graphics.is_low() else ""]
+	players_label.visible = Live.connected
+	if Live.connected:
+		players_label.text = "Players %d/%d" % [Live.players.size() + 1, Live.max_players]
 
 func _physics_process(_delta: float) -> void:
 	player.move = controls.move

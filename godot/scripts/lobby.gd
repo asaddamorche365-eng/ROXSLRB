@@ -6,6 +6,7 @@ const Character := preload("res://scripts/character.gd")
 const Maps := preload("res://scripts/maps.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const UpdatePage := preload("res://ui/update_page.gd")
+const LiveMaps := preload("res://ui/live_maps.gd")
 const POLL_SECONDS := 20.0
 
 var user: Dictionary = {}
@@ -13,7 +14,8 @@ var holder: Node3D
 var character: Node3D
 var skin_buttons := {}
 var stat_friends: Label
-var stat_rooms: Label
+var stat_rooms: Button
+var live_maps: Control
 var badges := {}
 var toast: Label
 var toast_tween: Tween
@@ -139,7 +141,8 @@ func _build_top() -> Control:
 	top.add_child(spacer)
 	stat_friends = _chip("0/0 ONLINE")
 	top.add_child(stat_friends)
-	stat_rooms = _chip("0 LIVE MAPS")
+	stat_rooms = _button("0 LIVE MAPS", Color("#112242cc"), 26)   # tap = list of live maps (8.3)
+	stat_rooms.pressed.connect(_open_live_maps)
 	top.add_child(stat_rooms)
 	for item in [["Invites", "invites"], ["Settings", "settings"]]:
 		var b := _button(item[0], Color("#112242cc"), 26)
@@ -325,6 +328,12 @@ func _show_toast(msg: String) -> void:
 	toast_tween.tween_interval(1.4)
 	toast_tween.tween_property(toast, "modulate:a", 0.0, 0.4)
 	toast_tween.tween_callback(toast.hide)
+
+func _open_live_maps() -> void:
+	if live_maps and is_instance_valid(live_maps):
+		return
+	live_maps = LiveMaps.new()
+	add_child(live_maps)
 
 func _open_settings() -> void:
 	if settings:
