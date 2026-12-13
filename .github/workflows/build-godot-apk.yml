@@ -92,5 +92,12 @@ jobs:
         run: |
           REL="https://github.com/${{ github.repository }}/releases/download/godot-latest"
           printf '{"versionCode":%s,"versionName":"build %s","url":"%s/ROXSLOB.apk","notes":""}' "$VERSION_CODE" "${{ github.run_number }}" "$REL" > build/version.json
-          gh release delete godot-latest --yes --cleanup-tag || true
-          gh release create godot-latest build/ROXSLOB.apk build/version.json --target "$GITHUB_SHA" --prerelease --title "ROXSLOB Godot APK (latest)" --notes "Native Godot build. Same package + same key as the old app."
+          # never delete the release (that made version.json answer 404 while a build ran):
+          # create it once, then replace the files in place. APK first, version.json last,
+          # so version.json never points to an APK that is not there yet.
+          if gh release view godot-latest >/dev/null 2>&1; then
+            gh release upload godot-latest build/ROXSLOB.apk --clobber
+            gh release upload godot-latest build/version.json --clobber
+          else
+            gh release create godot-latest build/ROXSLOB.apk build/version.json --target "$GITHUB_SHA" --prerelease --title "ROXSLOB Godot APK (latest)" --notes "Native Godot build. Same package + same key as the old app."
+          fi

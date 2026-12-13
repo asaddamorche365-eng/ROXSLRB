@@ -67,3 +67,11 @@ Legend: [ ] todo, [x] done
 - [ ] 10.2 Sound/music, loading screen, haptics
 - [ ] 10.3 Bug fixes from user testing
 - [ ] 10.4 Final signed release, merge decision with user
+
+## Step 12 - Skateboard (requested by user, do after Step 11)
+Reference: web/plaza_villa.js (boards) + skatePoseValues in worker/public/index.html (pose maths: leg splay `a`, hip drop `d`, lean, push kick, arms).
+- [ ] 12.1 Skateboard model in code (deck, trucks, wheels) + board rack in Skate Plaza gives a board; Ride/Get off button
+- [ ] 12.2 Riding physics: push off, speed build-up, steering, ramps/half-pipe, jump (ollie), landing
+- [ ] 12.3 Skate pose (better animation): feet planted on the deck (hips drop so feet stay on it), one foot goes down and pushes (dakka) off the ground while slow, then both feet back on the deck; lean into turns, arms balance, crouch on landing
+- [ ] 12.4 Sound (wheels, landing) + sync with multiplayer (Step 8) so others see the board
+
