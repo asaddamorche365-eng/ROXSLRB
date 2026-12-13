@@ -134,6 +134,15 @@ def bake():
     H[:, 0] *= push; H[:, 2] *= push
     # extra thin tapered locks: layered fringe, flyaways on top, wispy side locks
     H, I, extra_shade = add_locks(H, I)
+    # comb the strands that hang in front of the eyes over to one side (they bunch up beside the eye,
+    # the forehead and both eyes stay clear); sides, back and the standing spikes are left alone
+    rr = np.hypot(H[:, 0], H[:, 2]); az0 = np.arctan2(H[:, 0], H[:, 2])
+    fz = np.clip((np.cos(az0) - 0.35) / 0.3, 0, 1); fz = fz * fz * (3 - 2 * fz)
+    sm = np.clip((H[:, 1] - 0.26) / 0.26, 0, 1); sm = sm * sm * (3 - 2 * sm)
+    keep = np.clip((-az0 - 0.5) / 0.4, 0, 1); keep = keep * keep * (3 - 2 * keep)   # far-left side locks stay put
+    wgt = fz * (1 - sm) * (1 - keep)
+    az1 = az0 + wgt * ((0.9 + 0.14 * np.clip(az0, -0.9, 0.9)) - az0)
+    H[:, 0] = rr * np.sin(az1); H[:, 2] = rr * np.cos(az1)
     # root (dark) to tip (light) shade with streaky highlights that follow the strands
     top = H[:, 1].max()
     az = np.arctan2(H[:, 0], H[:, 2])
@@ -143,6 +152,12 @@ def bake():
     shade[len(P):] = extra_shade
     shade = np.clip(shade, 0.3, 1.0)
     col = np.repeat((shade * 255).astype(np.uint8)[:, None], 3, 1)
+    # never let a strand cross the eyes: drop any triangle that overlaps an eye on the front of the face
+    tri = H[I]
+    xlo, xhi = tri[:, :, 0].min(1), tri[:, :, 0].max(1)
+    hit = (tri[:, :, 2].max(1) > 0.5) & (tri[:, :, 1].min(1) < 0.19) & (tri[:, :, 1].max(1) > -0.10) & (
+        ((xhi > 0.05) & (xlo < 0.31)) | ((xlo < -0.05) & (xhi > -0.31)))
+    I = I[~hit]
     return H, I, col
 
 
