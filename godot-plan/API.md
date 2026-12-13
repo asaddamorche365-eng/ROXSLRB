@@ -45,3 +45,8 @@ Full map -> HTTP 409 "Map is full".
 
 ## Not in the server (client-only in the web game, must be rebuilt in Godot)
 Avatar rendering, animations, emotes, map geometry and the content of the `st` / `ev` payloads (see web/bridge.js and web/lobby.js for the field names used by the web client).
+
+## `st` payload of the Godot client (v2, written in Step 8.2)
+The server relays `st` untouched, so this is our own format (the web game used other field names and web units, the two clients do not show each other correctly). Metres, sent ~15/s by scripts/net_sync.gd:
+`{v:2, x, y, z, ry (character yaw, rad), air (bool), sd (seated on the dragon, bool), em (emote id or ""), sk (skin id) + lk (avatar dict like PUT /api/me/avatar) every 3 s}`
+Receiver: scripts/remote_player.gd (draws players 0.12 s in the past and blends between snapshots; speed for the walk animation comes from the movement).

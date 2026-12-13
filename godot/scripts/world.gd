@@ -7,6 +7,7 @@ const TouchControls := preload("res://ui/touch_controls.gd")
 const EmoteMenu := preload("res://ui/emote_menu.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const MapMenu := preload("res://ui/map_menu.gd")
+const NetSync := preload("res://scripts/net_sync.gd")
 const SIZE := 60.0
 
 var spawn := Vector3.ZERO   # maps set this in _build_map()
@@ -32,6 +33,9 @@ func _ready() -> void:
 	camera.snap()
 	camera.make_current()
 	player.character.rotation.y = PI
+	var net_sync := NetSync.new()   # 8.2: sends my state / shows other players while Live is connected
+	net_sync.player = player
+	add_child(net_sync)
 
 	var ui := CanvasLayer.new()
 	add_child(ui)

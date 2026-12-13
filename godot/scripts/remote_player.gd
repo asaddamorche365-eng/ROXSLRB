@@ -1,0 +1,108 @@
+extends Node3D
+# Step 8.2 - another player in the live map. Gets state snapshots from net_sync.gd and shows them
+# smoothly: the player is drawn ~0.12 s in the past and blended between the two snapshots around that time.
+# State fields (Godot client v2, metres): x y z, ry (character yaw), air (bool), sd (seated on the dragon),
+#   em (emote id or ""), and now and then sk (skin id) + lk (look, see Character.saved_look).
+
+const Character := preload("res://scripts/character.gd")
+const SPEED := 16.0 * (1.8 / 5.25)
+const DELAY := 0.12
+const MAX_SNAPSHOTS := 10
+const TELEPORT := 8.0          # a jump bigger than this (metres) is a teleport, no blending
+const MUSIC_RANGE := 30.0
+
+var id := ""
+var display_name := ""
+var character: Node3D
+var label: Label3D
+var snaps: Array = []          # {t, p: Vector3, ry: float}
+var air := false
+var last_pos := Vector3.ZERO
+var have_pos := false
+var look_json := ""
+var skin := ""
+var viewer: Node3D             # the local player (for emote music volume)
+
+func setup(player_id: String, player_name: String) -> void:
+	id = player_id
+	display_name = player_name
+	name = "Remote_" + player_id
+	character = Character.new()
+	add_child(character)
+	label = Label3D.new()
+	label.text = player_name
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.0055
+	label.font_size = 56
+	label.outline_size = 14
+	label.position.y = 2.15
+	label.no_depth_test = false
+	add_child(label)
+
+func apply_state(st: Dictionary) -> void:
+	if st.has("lk") and st["lk"] is Dictionary:
+		var j := JSON.stringify(st["lk"])
+		if j != look_json:
+			look_json = j
+			character.set_look(Character.saved_look(st["lk"]))
+	if st.has("sk"):
+		var s := Character.saved_skin(str(st["sk"]))
+		if s != skin:
+			skin = s
+			character.set_skin(s)
+	elif skin == "":
+		skin = "default"
+		character.set_skin("default")
+	var p := Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0)))
+	var now := Time.get_ticks_msec() / 1000.0
+	if not have_pos or (not snaps.is_empty() and (snaps.back()["p"] as Vector3).distance_to(p) > TELEPORT):
+		snaps.clear()
+		position = p
+		last_pos = p
+		have_pos = true
+	snaps.append({"t": now, "p": p, "ry": float(st.get("ry", 0.0))})
+	while snaps.size() > MAX_SNAPSHOTS:
+		snaps.pop_front()
+	air = bool(st.get("air", false))
+	character.seated = bool(st.get("sd", false))
+	var em := str(st.get("em", ""))
+	if em != character.emote_id:
+		if em == "":
+			character.stop_emote()
+		else:
+			character.start_emote(em)
+
+func _process(delta: float) -> void:
+	if snaps.is_empty():
+		return
+	var rt := Time.get_ticks_msec() / 1000.0 - DELAY
+	var a: Dictionary = snaps[0]
+	var b: Dictionary = snaps[snaps.size() - 1]
+	for i in range(snaps.size() - 1):
+		if snaps[i]["t"] <= rt and snaps[i + 1]["t"] >= rt:
+			a = snaps[i]
+			b = snaps[i + 1]
+			break
+	var target: Vector3
+	var ry: float
+	if rt >= b["t"]:
+		target = b["p"]
+		ry = b["ry"]
+	elif rt <= a["t"]:
+		target = a["p"]
+		ry = a["ry"]
+	else:
+		var k: float = (rt - float(a["t"])) / maxf(0.0001, float(b["t"]) - float(a["t"]))
+		target = (a["p"] as Vector3).lerp(b["p"], k)
+		ry = lerp_angle(float(a["ry"]), float(b["ry"]), k)
+	position = target
+	character.rotation.y = ry
+	var flat := Vector2(target.x - last_pos.x, target.z - last_pos.z).length() / maxf(delta, 0.0001)
+	last_pos = target
+	if character.emote_id == "":
+		character.animate(minf(flat / SPEED, 1.0), air, delta)
+	else:
+		character.animate(0.0, false, delta)
+	if character.music and character.music.playing and viewer:
+		var d := position.distance_to(viewer.position)
+		character.music.volume_db = linear_to_db(maxf(0.0001, 0.5 * clampf(1.0 - d / MUSIC_RANGE, 0.0, 1.0)))

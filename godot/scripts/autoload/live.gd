@@ -67,9 +67,12 @@ func connect_with_ticket(id: String, ticket: String) -> Dictionary:
 	return {"ok": true, "error": ""}
 
 func leave() -> void:
+	var was_active := _ws != null
 	if _ws:
 		_ws.close(1000, "bye")
 	_reset()
+	if was_active:
+		closed.emit(1000, "bye")   # screens drop the other players
 
 func _reset() -> void:
 	_ws = null

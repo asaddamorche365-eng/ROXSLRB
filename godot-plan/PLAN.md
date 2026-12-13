@@ -53,7 +53,7 @@ Legend: [ ] todo, [x] done
 
 ## Step 8 - Multiplayer live sync
 - [x] 8.1 WebSocket client to Durable Object (/ws), join/leave
-- [ ] 8.2 Send/receive position, skin, emote; interpolation
+- [x] 8.2 Send/receive position, skin, emote; interpolation
 - [ ] 8.3 Online counter, live maps list
 
 ## Step 9 - Social
