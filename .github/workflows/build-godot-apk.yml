@@ -48,9 +48,16 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p ../build
-          godot --headless --import || true
-          godot --headless --export-debug "Android" ../build/ROXSLOB.apk
-          ls -la ../build
+          set -o pipefail
+          { godot --headless --import || true; godot --headless --export-debug "Android" ../build/ROXSLOB.apk; ls -la ../build; } 2>&1 | tee ../build/export.log
+      - name: Push build log to branch ci-logs (so it can be read without the Actions UI)
+        if: always()
+        run: |
+          mkdir -p /tmp/lg && cp build/export.log /tmp/lg/export.log 2>/dev/null || echo "no export.log" > /tmp/lg/export.log
+          cd /tmp/lg && git init -q && git checkout -q -b ci-logs
+          git config user.name github-actions && git config user.email actions@github.com
+          git add . && git commit -qm "godot export log run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs
       - uses: actions/upload-artifact@v4
         with: { name: ROXSLOB-godot-apk, path: build/ROXSLOB.apk }
       - name: Publish to release "godot-latest"
