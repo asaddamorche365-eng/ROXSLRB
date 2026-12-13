@@ -52,7 +52,6 @@ func _ready() -> void:
 	info.add_theme_font_size_override("font_size", 24)
 	layer.add_child(info)
 
-	add_child(preload("res://scripts/updater.gd").new())
 	show_skin("Boy")
 
 func show_skin(skin: String) -> void:

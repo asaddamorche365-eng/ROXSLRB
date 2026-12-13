@@ -1,6 +1,6 @@
 # Progress log (update after EVERY finished sub-task)
 
-Current: Step 3, next sub-task 3.2 (login/register screen). (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
+Current: Step 3, next sub-task 3.3 (lobby screen). (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
 
 ## Log
 - 1.1 done: godot/ project (Godot 4.3, mobile renderer, sensor landscape), scenes/main.tscn + scripts/main.gd rotating cube built in code. Headless import + script check OK (the 'Parameter m is null' line in headless is the dummy renderer, ignore).
@@ -11,6 +11,8 @@ Current: Step 3, next sub-task 3.2 (login/register screen). (1.4 = user verifies
 - 2.3 done: scenes/model_test.tscn (main scene now) shows skin_boy/girl/furry on a turntable with switch buttons + updater. All 7 .glb import OK in headless Godot (hair_male, dragon_fly, sky_castle, meadow_tree too). Not yet seen on a phone.
 - STEP 2 COMPLETE.
 - 3.1 done: godot-plan/API.md lists every endpoint, bodies, responses and the WebSocket protocol. `st`/`ev` payload fields still must be read from web/bridge.js in Step 8.
+- 3.2 done: scenes/login.tscn + scripts/login.gd (main scene). Auto-login with saved token via GET /api/me, Log in / Create account buttons, server error text shown. On success -> NEXT_SCENE const in login.gd (currently model_test; change to lobby.tscn in 3.3). Updater node lives in the login scene. Server calls cannot be tested from the sandbox (workers.dev not reachable) - needs a phone test.
+- Godot headless `--check-only --script` does not know autoloads (Identifier not found: Save is expected there); validate with a normal headless run instead.
 
 ## Notes for the next AI
 - Actions logs are NOT readable via API/sandbox (blob domain blocked). The workflow pushes export.log + env.log to branch `ci-logs`; read with GET /repos/.../contents/export.log?ref=ci-logs.
