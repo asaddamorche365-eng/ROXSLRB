@@ -244,7 +244,7 @@ function skyTrees(list,fallback){
  return true}
 
 function meadow(){
- const T=textures(),R=rng(2024),mob=window.matchMedia&&matchMedia('(pointer:coarse)').matches,Q=mob?.6:1;
+ const leaf=lamT({color:0xffffff}),T=textures(),R=rng(2024),mob=window.matchMedia&&matchMedia('(pointer:coarse)').matches,Q=mob?.6:1;
  root.add(grassDisc());
  const inCastle=(dx,dz,m)=>Math.abs(dx)<CW+5+m&&Math.abs(dz)<CW+5+m,inPath=(dx,dz,w)=>Math.abs(dx)<w&&dz>CW-2;
  const spots=(n,ok,rmax)=>{const o=[];let g=0;while(o.length<n&&g++<n*40){const a=R()*6.2832,r=Math.sqrt(R())*(rmax||ISL_R-2),dx=Math.cos(a)*r,dz=Math.sin(a)*r;if(ok(dx,dz,r))o.push({x:SX+dx,z:SZ+dz,dx,dz,r:R()*6.283,s:1,c:R()})}return o};
