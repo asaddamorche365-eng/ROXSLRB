@@ -141,7 +141,9 @@ func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByt
 	check_btn.disabled = false
 	install_btn.disabled = false
 	status.text = "Downloaded. The Android installer opens now - tap Install."
-	plugin.installApk(ProjectSettings.globalize_path("user://update.apk"))
+	var err := str(plugin.installApk(ProjectSettings.globalize_path("user://update.apk")))
+	if err != "":
+		status.text = "Could not open the installer: " + err
 
 func _download_failed(why: String) -> void:
 	downloading = false

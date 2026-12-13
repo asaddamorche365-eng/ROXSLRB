@@ -41,15 +41,30 @@ public class RoxUpdater extends GodotPlugin {
   }
 
   @UsedByGodot
-  public boolean installApk(String path) {
+  public String installApk(String path) {
     try {
       Activity a = getActivity();
-      Uri uri = FileProvider.getUriForFile(a, a.getPackageName() + ".rox.fileprovider", new File(path));
+      File f = new File(path);
+      Uri uri;
+      try {
+        uri = FileProvider.getUriForFile(a, a.getPackageName() + ".rox.fileprovider", f);
+      } catch (IllegalArgumentException e) {   // file is outside every provider root: copy it into the cache
+        File c = new File(a.getCacheDir(), "rox_update.apk");
+        try (java.io.InputStream in = new java.io.FileInputStream(f); java.io.OutputStream out = new java.io.FileOutputStream(c)) {
+          byte[] buf = new byte[1 << 16];
+          int n;
+          while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
+        uri = FileProvider.getUriForFile(a, a.getPackageName() + ".rox.fileprovider", c);
+      }
       Intent i = new Intent(Intent.ACTION_VIEW);
       i.setDataAndType(uri, "application/vnd.android.package-archive");
       i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
       a.startActivity(i);
-      return true;
-    } catch (Throwable e) { return false; }
+      return "";
+    } catch (Throwable e) {
+      android.util.Log.e("RoxUpdater", "installApk failed", e);
+      return String.valueOf(e);
+    }
   }
 }
