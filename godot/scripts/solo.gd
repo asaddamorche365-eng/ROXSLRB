@@ -4,6 +4,7 @@ extends "res://scripts/world.gd"
 
 const Meadow := preload("res://scripts/meadow.gd")
 const SkyCastle := preload("res://scripts/sky_castle.gd")
+const Villa := preload("res://scripts/villa.gd")
 
 var map_title := "Solo Play - Meadow"
 
@@ -12,10 +13,15 @@ func _init() -> void:
 		ground_color = Color("#a9d8ff")   # no green below a floating island
 
 func _build_map() -> void:
-	if str(Save.get_value("solo_map", "meadow")) == "sky_castle":
+	var which := str(Save.get_value("solo_map", "meadow"))
+	if which == "sky_castle":
 		map_title = "Solo Play - Sky Castle"
 		spawn = SkyCastle.SPAWN
 		add_child(SkyCastle.new())
+	elif which == "villa":
+		map_title = "Solo Play - Luxury Villa"
+		spawn = Villa.SPAWN
+		add_child(Villa.new())
 	else:
 		spawn = Meadow.SPAWN
 		add_child(Meadow.new())

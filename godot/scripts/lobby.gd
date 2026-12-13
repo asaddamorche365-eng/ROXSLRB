@@ -394,7 +394,7 @@ func _open_solo_picker() -> void:
 	box.add_theme_constant_override("separation", 20)
 	panel.add_child(box)
 	box.add_child(_label("Solo Play - choose a map", 36))
-	for entry in [["Meadow", "meadow", Color("#2fae62")], ["Sky Castle", "sky_castle", Color("#8b5cf6")]]:
+	for entry in [["Meadow", "meadow", Color("#2fae62")], ["Sky Castle", "sky_castle", Color("#8b5cf6")], ["Luxury Villa", "villa", Color("#e8930c")]]:
 		var b := _button(entry[0], entry[2], 32)
 		b.custom_minimum_size = Vector2(0, 84)
 		b.pressed.connect(func():
