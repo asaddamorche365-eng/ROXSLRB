@@ -18,6 +18,7 @@ var toast: Label
 var toast_tween: Tween
 var polling := false
 var settings: Control
+var picker: Control
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -305,7 +306,7 @@ func _action(act: String) -> void:
 		get_tree().change_scene_to_file("res://scenes/character_edit.tscn")
 		return
 	if act == "solo":
-		get_tree().change_scene_to_file("res://scenes/solo.tscn")
+		_open_solo_picker()
 		return
 	if act == "settings":
 		_open_settings()
@@ -373,6 +374,39 @@ func _open_settings() -> void:
 	close.custom_minimum_size = Vector2(0, 76)
 	close.pressed.connect(_close_settings)
 	box.add_child(close)
+
+# Solo Play: choose the map (7.1 adds Sky Castle). The choice is remembered.
+func _open_solo_picker() -> void:
+	if picker:
+		return
+	picker = ColorRect.new()
+	picker.color = Color(0, 0, 0, 0.55)
+	picker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(picker)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	picker.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(560, 0)
+	panel.add_theme_stylebox_override("panel", _box(Color("#112242"), 28, 32))
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 20)
+	panel.add_child(box)
+	box.add_child(_label("Solo Play - choose a map", 36))
+	for entry in [["Meadow", "meadow", Color("#2fae62")], ["Sky Castle", "sky_castle", Color("#8b5cf6")]]:
+		var b := _button(entry[0], entry[2], 32)
+		b.custom_minimum_size = Vector2(0, 84)
+		b.pressed.connect(func():
+			Save.set_value("solo_map", entry[1])
+			get_tree().change_scene_to_file("res://scenes/solo.tscn"))
+		box.add_child(b)
+	var cancel := _button("Cancel", Color("#3b4a6b"), 30)
+	cancel.custom_minimum_size = Vector2(0, 76)
+	cancel.pressed.connect(func():
+		picker.queue_free()
+		picker = null)
+	box.add_child(cancel)
 
 func _close_settings() -> void:
 	settings.queue_free()

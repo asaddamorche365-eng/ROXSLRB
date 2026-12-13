@@ -46,7 +46,7 @@ Legend: [ ] todo, [x] done
 - [x] 6.3 Map menu (pause, exit to lobby), chat button
 
 ## Step 7 - Other maps
-- [ ] 7.1 Sky Castle (walkable)
+- [x] 7.1 Sky Castle (walkable)
 - [ ] 7.2 Plaza / Villa
 - [ ] 7.3 Skate park
 - [ ] 7.4 Dragon (fly/ride), sky partner ride

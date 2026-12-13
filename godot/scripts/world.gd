@@ -10,6 +10,7 @@ const MapMenu := preload("res://ui/map_menu.gd")
 const SIZE := 60.0
 
 var spawn := Vector3.ZERO   # maps set this in _build_map()
+var ground_color := Color("#8fc97c")   # sky colour below the horizon (Sky Castle uses pale blue)
 var player: CharacterBody3D
 var camera: Camera3D
 var controls: Control
@@ -83,7 +84,7 @@ func _build_sky() -> void:
 	sky_mat.sky_top_color = Color("#3fa9f5")
 	sky_mat.sky_horizon_color = Color("#cdeeff")
 	sky_mat.ground_horizon_color = Color("#cdeeff")
-	sky_mat.ground_bottom_color = Color("#8fc97c")
+	sky_mat.ground_bottom_color = ground_color
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32

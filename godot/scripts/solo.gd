@@ -1,18 +1,30 @@
 extends "res://scripts/world.gd"
-# Step 6.1/6.2 - Solo Play: the Meadow map. Lobby "Solo Play" opens scenes/solo.tscn.
+# Step 6.1/6.2/7.1 - Solo Play. The lobby picks the map (Save "solo_map": meadow | sky_castle)
+# and opens scenes/solo.tscn.
 
 const Meadow := preload("res://scripts/meadow.gd")
-const MAP_TITLE := "Solo Play - Meadow"
+const SkyCastle := preload("res://scripts/sky_castle.gd")
+
+var map_title := "Solo Play - Meadow"
+
+func _init() -> void:
+	if str(Save.get_value("solo_map", "meadow")) == "sky_castle":
+		ground_color = Color("#a9d8ff")   # no green below a floating island
 
 func _build_map() -> void:
-	spawn = Meadow.SPAWN
-	add_child(Meadow.new())
+	if str(Save.get_value("solo_map", "meadow")) == "sky_castle":
+		map_title = "Solo Play - Sky Castle"
+		spawn = SkyCastle.SPAWN
+		add_child(SkyCastle.new())
+	else:
+		spawn = Meadow.SPAWN
+		add_child(Meadow.new())
 
 func _ready() -> void:
 	super._ready()
 	var ui := get_child(get_child_count() - 1)
 	var title := Label.new()
-	title.text = MAP_TITLE
+	title.text = map_title
 	title.add_theme_font_size_override("font_size", 26)
 	title.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	title.position = Vector2(-140, 14)
