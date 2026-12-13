@@ -48,7 +48,7 @@ Legend: [ ] todo, [x] done
 ## Step 7 - Other maps
 - [x] 7.1 Sky Castle (walkable)
 - [x] 7.2 Plaza / Villa (Villa done here; the skate plaza from the same web file is 7.3)
-- [ ] 7.3 Skate park
+- [x] 7.3 Skate park
 - [ ] 7.4 Dragon (fly/ride), sky partner ride
 
 ## Step 8 - Multiplayer live sync
