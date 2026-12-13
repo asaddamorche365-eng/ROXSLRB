@@ -12,10 +12,10 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    env:
-      VERSION_CODE: ${{ 100000 + github.run_number }}
     steps:
       - uses: actions/checkout@v4
+      - name: Version code (above the old Capacitor app so it installs over it)
+        run: echo "VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: chickensoft-games/setup-godot@v2
