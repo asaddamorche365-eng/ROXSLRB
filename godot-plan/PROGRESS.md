@@ -1,6 +1,6 @@
 # Progress log (update after EVERY finished sub-task)
 
-Current: 6.2 done, next sub-task 6.3 (map menu). (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
+Current: Step 6 done, next sub-task 7.1 (Sky Castle). Build 0.6 requested by user after Step 6. (1.4 = user verifies update dialog later; skipped for now, user wants fast small steps.) CI builds the APK only when the commit message contains [build] or on manual run.
 
 ## Log
 - 1.1 done: godot/ project (Godot 4.3, mobile renderer, sensor landscape), scenes/main.tscn + scripts/main.gd rotating cube built in code. Headless import + script check OK (the 'Parameter m is null' line in headless is the dummy renderer, ignore).
@@ -27,6 +27,7 @@ Current: 6.2 done, next sub-task 6.3 (map menu). (1.4 = user verifies update dia
 - 6.1 done: scenes/solo.tscn + scripts/solo.gd (extends world.gd, adds a "Solo Play" title); lobby Solo Play tile now opens solo.tscn instead of test_ground. Content is still the test ground until 6.2 (Meadow). NOT run: Godot binary could not be downloaded in this sandbox (github.com blocked by egress policy), so only code-reviewed; verify on next run/phone. No build.
 - 5.x fix (user: boy/girl/furry .glb skins less smooth than Classic): character.gd _pose_bones now also drives hips (emote Torso turn + body move), head (emote Head turn + offset) and arm/leg offsets, scaled to model units; walking adds spine twist + head counter-turn. stop_emote resets bones. NOT run (no Godot in sandbox, github blocked). Still open: the .glb meshes only have 9 bones (no elbow/knee), so limbs stay rigid sticks; real bending needs re-rigging the 3 models with elbow/knee bones + weights. No build.
 - 6.2 done: world.gd now has a _build_map() hook + `spawn`; scripts/meadow.gd builds Meadow (36 m grass disc + invisible fence, soil circle, meadow_tree.glb auto-measured/scaled to 14 m with alpha-scissor leaves + trunk collider, 8-board octagon bench, MultiMesh grass tufts and flowers, butterflies; fewer on the low profile). solo.gd uses it. Only ONE copy of the tree (web used two for density) to save phone GPU. No tree_song/shadows yet. NOT run (no Godot in sandbox), needs phone check. No build.
+- 6.3 done: ui/map_menu.gd (Menu -> Paused panel with Resume / Exit to lobby, tree paused; Chat button -> LineEdit + Send, log in top-left for 10 s, speech bubble Label3D over the head for 6 s, local only - WebSocket chat comes in 9.4). Esc = menu, Enter = chat on PC. touch_controls.reset() added (called on pause so the stick cannot stick). Old "Exit" button replaced. STEP 6 COMPLETE. Not run (no Godot in sandbox) - needs phone test.
 
 ## Notes for the next AI
 - Actions logs are NOT readable via API/sandbox (blob domain blocked). The workflow pushes export.log + env.log to branch `ci-logs`; read with GET /repos/.../contents/export.log?ref=ci-logs.

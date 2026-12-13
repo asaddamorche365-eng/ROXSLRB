@@ -83,13 +83,16 @@ func _move_stick(at: Vector2) -> void:
 # A lost touch (app sent to background) must not leave the player walking.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		_stick_finger = -1
-		_jump_finger = -1
-		_look_finger = -1
-		_knob = Vector2.ZERO
-		move = Vector2.ZERO
-		jump = false
-		queue_redraw()
+		reset()
+
+func reset() -> void:
+	_stick_finger = -1
+	_jump_finger = -1
+	_look_finger = -1
+	_knob = Vector2.ZERO
+	move = Vector2.ZERO
+	jump = false
+	queue_redraw()
 
 func _draw() -> void:
 	var base := _origin if _stick_finger != -1 else _stick_home()

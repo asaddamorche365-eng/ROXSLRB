@@ -6,6 +6,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const TouchControls := preload("res://ui/touch_controls.gd")
 const EmoteMenu := preload("res://ui/emote_menu.gd")
 const Graphics := preload("res://scripts/graphics.gd")
+const MapMenu := preload("res://ui/map_menu.gd")
 const SIZE := 60.0
 
 var spawn := Vector3.ZERO   # maps set this in _build_map()
@@ -13,6 +14,7 @@ var player: CharacterBody3D
 var camera: Camera3D
 var controls: Control
 var fps: Label
+var bubble: Label3D
 
 func _ready() -> void:
 	Graphics.apply(get_viewport())
@@ -39,16 +41,19 @@ func _ready() -> void:
 	ui.add_child(emotes)
 	emotes.picked.connect(player.character.start_emote)
 	emotes.stopped.connect(player.character.stop_emote)
-	var back := Button.new()
-	back.text = "Exit"
-	back.focus_mode = Control.FOCUS_NONE
-	back.position = Vector2(24, 24)
-	back.custom_minimum_size = Vector2(140, 68)
-	back.add_theme_font_size_override("font_size", 28)
-	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
-	ui.add_child(back)
+	var map_menu := MapMenu.new()
+	ui.add_child(map_menu)
+	map_menu.exit_requested.connect(func(): get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
+	map_menu.paused_changed.connect(func(open: bool):
+		if open:
+			controls.reset())   # a finger lifted during the pause would leave the stick stuck
+	map_menu.chat_sent.connect(func(text: String):
+		var user: Dictionary = Save.get_value("user", {})
+		var who := str(user.get("username", "me"))
+		map_menu.add_line(who, text)
+		_bubble(text))
 	fps = Label.new()
-	fps.position = Vector2(184, 42)
+	fps.position = Vector2(336, 42)
 	fps.add_theme_font_size_override("font_size", 22)
 	ui.add_child(fps)
 
@@ -113,3 +118,24 @@ func _block(size: Vector3, at: Vector3, color: Color) -> void:
 		instance.material_override = mat
 		body.add_child(instance)
 	add_child(body)
+
+# Speech bubble over the player's head for a few seconds.
+func _bubble(text: String) -> void:
+	if bubble == null:
+		bubble = Label3D.new()
+		bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		bubble.no_depth_test = true
+		bubble.fixed_size = false
+		bubble.pixel_size = 0.004
+		bubble.font_size = 44
+		bubble.outline_size = 14
+		bubble.width = 700
+		bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bubble.position = Vector3(0, 2.35, 0)
+		player.add_child(bubble)
+	bubble.text = text
+	bubble.visible = true
+	bubble.set_meta("until", Time.get_ticks_msec() + 6000)
+	get_tree().create_timer(6.05).timeout.connect(func():
+		if bubble and Time.get_ticks_msec() >= int(bubble.get_meta("until", 0)):
+			bubble.visible = false)

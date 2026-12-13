@@ -43,7 +43,7 @@ Legend: [ ] todo, [x] done
 ## Step 6 - Solo play + first map (Meadow)
 - [x] 6.1 Solo Play entry from lobby
 - [x] 6.2 Meadow map (ground, trees, sky, lighting)
-- [ ] 6.3 Map menu (pause, exit to lobby), chat button
+- [x] 6.3 Map menu (pause, exit to lobby), chat button
 
 ## Step 7 - Other maps
 - [ ] 7.1 Sky Castle (walkable)
