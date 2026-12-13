@@ -4,6 +4,7 @@ extends Control
 
 const Character := preload("res://scripts/character.gd")
 const Graphics := preload("res://scripts/graphics.gd")
+const UpdatePage := preload("res://ui/update_page.gd")
 const POLL_SECONDS := 20.0
 
 var user: Dictionary = {}
@@ -358,6 +359,11 @@ func _open_settings() -> void:
 	low.button_pressed = Graphics.is_low()
 	low.toggled.connect(func(on: bool): Save.set_value("graphics", "low" if on else "high"))
 	box.add_child(low)
+
+	var update := _button("Check for updates  (v%s)" % str(ProjectSettings.get_setting("application/config/version", "?")), Color("#2b6f9e"), 30)
+	update.custom_minimum_size = Vector2(0, 76)
+	update.pressed.connect(func(): add_child(UpdatePage.new()))
+	box.add_child(update)
 
 	var out := _button("Log out", Color("#e5243b"), 30)
 	out.custom_minimum_size = Vector2(0, 76)
