@@ -6874,6 +6874,25 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
 
 
 /*meadow-begin*/
+/* ===== Big tree song: plays only near the big old tree in the meadow, fades out as you walk away, silent far away ===== */
+(function(){
+const TX=15,TZ=300,NEAR=12,FAR=50,VOL=.7;          /* tree position (same as the meadow centre), full volume inside NEAR, silent beyond FAR */
+let a=null;
+const make=()=>{a=new Audio('tree_song.mp3');a.loop=true;a.volume=0;a.preload='auto'};
+/* browsers only start a sound after a tap: unlock it silently on the first touch/click so it can start by itself when you walk up to the tree */
+['pointerdown','touchstart','keydown'].forEach(ev=>window.addEventListener(ev,function unlock(){window.removeEventListener(ev,unlock);
+ try{if(!a)make();if(a.paused){a.muted=true;a.play().then(()=>{if(a.volume<.01){a.pause();a.currentTime=0}a.muted=false}).catch(()=>{a.muted=false})}}catch(e){}},{passive:true}));
+function tick(dt){
+ const muted=(document.getElementById('btn-hud-sound')||{}).textContent==='Muted';
+ if(!a||a.error)make();
+ const p=playerState.position,d=Math.hypot(p.x-TX,p.z-TZ),home=typeof isHomeVisible!=='undefined'&&isHomeVisible;
+ const v=muted||home?0:VOL*Math.max(0,Math.min(1,(FAR-d)/(FAR-NEAR)));
+ a.volume=Math.max(0,Math.min(1,a.volume+(v-a.volume)*Math.min(1,dt*3)));
+ if(v>.01){if(a.paused&&performance.now()-(a._try||0)>500){a._try=performance.now();a.play().catch(()=>{})}}
+ else if(!a.paused&&a.volume<.01){a.pause();a.currentTime=0}   /* far away: stop, so it starts from the beginning next time */
+}
+const _u=updateWorldEntities;updateWorldEntities=function(dt,t){_u(dt,t);try{tick(dt)}catch(e){}};
+})();
 /* ===== Meadow: old giant tree, octagon wood bench around the trunk, soil + roots, flowers, butterflies, couple sitting ===== */
 (function(){
 const MX=15,MZ=300,R=42,S=6.4;                 /* centre, meadow radius, tree scale */
