@@ -24,7 +24,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Config
         env:
-          GAME_URL: ${{ github.event.inputs.game_url || vars.GAME_URL }}
+          GAME_URL: ${{ github.event.inputs.game_url || vars.GAME_URL || 'https://roxslob.asaddamorche365.workers.dev' }}
         run: node make-config.js
       - name: Add Android project
         run: |
