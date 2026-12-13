@@ -1,4 +1,4 @@
-name = "roxslrb"
+name = "roxslob"
 main = "worker/src/index.js"
 compatibility_date = "2025-09-01"
 
