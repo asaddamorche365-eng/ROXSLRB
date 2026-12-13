@@ -38,7 +38,7 @@ node -e "require('./test_harness.js')(async p=>{await p.screenshot({path:'a.png'
 It exposes `window.__dbg` (scene, playerState, colliders, TELEPORT_ZONES, cfh, cww, ...). `view_model.js` renders the park GLB alone.
 
 ## Deploy
-`cd worker && npx wrangler deploy` (only `worker/public` is served; `handoff/` is not). Delete `handoff/` before merging to main.
+`cd worker && npx wrangler deploy` (only `worker/public` is served; `handoff/` is not). `handoff/` already had older files on main: keep those, and remove only the skate park handoff files (this note, the original GLB, convert_park.py, floor_query.py, park_*.png, test_harness.js, view_model.js) before merging.
 
 ## Notes
 - Characters (Furry, Sweater Girl, Fox Boy) are already on main; not part of this task.
