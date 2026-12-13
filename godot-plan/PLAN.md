@@ -1,0 +1,69 @@
+# ROXSLOB -> Godot 4 native rewrite (branch: godot-rewrite)
+
+Goal: real native Android game (not WebView). Same Cloudflare server (worker/) is reused as backend. Old web game stays on `main` untouched.
+
+Rules
+- Work ONLY on branch `godot-rewrite`. Never touch `main`.
+- Do ONE sub-task at a time (e.g. 1.1). After each sub-task: commit, push, tick it below, add a line to PROGRESS.md.
+- If limit may end mid-work: stop at the last finished sub-task and push. Never leave work unpushed.
+- Native project goes in `godot/`. Old web code (web/, worker/public) is the reference to copy behaviour from.
+- Keep each step testable: end of every step = a working APK from GitHub Actions the user can install.
+
+Legend: [ ] todo, [x] done
+
+## Step 1 - Godot skeleton + APK build + in-app update
+- [ ] 1.1 Create `godot/` project (Godot 4.x, mobile renderer, landscape, package com.roxslob.game), one scene with a rotating 3D cube
+- [ ] 1.2 GitHub Action `build-godot-apk.yml`: export Android APK with persistent keystore (secret ANDROID_KEYSTORE_B64), upload to release `godot-latest`
+- [ ] 1.3 In-app update: version.json check, download + install (Android plugin or Java via Godot Android plugin)
+- [ ] 1.4 Verify: user installs APK, sees cube, update prompt works
+
+## Step 2 - Assets + project structure
+- [ ] 2.1 Copy .glb models (skin_boy, skin_girl, skin_furry, hair_male, dragon_fly, sky_castle, meadow_tree) and sounds into `godot/assets/`
+- [ ] 2.2 Folder structure (scenes/, scripts/, assets/, ui/), autoload singletons: Config (server URL), Net, Save
+- [ ] 2.3 Test scene that loads and shows a skin model
+
+## Step 3 - Login + lobby UI (connected to server)
+- [ ] 3.1 Read worker/src/index.js and list all HTTP/WS endpoints in `godot-plan/API.md`
+- [ ] 3.2 Login/register screen (same accounts as web version)
+- [ ] 3.3 Lobby screen: same layout as web (top bar, Friends, Join Map, Character, Invites, Create Map, Solo Play), cloud background, character preview
+- [ ] 3.4 Settings, logout, remember login
+
+## Step 4 - Character
+- [ ] 4.1 Load skin models + switch skin
+- [ ] 4.2 Hair styles (default male hair m1) and colors
+- [ ] 4.3 R15-style limbs (upper arm / forearm / thigh / shin) bending
+- [ ] 4.4 Character edit screen + save to server
+
+## Step 5 - Movement + controls
+- [ ] 5.1 Third-person camera + joystick + jump (touch)
+- [ ] 5.2 Walk/run/idle/jump animations
+- [ ] 5.3 Emotes (with music from emote_*.mp3)
+- [ ] 5.4 Collision / ground, low-end phone profile
+
+## Step 6 - Solo play + first map (Meadow)
+- [ ] 6.1 Solo Play entry from lobby
+- [ ] 6.2 Meadow map (ground, trees, sky, lighting)
+- [ ] 6.3 Map menu (pause, exit to lobby), chat button
+
+## Step 7 - Other maps
+- [ ] 7.1 Sky Castle (walkable)
+- [ ] 7.2 Plaza / Villa
+- [ ] 7.3 Skate park
+- [ ] 7.4 Dragon (fly/ride), sky partner ride
+
+## Step 8 - Multiplayer live sync
+- [ ] 8.1 WebSocket client to Durable Object (/ws), join/leave
+- [ ] 8.2 Send/receive position, skin, emote; interpolation
+- [ ] 8.3 Online counter, live maps list
+
+## Step 9 - Social
+- [ ] 9.1 Friends (add/manage)
+- [ ] 9.2 Invites (send/accept)
+- [ ] 9.3 Create Map / Join Map (code, friends, public)
+- [ ] 9.4 In-game chat, partner interactions (lap, kiss etc.)
+
+## Step 10 - Polish + release
+- [ ] 10.1 Performance pass on low-end phone (FPS, memory, load time)
+- [ ] 10.2 Sound/music, loading screen, haptics
+- [ ] 10.3 Bug fixes from user testing
+- [ ] 10.4 Final signed release, merge decision with user
