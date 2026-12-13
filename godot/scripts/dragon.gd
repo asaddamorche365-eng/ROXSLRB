@@ -13,6 +13,7 @@ const TOES := ["Bip01_L_Toe0Nub", "Bip01_L_Toe1Nub", "Bip01_L_Toe2Nub", "Bip01_R
 const HIP_HEIGHT := 0.9                  # character feet to hips (m)
 const RIDE_RANGE := 8.0                  # m from the dragon centre to the Ride button
 const CAM_MUL := 26.0 / 17.0             # camera pulls back while riding
+const FLY_RANGE := 40.0                  # 11.5: m from the island centre; the dragon stays in the Sky Castle chunk
 
 var island_r := 74.0                     # set by sky_castle.gd
 var wall_half := 34.0
@@ -305,7 +306,6 @@ func _process(delta: float) -> void:
 	var player := world.get("player") as CharacterBody3D
 	var f := _floor_at(x, z)
 	var ts := 0.25
-	var bound := 600.0
 	if riding:
 		var controls = world.get("controls")
 		var cam = world.get("camera")
@@ -321,8 +321,9 @@ func _process(delta: float) -> void:
 		var air0 := _air()
 		var top := (30.0 if air0 else 15.0) * UNIT * mag
 		speed += (top - speed) * minf(1.0, delta * (1.6 if air0 else 2.2))
-		var nx := clampf(x + sin(yaw) * speed * delta, -bound, bound)
-		var nz := clampf(z + cos(yaw) * speed * delta, -bound, bound)
+		var next := Vector2(x + sin(yaw) * speed * delta, z + cos(yaw) * speed * delta).limit_length(FLY_RANGE)
+		var nx := next.x
+		var nz := next.y
 		var blocked: Callable = _fly_blocked if air0 else _ground_blocked
 		if not blocked.call(nx, nz):
 			x = nx
@@ -414,7 +415,7 @@ func _sound(delta: float) -> void:
 			vol = 0.16 + 0.1 * minf(1.0, speed / (15.0 * UNIT))
 		elif world:
 			var p: Vector3 = to_local((world.get("player") as Node3D).global_position)
-			vol = 0.22 * maxf(0.0, 1.0 - Vector2(p.x - x, p.z - z).length() / (70.0 * UNIT))
+			vol = 0.22 * maxf(0.0, 1.0 - p.distance_to(Vector3(x, y, z)) / (70.0 * UNIT))
 		want = linear_to_db(maxf(vol * near, 0.0001))
 	sound.volume_db = lerpf(sound.volume_db, want, minf(1.0, delta * 4.0))
 	if sound.volume_db > -60.0:

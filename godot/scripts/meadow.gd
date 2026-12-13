@@ -55,7 +55,7 @@ func _tree_song(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var world := get_parent()
 	var at: Vector3 = world.player.global_position if world and world.get("player") else (cam.global_position if cam else SPAWN)
-	var d := Vector2(at.x - global_position.x, at.z - global_position.z).length()
+	var d := at.distance_to(global_position)   # 3D: silent from the Sky Castle above
 	var target := 0.7 * clampf((50.0 * UNIT - d) / (38.0 * UNIT), 0.0, 1.0)
 	song_volume = lerpf(song_volume, target, minf(1.0, delta * 3.0))
 	song.volume_db = linear_to_db(maxf(song_volume, 0.0001))

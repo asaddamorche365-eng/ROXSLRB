@@ -11,6 +11,7 @@ const S := 0.1                  # painted slab top (web: 0.15)
 const SPAWN := Vector3(0.0, 0.3, 48.0) * UNIT   # on the path in front of the gate, looking at the plaza
 const RAMP_SEGMENTS := 10
 
+const RADIUS := 30.0   # same as this map's radius in maps.gd
 var world_player: CharacterBody3D
 
 const Grass := preload("res://scripts/grass.gd")
@@ -39,8 +40,11 @@ func _process(delta: float) -> void:
 	_kit_process(delta)
 	if world_player == null:
 		world_player = get_parent().get("player") as CharacterBody3D
-		if world_player != null:
-			world_player.floor_max_angle = deg_to_rad(56.0)   # the half-pipe ends are about 47 degrees
+	if world_player != null:
+		# 11.5: steeper floors only while I am in the plaza (the half-pipe ends are about 47 degrees)
+		var p := to_local(world_player.global_position)
+		var inside := Vector2(p.x, p.z).length() < RADIUS
+		world_player.floor_max_angle = deg_to_rad(56.0 if inside else 45.0)
 
 # ---------------------------------------------------------------- materials
 
