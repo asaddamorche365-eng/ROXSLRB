@@ -57,7 +57,7 @@ Legend: [ ] todo, [x] done
 - [x] 8.3 Online counter, live maps list
 
 ## Step 9 - Social
-- [ ] 9.1 Friends (add/manage)
+- [x] 9.1 Friends (add/manage)
 - [ ] 9.2 Invites (send/accept)
 - [ ] 9.3 Create Map / Join Map (code, friends, public)
 - [ ] 9.4 In-game chat, partner interactions (lap, kiss etc.)
