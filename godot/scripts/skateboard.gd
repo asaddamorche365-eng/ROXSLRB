@@ -2,7 +2,7 @@ extends Node3D
 # Step 12.1 - skateboards of the Skate Plaza. Added by skate_plaza.gd at the board rack.
 #   near the rack: "Take board" / "Put back"; with a board: "Ride" / "Get off" (or E).
 # The board is carried at my side until I ride it; leaving the plaza puts it back. Local only (sync = 12.4),
-# riding physics live in player.gd _skate() (skate pose = 12.3).
+# riding physics live in player.gd _skate(), the skate pose in character.gd _play_skate (12.3).
 
 const DECK_TOP := 0.15          # m from the floor to the top of the deck
 const RACK_RANGE := 2.5         # m from the rack front
@@ -135,6 +135,8 @@ func _get_off() -> void:
 	riding = false
 	player.skate_speed = 0.0
 	player.character.skating = false
+	player.character.skate_pitch = 0.0
+	player.character.skate_push = false
 	player.character.position.y = 0.0
 	board.get_parent().remove_child(board)
 	player.add_child(board)
@@ -156,6 +158,7 @@ func _tilt() -> void:
 	else:
 		angle = clampf(player.velocity.y * 0.08, -0.15, 0.4)
 	board.rotation.x = lerp_angle(board.rotation.x, -angle, 0.3)
+	player.character.skate_pitch = board.rotation.x   # 12.3 - the rider tilts with the deck
 
 func put_back() -> void:
 	if board == null:

@@ -22,7 +22,10 @@ var walk_phase := 0.0
 var clock := 0.0
 var emote_id := ""
 var seated := false   # 7.4 - sitting astride the dragon
-var skating := false  # 12.1 - standing on a skateboard: no walk cycle (skate pose = 12.3)
+var skating := false: set = _set_skating   # 12.1 - standing on a skateboard (pose = 12.3, _play_skate)
+var skate_speed := 0.0   # 12.3 - set by player.gd while skating: m/s along my facing (negative = rolling back)
+var skate_push := false  # 12.3 - the stick is pushing (player.gd): a foot goes down and kicks
+var skate_pitch := 0.0   # 12.3 - deck pitch (rad, skateboard.gd _tilt): the body tilts with the ramp
 var sit_mode := ""    # 9.5 - "" / "sit" / "lap_top" / "lap_bottom" (sitting.gd)
 var sit_stool := false
 var head_yaw := 0.0   # 9.5 - head turned toward the partner while seated (rad)
@@ -31,6 +34,12 @@ var act_type := ""    # 9.4 - partner act (kiss/shy/kick/fall) playing; stays se
 var act_time := 0.0
 var _act_done := {}
 var _dizzy: Node3D
+var _sk := {"a": 0.3, "lean": 0.1, "roll": 0.0, "af": 0.7, "ab": 0.75}   # smoothed skate pose values
+var _sk_phase := 0.0   # push cycle: sin > 0 = back foot on the ground pushing
+var _sk_land := 0.0    # seconds of landing crouch left
+var _sk_air := false
+var _sk_yaw := 0.0
+var _sk_base := Transform3D.IDENTITY   # model transform before skating
 var music: AudioStreamPlayer
 var rest := {}   # rest positions of the "Classic" parts
 var look := {}   # gender, hair, hair_color, skin_color, outfit_color, body, makeup
@@ -91,8 +100,9 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 		return
 	var want := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 	var bob := 0.0
-	if skating:
-		speed = 0.0
+	if skating and not seated:
+		_play_skate(delta, airborne)
+		return
 	if seated:
 		want = {"arm_l": -1.05, "arm_r": -1.05, "leg_l": -1.15, "leg_r": -1.15}
 	elif airborne:
@@ -116,6 +126,89 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 		(model.get_node("Torso") as Node3D).position.y = 2.82 + bob
 	else:
 		_pose_bones()
+
+# Step 12.3 - skate pose. Numbers and stance follow the web game (skatePoseValues + seatAvatar in
+# worker/public/index.html): the body stands sideways on the deck, legs splay along it (feet stay on the
+# deck because the hips drop), the body leans into the speed, arms out for balance. While slow one
+# foot goes down and pushes (dakka), then both feet are back on the deck. Turns lean the body sideways,
+# a landing crouches. Both the Classic body and the .glb skins use the emote frame format.
+const SKATE_TOP := 9.0       # = player.gd SKATE_MAX (m/s), speed 1.0
+const SKATE_LEG := 1.9       # leg length in blocky units
+const SKATE_LX := 0.48       # hip joint x in blocky units
+
+func _set_skating(on: bool) -> void:
+	if on == skating:
+		return
+	skating = on
+	if model == null:
+		return
+	if on:
+		_sk_base = model.transform
+		_sk_phase = 0.0
+		_sk_land = 0.0
+		_sk_air = false
+		_sk_yaw = rotation.y
+		_sk = {"a": 0.3, "lean": 0.1, "roll": 0.0, "af": 0.7, "ab": 0.75}
+		stop_emote()
+	else:
+		model.transform = _sk_base
+		_reset_pose()
+
+func _play_skate(delta: float, airborne: bool) -> void:
+	var v := clampf(absf(skate_speed) / SKATE_TOP, 0.0, 1.0)
+	if _sk_air and not airborne:
+		_sk_land = 0.3
+	_sk_air = airborne
+	_sk_land = maxf(0.0, _sk_land - delta)
+	var land := _sk_land / 0.3
+	# push cycle: advances while pushing; a started stroke is finished, then both feet stay on the deck
+	var stroke := sin(_sk_phase) > 0.0
+	if (skate_push and not airborne) or stroke:
+		_sk_phase = fposmod(_sk_phase + delta * lerpf(8.5, 5.0, v), TAU)
+	else:
+		_sk_phase = 0.0
+	var fade := 1.0 - clampf((v - 0.4) / 0.35, 0.0, 1.0)   # pushing fades out as speed builds up
+	var kick := 0.0 if airborne or v < 0.03 else maxf(0.0, sin(_sk_phase)) * fade
+	var stroke_p := smoothstep(0.0, 1.0, clampf(_sk_phase / PI, 0.0, 1.0))
+	# turning: lean the body into the turn (yaw rate, + = turning left)
+	var rate := angle_difference(_sk_yaw, rotation.y) / maxf(delta, 0.0001)
+	_sk_yaw = rotation.y
+	var blend := 1.0 - exp(-delta * 14.0)
+	var want_a := clampf(0.28 + 0.1 * v + 0.1 * land + (0.08 if airborne else 0.0) + 0.25 * kick, 0.2, 0.6)
+	var want_lean := 0.06 + 0.14 * v + 0.08 * kick - (0.06 if airborne else 0.0)
+	var sway := sin(clock * 2.3) * 0.05 * (1.0 - v)
+	var want_roll := clampf(-rate * 0.07 * (0.3 + v), -0.35, 0.35) if not airborne else 0.0
+	_sk["a"] = lerpf(_sk["a"], want_a, blend)
+	_sk["lean"] = lerpf(_sk["lean"], want_lean, blend)
+	_sk["roll"] = lerpf(_sk["roll"], want_roll, blend)
+	_sk["af"] = lerpf(_sk["af"], 1.35 if airborne else 0.7 + 0.45 * kick + sway, blend)
+	_sk["ab"] = lerpf(_sk["ab"], 1.35 if airborne else 0.75 + 0.2 * kick - sway, blend)
+	var a: float = _sk["a"]
+	var lean: float = _sk["lean"]
+	# hip drop keeps both feet on the deck when the legs spread (a little more for the pushing foot)
+	var drop := SKATE_LEG * (1.0 - cos(a)) + 0.15 * kick
+	var tl := tan(lean) * SKATE_LX
+	# back foot: steps down beside the board, then sweeps back along it
+	var back_z := lerpf(-a + lean, lerpf(lean - 0.05, -0.5, stroke_p), kick)
+	var frame := [
+		[Quaternion.IDENTITY, Vector3.ZERO],
+		[Quaternion(Vector3.UP, 0.9), Vector3.ZERO],   # look where the board goes
+		[Quaternion(Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.BACK, -float(_sk["ab"]))), Vector3.ZERO],   # ArmL = back arm
+		[Quaternion(Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.BACK, float(_sk["af"]))), Vector3.ZERO],   # ArmR = front arm
+		[Quaternion(Basis(Vector3.RIGHT, -0.3 * kick) * Basis(Vector3.BACK, back_z)), Vector3(0, -tl, 0)],   # LegL = back foot
+		[Quaternion(Basis(Vector3.BACK, a + lean)), Vector3(0, tl, 0)],   # LegR = front foot (toward the nose)
+	]
+	if skin_id == "default":
+		_apply_frame(frame)
+	else:
+		_pose_bones(frame)
+	# whole body: stand sideways on the deck, lean about the hip, tilt with the deck, hip drop
+	var u := HEIGHT / Blocky.UNITS_TALL
+	var hip := Vector3(0, SKATE_LEG * u, 0)
+	var inner := Basis(Vector3.UP, -PI / 2.0) * Basis(Vector3.RIGHT, _sk["roll"]) * Basis(Vector3.BACK, -lean)
+	var pitch := Basis(Vector3.RIGHT, skate_pitch)
+	var at := hip + inner * (_sk_base.origin - hip) + Vector3(0, -drop * u, 0)
+	model.transform = Transform3D(pitch * inner * _sk_base.basis, pitch * at)
 
 # Step 5.3 - emotes. animate() plays them; moving or jumping stops them (player.gd).
 func start_emote(id: String) -> void:

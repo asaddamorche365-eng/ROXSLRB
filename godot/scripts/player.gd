@@ -116,6 +116,8 @@ func _skate(direction: Vector3, jumping: bool, delta: float) -> void:
 		var real := get_real_velocity()
 		skate_speed = real.x * heading.x + real.z * heading.z
 	_feet(delta)
+	character.skate_speed = skate_speed   # 12.3 - the pose follows speed, pushing, turning
+	character.skate_push = pushing and grounded
 	character.animate(0.0, not is_on_floor(), delta)
 
 # 10.2 - footsteps and the landing thud (short hops off stair edges stay quiet)
