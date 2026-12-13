@@ -52,7 +52,7 @@ Legend: [ ] todo, [x] done
 - [x] 7.4 Dragon (fly/ride); sky partner seat + angel staircase wait for multiplayer (Step 8/9)
 
 ## Step 8 - Multiplayer live sync
-- [ ] 8.1 WebSocket client to Durable Object (/ws), join/leave
+- [x] 8.1 WebSocket client to Durable Object (/ws), join/leave
 - [ ] 8.2 Send/receive position, skin, emote; interpolation
 - [ ] 8.3 Online counter, live maps list
 
