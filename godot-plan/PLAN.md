@@ -58,7 +58,7 @@ Legend: [ ] todo, [x] done
 
 ## Step 9 - Social
 - [x] 9.1 Friends (add/manage)
-- [ ] 9.2 Invites (send/accept)
+- [x] 9.2 Invites (send/accept)
 - [ ] 9.3 Create Map / Join Map (code, friends, public)
 - [ ] 9.4 In-game chat, partner interactions (lap, kiss etc.)
 

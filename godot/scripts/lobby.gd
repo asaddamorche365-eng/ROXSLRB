@@ -8,6 +8,7 @@ const Graphics := preload("res://scripts/graphics.gd")
 const UpdatePage := preload("res://ui/update_page.gd")
 const LiveMaps := preload("res://ui/live_maps.gd")
 const Friends := preload("res://ui/friends.gd")
+const Invites := preload("res://ui/invites.gd")
 const POLL_SECONDS := 20.0
 
 var user: Dictionary = {}
@@ -18,6 +19,7 @@ var stat_friends: Label
 var stat_rooms: Button
 var live_maps: Control
 var friends_panel: Control
+var invites_panel: Control
 var badges := {}
 var toast: Label
 var toast_tween: Tween
@@ -320,6 +322,9 @@ func _action(act: String) -> void:
 	if act == "friends":
 		_open_friends()
 		return
+	if act == "invites":
+		_open_invites()
+		return
 	# The real screens arrive in later steps (9.x social).
 	_show_toast(act.capitalize() + ": coming soon")
 
@@ -347,6 +352,14 @@ func _open_friends() -> void:
 	friends_panel.changed.connect(_refresh)   # keep badge + ONLINE counter in step
 	friends_panel.closed.connect(_refresh)
 	add_child(friends_panel)
+
+func _open_invites() -> void:
+	if invites_panel and is_instance_valid(invites_panel):
+		return
+	invites_panel = Invites.new()
+	invites_panel.changed.connect(_refresh)   # keep both Invites badges in step
+	invites_panel.closed.connect(_refresh)
+	add_child(invites_panel)
 
 func _open_settings() -> void:
 	if settings:
