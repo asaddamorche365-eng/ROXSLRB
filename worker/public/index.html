@@ -1638,16 +1638,19 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 m.position.set(...p); m.rotation.set(...rot); m.scale.set(...s); m.castShadow = true;
                 grp.add(m);
             };
-            if (female) { // messy bun, side-swept fringe, loose strands
-                add(dome(R + 0.04, 0.46), [0, 0.9, 0]);
-                add(box, [0, 0.72, -0.38], [0, 0, 0], [1.25, 0.75, 0.55]);
-                add(new THREE.IcosahedronGeometry(0.4, 1), [0.05, 1.5, -0.12], [0, 0, 0], [1.15, 0.85, 1]);
-                for (let i = 0; i < 7; i++) add(spike, [Math.cos(i * 0.9) * 0.34, 1.72 + (i % 2) * 0.06, Math.sin(i * 0.9) * 0.28 - 0.12], [Math.sin(i * 0.9) * 0.9, 0, -Math.cos(i * 0.9) * 0.9], [0.55, 0.9, 0.55]);
-                add(new THREE.SphereGeometry(0.34, 8, 5), [-0.24, 1.08, 0.38], [0, 0, 0.55], [1.35, 0.42, 0.9]);
-                add(new THREE.SphereGeometry(0.3, 8, 5), [0.3, 1.1, 0.37], [0, 0, -0.55], [1.15, 0.4, 0.9]);
+            if (female) { // smooth hair: rounded cap, soft bun, side-swept fringe, smooth side strands (no spikes)
+                mat = mat.clone(); mat.flatShading = false; mat.needsUpdate = true;
+                const ell = (rx, ry, rz) => { const e = new THREE.SphereGeometry(1, 28, 18); e.scale(rx, ry, rz); return e; };
+                const cap = new THREE.SphereGeometry(R + 0.04, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2); cap.scale(1, 0.46 / (R + 0.04), 1);
+                add(cap, [0, 0.9, 0]);
+                add(ell(0.66, 0.38, 0.29), [0, 0.72, -0.38]);                 // back of the head
+                add(ell(0.4, 0.34, 0.4), [0.05, 1.5, -0.12]);                 // soft bun
+                add(ell(0.46, 0.17, 0.4), [0, 1.32, -0.05]);                  // smooth blend from cap into bun
+                add(ell(0.46, 0.15, 0.2), [-0.24, 1.08, 0.4], [0, 0, 0.55]);  // side-swept fringe
+                add(ell(0.4, 0.14, 0.2), [0.3, 1.1, 0.38], [0, 0, -0.55]);
                 [-1, 1].forEach((sx) => {
-                    add(box, [sx * 0.6, 0.55, 0.3], [0, 0, sx * 0.04], [0.13, 0.95, 0.18]);
-                    add(spike, [sx * 0.63, -0.08, 0.3], [Math.PI, 0, sx * 0.1], [0.5, 0.9, 0.5]);
+                    add(ell(0.075, 0.5, 0.11), [sx * 0.6, 0.55, 0.3], [0, 0, sx * 0.04]);   // long smooth side strand
+                    add(ell(0.06, 0.16, 0.085), [sx * 0.63, 0.0, 0.3], [0, 0, sx * 0.08]);  // soft rounded tip
                 });
             } else { // smooth neat cut: rounded cap, soft fringe, rounded sideburns (no spikes)
                 mat = mat.clone(); mat.flatShading = false; mat.needsUpdate = true;
