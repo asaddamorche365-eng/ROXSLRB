@@ -5469,13 +5469,24 @@ function extras(){if(isHomeVisible||social.act||social.kiss||myRide())return[];c
  if(social.bot&&!E&&!botEm)l.push(['Partner emotes',botEmote]);return l}
 const _rb=renderBar;renderBar=function(list){_rb(list.concat(extras()))};
 
+/* ---- emote music: Boogie Down + Gambler Dance play their song while danced (yours at full volume, other players' by distance, synced to their dance) ---- */
+const SONG={boogie:'emote_boogie.mp3',gambler:'emote_gambler.mp3'},snd={};
+function song(id){let a=snd[id];if(!a){a=new Audio(SONG[id]);a.loop=true;a.preload='auto';a.volume=0;snd[id]=a}return a}
+function music(now){const want={},muted=(document.getElementById('btn-hud-sound')||{}).textContent==='Muted';
+ if(!isHomeVisible&&!muted){
+  if(E&&SONG[E.id])want[E.id]={v:.85,t0:E.t0};
+  Object.keys(others).forEach(id=>{const p=others[id];if(!p.E||!p.emOn||!SONG[p.E.id]||!p.parts)return;const d=flatDist(p.parts.group.position,playerState.position),v=.7*Math.max(0,1-d/45);if(v>.02&&(!want[p.E.id]||v>want[p.E.id].v))want[p.E.id]={v,t0:p.E.t0}})}
+ for(const id in SONG){const w=want[id],a=snd[id]||(w?song(id):null);if(!a)continue;
+  if(w){if(a.paused&&now-(a._try||0)>1000){a._try=now;if(a.duration>0)a.currentTime=((now-w.t0)/1000)%a.duration;a.play().catch(()=>{})}a.volume=Math.max(0,Math.min(1,a.volume+(w.v-a.volume)*.2))}
+  else if(!a.paused){a.volume=Math.max(0,a.volume-.08);if(a.volume<=.01)a.pause()}}}
+
 function tick(){const now=performance.now();hookNet();btn.style.display=isHomeVisible?'none':'block';if(isHomeVisible)pn.style.display='none';
  const P=playerState.parts;
  if(E&&P){if(social.act||social.kiss||myRide()||worldState.isFlying||pressedKeys['Space'])stopEmote();
   else{if(E.gl){const u=smooth(Math.min(1,(now-E.gl.s)/450)),g=E.gl;playerState.position.x=g.x0+(g.x1-g.x0)*u;playerState.position.z=g.z0+(g.z1-g.z0)*u;playerState.rotationY=g.r0+wrapA(g.r1-g.r0)*u;if(u>=1)E.gl=null}
    const t=emT(E,now);if(!E.e.loop&&(now-E.t0)/1000>=E.e.d)stopEmote();else applyPose(P,E.e,t,Math.min(1,(now-E.start)/220))}}
  if(botEm){if(botEm.follow&&!E)botEm=null;else if(botEm.id==='dapgo'&&now-botEm.t0>1100)botEm=null;else if(!botEm.follow&&now-botEm.t0>25000)botEm=null}
- remoteTick(now)}
+ remoteTick(now);try{music(now)}catch(e){console.error('emote music',e)}}
 const _uw=updateWorldEntities;updateWorldEntities=function(dt,t){_uw(dt,t);try{tick()}catch(e){console.error('emote',e)}};
 })();
 
