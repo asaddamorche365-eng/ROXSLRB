@@ -8,6 +8,14 @@ const SPEED := 16.0 * UNIT
 const JUMP_SPEED := 15.5 * UNIT
 const GRAVITY := 38.0 * UNIT
 const TURN_RATE := 14.0
+# 12.2 - skateboard (m, s)
+const SKATE_MAX := 9.0        # top speed from pushing (walking is 5.5)
+const SKATE_LIMIT := 14.0     # top speed with a ramp's help
+const SKATE_PUSH := 4.5       # speed gained per second while pushing
+const SKATE_ROLL := 0.9       # speed lost per second rolling free
+const SKATE_BRAKE := 9.0      # stick pulled back
+const SKATE_SLOPE := 0.8      # how much of gravity a slope adds
+const OLLIE_SPEED := JUMP_SPEED * 0.9
 
 var character: Node3D
 var move := Vector2.ZERO   # x = right, y = forward, length 0..1
@@ -15,6 +23,7 @@ var camera_yaw := 0.0
 var jump_held := false
 var locked := false   # 9.4 - partner act playing (social.gd): no walking / jumping
 var sitting := false  # 9.5 - on a seat or a lap (sitting.gd places me): no physics at all
+var skate_speed := 0.0   # 12.2 - along my facing; negative = rolling backwards (down a ramp)
 var _air := 0.0       # 10.2 - seconds off the floor
 var _walked := 0.0    # 10.2 - metres since the last footstep
 
@@ -43,6 +52,10 @@ func _physics_process(delta: float) -> void:
 	var stick := Vector2.ZERO if locked else move
 	var jumping := jump_held and not locked
 	var direction := (forward * stick.y + right * stick.x).limit_length(1.0)
+	if character.skating:
+		_skate(direction, jumping, delta)
+		return
+	floor_snap_length = 0.1
 	velocity.x = direction.x * SPEED
 	velocity.z = direction.z * SPEED
 	if direction.length() > 0.1 and not locked:
@@ -60,6 +73,50 @@ func _physics_process(delta: float) -> void:
 		character.stop_emote()
 	var speed := Vector2(get_real_velocity().x, get_real_velocity().z).length() / SPEED
 	character.animate(minf(speed, 1.0), not is_on_floor(), delta)
+
+# 12.2 - the stick steers and pushes, pulling it back brakes, slopes speed up / slow down, jump = ollie.
+func _skate(direction: Vector3, jumping: bool, delta: float) -> void:
+	var grounded := is_on_floor()
+	var yaw: float = character.rotation.y
+	var amount := direction.length()
+	var pushing := false
+	if amount > 0.25 and not locked:
+		var back := skate_speed < -0.3   # rolling backwards: steer the way I travel
+		var diff := angle_difference(yaw + (PI if back else 0.0), atan2(direction.x, direction.z))
+		var pace := minf(absf(skate_speed) / SKATE_MAX, 1.0)
+		if absf(diff) > 2.4 and absf(skate_speed) > 1.0:
+			if grounded:
+				skate_speed = move_toward(skate_speed, 0.0, SKATE_BRAKE * delta)
+		else:
+			var turn := lerpf(6.0, 2.4, pace) * (1.0 if grounded else 0.4) * delta
+			yaw += clampf(diff, -turn, turn)
+			if grounded and absf(skate_speed) < SKATE_MAX * amount:
+				skate_speed += (-SKATE_PUSH if back else SKATE_PUSH) * delta
+				pushing = true
+		character.stop_emote()
+	character.rotation.y = yaw
+	var heading := Vector3(sin(yaw), 0, cos(yaw))
+	if grounded:
+		var slope := (Vector3.DOWN * GRAVITY).slide(get_floor_normal())
+		skate_speed += slope.dot(heading) * SKATE_SLOPE * delta
+		if not pushing:
+			skate_speed = move_toward(skate_speed, 0.0, SKATE_ROLL * delta)
+	skate_speed = clampf(skate_speed, -SKATE_LIMIT, SKATE_LIMIT)
+	velocity.x = heading.x * skate_speed
+	velocity.z = heading.z * skate_speed
+	if not grounded:
+		velocity.y -= GRAVITY * delta
+	elif jumping:
+		velocity.y = OLLIE_SPEED
+		Fx.play("jump")
+		Fx.buzz(20)
+	floor_snap_length = 0.4   # stay on the ramp at speed
+	move_and_slide()
+	if is_on_wall():   # bumped into something: keep only what is left
+		var real := get_real_velocity()
+		skate_speed = real.x * heading.x + real.z * heading.z
+	_feet(delta)
+	character.animate(0.0, not is_on_floor(), delta)
 
 # 10.2 - footsteps and the landing thud (short hops off stair edges stay quiet)
 func _feet(delta: float) -> void:
