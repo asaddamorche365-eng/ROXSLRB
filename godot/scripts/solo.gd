@@ -1,35 +1,19 @@
 extends "res://scripts/world.gd"
-# Step 6.1/6.2/7.1/7.3 - Solo Play. The lobby picks the map (Save "solo_map": meadow | sky_castle | villa | skate_plaza)
-# and opens scenes/solo.tscn.
+# Step 6.1/6.2/7.1 - Solo Play. The lobby picks the map (Save "solo_map" = id from scripts/maps.gd)
+# and opens scenes/solo.tscn. Maps are listed in scripts/maps.gd, nothing to change here for a new map.
 
-const Meadow := preload("res://scripts/meadow.gd")
-const SkyCastle := preload("res://scripts/sky_castle.gd")
-const Villa := preload("res://scripts/villa.gd")
-const SkatePlaza := preload("res://scripts/skate_plaza.gd")
+const Maps := preload("res://scripts/maps.gd")
 
-var map_title := "Solo Play - Meadow"
+var entry := Maps.find(str(Save.get_value("solo_map", "meadow")))
+var map_title := "Solo Play - " + str(entry["title"])
 
 func _init() -> void:
-	if str(Save.get_value("solo_map", "meadow")) == "sky_castle":
-		ground_color = Color("#a9d8ff")   # no green below a floating island
+	ground_color = Maps.ground_color(entry)   # e.g. no green below a floating island
 
 func _build_map() -> void:
-	var which := str(Save.get_value("solo_map", "meadow"))
-	if which == "sky_castle":
-		map_title = "Solo Play - Sky Castle"
-		spawn = SkyCastle.SPAWN
-		add_child(SkyCastle.new())
-	elif which == "villa":
-		map_title = "Solo Play - Luxury Villa"
-		spawn = Villa.SPAWN
-		add_child(Villa.new())
-	elif which == "skate_plaza":
-		map_title = "Solo Play - Skate Plaza"
-		spawn = SkatePlaza.SPAWN
-		add_child(SkatePlaza.new())
-	else:
-		spawn = Meadow.SPAWN
-		add_child(Meadow.new())
+	var script := Maps.map_script(entry)
+	spawn = Maps.spawn_of(script)
+	add_child(script.new())
 
 func _ready() -> void:
 	super._ready()

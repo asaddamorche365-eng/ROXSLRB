@@ -3,6 +3,7 @@ extends Control
 # Layout copied from web/lobby.html. Counters and badges come from GET /api/lobby.
 
 const Character := preload("res://scripts/character.gd")
+const Maps := preload("res://scripts/maps.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const UpdatePage := preload("res://ui/update_page.gd")
 const POLL_SECONDS := 20.0
@@ -394,11 +395,11 @@ func _open_solo_picker() -> void:
 	box.add_theme_constant_override("separation", 20)
 	panel.add_child(box)
 	box.add_child(_label("Solo Play - choose a map", 36))
-	for entry in [["Meadow", "meadow", Color("#2fae62")], ["Sky Castle", "sky_castle", Color("#8b5cf6")], ["Luxury Villa", "villa", Color("#e8930c")], ["Skate Plaza", "skate_plaza", Color("#14b8a6")]]:
-		var b := _button(entry[0], entry[2], 32)
+	for entry in Maps.visible_maps():
+		var b := _button(str(entry["title"]), Color(str(entry["color"])), 32)
 		b.custom_minimum_size = Vector2(0, 72)
 		b.pressed.connect(func():
-			Save.set_value("solo_map", entry[1])
+			Save.set_value("solo_map", str(entry["id"]))
 			get_tree().change_scene_to_file("res://scenes/solo.tscn"))
 		box.add_child(b)
 	var cancel := _button("Cancel", Color("#3b4a6b"), 30)
