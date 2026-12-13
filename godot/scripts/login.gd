@@ -1,7 +1,7 @@
 extends Control
 # Step 3.2 - login / register. Same accounts as the web version (POST /api/login, /api/register, GET /api/me).
 
-const NEXT_SCENE := "res://scenes/model_test.tscn"   # becomes res://scenes/lobby.tscn in Step 3.3
+const NEXT_SCENE := "res://scenes/lobby.tscn"
 
 var user_edit: LineEdit
 var pass_edit: LineEdit
