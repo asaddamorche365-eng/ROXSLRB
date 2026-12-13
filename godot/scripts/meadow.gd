@@ -18,6 +18,8 @@ const SPAWN := Vector3(0, 0, 4.6)   # south of the bench, looking at the tree
 
 var flies: Array = []
 var clock := 0.0
+var song: AudioStreamPlayer
+var song_volume := 0.0
 
 func _ready() -> void:
 	_ground()
@@ -26,9 +28,16 @@ func _ready() -> void:
 	_bench()
 	_plants()
 	_butterflies()
+	song = AudioStreamPlayer.new()   # 10.2 - the big tree's song
+	var stream := load("res://assets/sounds/tree_song.mp3") as AudioStreamMP3
+	stream.loop = true
+	song.stream = stream
+	song.bus = "Music"
+	add_child(song)
 
 func _process(delta: float) -> void:
 	clock += delta
+	_tree_song(delta)
 	for f in flies:
 		var node: Node3D = f["node"]
 		var a: float = f["phase"] + clock * f["speed"]
@@ -38,6 +47,20 @@ func _process(delta: float) -> void:
 		var flap := sin(clock * 16.0 + f["phase"]) * 1.0
 		(node.get_node("WingL") as Node3D).rotation.z = flap
 		(node.get_node("WingR") as Node3D).rotation.z = -flap
+
+# Like the web game: full volume near the trunk, fades out walking away, restarts when you come back.
+func _tree_song(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var world := get_parent()
+	var at: Vector3 = world.player.global_position if world and world.get("player") else (cam.global_position if cam else SPAWN)
+	var d := Vector2(at.x - global_position.x, at.z - global_position.z).length()
+	var target := 0.7 * clampf((50.0 * UNIT - d) / (38.0 * UNIT), 0.0, 1.0)
+	song_volume = lerpf(song_volume, target, minf(1.0, delta * 3.0))
+	song.volume_db = linear_to_db(maxf(song_volume, 0.0001))
+	if target > 0.01 and not song.playing:
+		song.play()
+	elif target <= 0.01 and song_volume < 0.01 and song.playing:
+		song.stop()
 
 func _material(color: Color, double_sided := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

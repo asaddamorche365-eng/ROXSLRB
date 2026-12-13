@@ -251,6 +251,8 @@ func _on_event(ev: Dictionary) -> void:
 		ask_from = from
 		ask_until = now + ASK_SHOW
 		_toast(_name_of(from) + " wants a kiss")
+		Fx.play("pop")
+		Fx.buzz(60)
 		return
 	# an answer only counts for a request I really sent
 	if not ["yes", "no", "shy", "kick"].has(type) or asked_id != from or now > asked_until:
@@ -288,6 +290,12 @@ func _start_act(type: String, id: String, gap: float) -> void:
 	var r := _remote(id)
 	if r == null or not act.is_empty():
 		return
+	if type == "kiss":
+		Fx.play("pop")
+		Fx.buzz(60)
+	elif type == "fall" or type == "kick":
+		Fx.play("hit")
+		Fx.buzz(250 if type == "fall" else 60)
 	if sitting.sitting():
 		act = {"type": type, "t": 0.0, "with": id, "seated": true}
 		player.character.start_act(type)

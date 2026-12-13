@@ -68,7 +68,7 @@ Legend: [ ] todo, [x] done
 
 ## Step 10 - Polish + release
 - [x] 10.1 Performance pass on low-end phone (FPS, memory, load time) - texture memory + load time done, FPS needs the phone (stats line in the world HUD)
-- [ ] 10.2 Sound/music, loading screen, haptics
+- [x] 10.2 Sound/music, loading screen, haptics
 - [ ] 10.3 Bug fixes from user testing
 - [ ] 10.4 Final signed release, merge decision with user
 

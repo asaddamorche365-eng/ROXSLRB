@@ -60,7 +60,7 @@ func _on_live_closed(code: int, reason: String, ui: Node) -> void:
 	ui.add_child(l)
 	await get_tree().create_timer(2.5).timeout
 	if is_inside_tree():
-		get_tree().change_scene_to_file("res://scenes/lobby.tscn")
+		Loader.go("res://scenes/lobby.tscn")
 
 func _banner_box() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()

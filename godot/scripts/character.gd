@@ -124,6 +124,7 @@ func start_emote(id: String) -> void:
 	if Emotes.SONGS.has(id):
 		if music == null:
 			music = AudioStreamPlayer.new()
+			music.bus = "Music"
 			add_child(music)
 		var stream := load("res://assets/sounds/" + Emotes.SONGS[id][0]) as AudioStreamMP3
 		stream.loop = true

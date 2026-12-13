@@ -15,6 +15,8 @@ var camera_yaw := 0.0
 var jump_held := false
 var locked := false   # 9.4 - partner act playing (social.gd): no walking / jumping
 var sitting := false  # 9.5 - on a seat or a lap (sitting.gd places me): no physics at all
+var _air := 0.0       # 10.2 - seconds off the floor
+var _walked := 0.0    # 10.2 - metres since the last footstep
 
 func _ready() -> void:
 	var shape := CapsuleShape3D.new()
@@ -50,8 +52,25 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	elif jumping:
 		velocity.y = JUMP_SPEED
+		Fx.play("jump")
+		Fx.buzz(20)
 	move_and_slide()
+	_feet(delta)
 	if stick.length() > 0.25 or jumping:
 		character.stop_emote()
 	var speed := Vector2(get_real_velocity().x, get_real_velocity().z).length() / SPEED
 	character.animate(minf(speed, 1.0), not is_on_floor(), delta)
+
+# 10.2 - footsteps and the landing thud (short hops off stair edges stay quiet)
+func _feet(delta: float) -> void:
+	if not is_on_floor():
+		_air += delta
+		return
+	if _air > 0.25:
+		Fx.play("land")
+		Fx.buzz(35)
+	_air = 0.0
+	_walked += Vector2(get_real_velocity().x, get_real_velocity().z).length() * delta
+	if _walked > 1.8:
+		_walked = 0.0
+		Fx.play("step")

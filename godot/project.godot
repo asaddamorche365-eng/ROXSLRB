@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="ROXSLOB"
-config/version="0.9.4"
+config/version="0.9.5"
 run/main_scene="res://scenes/login.tscn"
 config/icon="res://icon.svg"
 config/features=PackedStringArray("4.3", "Mobile")
@@ -15,6 +15,8 @@ Config="*res://scripts/autoload/config.gd"
 Save="*res://scripts/autoload/save.gd"
 Net="*res://scripts/autoload/net.gd"
 Live="*res://scripts/autoload/live.gd"
+Fx="*res://scripts/autoload/fx.gd"
+Loader="*res://scripts/autoload/loader.gd"
 
 [display]
 

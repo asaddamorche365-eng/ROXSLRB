@@ -139,7 +139,7 @@ func _build_panel() -> Control:
 	buttons.add_theme_constant_override("separation", 12)
 	col.add_child(buttons)
 	var back := _button("Back", Color("#3b4a6b"))
-	back.pressed.connect(func(): get_tree().change_scene_to_file(LOBBY))
+	back.pressed.connect(func(): Loader.go(LOBBY))
 	save_button = _button("Save", Color("#2fae62"))
 	save_button.pressed.connect(_save)
 	for b in [back, save_button]:
@@ -213,10 +213,10 @@ func _save() -> void:
 		user["avatar"] = r["data"]["avatar"]
 		Save.set_value("user", user)
 		Save.set_value("skin", "default")
-		get_tree().change_scene_to_file(LOBBY)
+		Loader.go(LOBBY)
 	elif r["code"] == 401:
 		Net.set_token("")
-		get_tree().change_scene_to_file("res://scenes/login.tscn")
+		Loader.go("res://scenes/login.tscn")
 	else:
 		status.text = "Could not save. Check internet and try again."
 

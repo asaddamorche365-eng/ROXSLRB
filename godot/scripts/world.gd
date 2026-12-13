@@ -64,7 +64,7 @@ func _ready() -> void:
 	emotes.stopped.connect(player.character.stop_emote)
 	map_menu = MapMenu.new()
 	ui.add_child(map_menu)
-	map_menu.exit_requested.connect(func(): get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
+	map_menu.exit_requested.connect(func(): Loader.go("res://scenes/lobby.tscn"))
 	map_menu.paused_changed.connect(func(open: bool):
 		if open:
 			controls.reset())   # a finger lifted during the pause would leave the stick stuck

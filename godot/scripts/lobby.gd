@@ -297,7 +297,7 @@ func _refresh() -> void:
 	polling = false
 	if r["code"] == 401:
 		Net.set_token("")
-		get_tree().change_scene_to_file("res://scenes/login.tscn")
+		Loader.go("res://scenes/login.tscn")
 		return
 	if not r["ok"] or typeof(r["data"]) != TYPE_DICTIONARY:
 		return
@@ -315,7 +315,7 @@ func _apply(data: Dictionary) -> void:
 
 func _action(act: String) -> void:
 	if act == "character":
-		get_tree().change_scene_to_file("res://scenes/character_edit.tscn")
+		Loader.go("res://scenes/character_edit.tscn")
 		return
 	if act == "solo":
 		_open_solo_picker()
@@ -396,7 +396,7 @@ func _join_room(room_id: String) -> void:
 	if not r["ok"]:
 		_show_toast(str(r["error"]))
 		return
-	get_tree().change_scene_to_file("res://scenes/solo.tscn")
+	Loader.go("res://scenes/solo.tscn")
 
 func _open_settings() -> void:
 	if settings:
@@ -413,7 +413,7 @@ func _open_settings() -> void:
 	panel.add_theme_stylebox_override("panel", _box(Color("#112242"), 28, 32))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 20)
+	box.add_theme_constant_override("separation", 8)   # 10.2: more rows, must fit 720 px
 	panel.add_child(box)
 	box.add_child(_label("Settings", 40))
 	box.add_child(_label("Account: " + str(user.get("username", "player")), 28))
@@ -434,17 +434,27 @@ func _open_settings() -> void:
 	low.toggled.connect(func(on: bool): Save.set_value("graphics", "low" if on else "high"))
 	box.add_child(low)
 
+	for item in [["Sound effects", "sfx"], ["Music", "music"], ["Vibration", "haptics"]]:   # 10.2
+		var sw := CheckButton.new()
+		sw.text = item[0]
+		sw.focus_mode = Control.FOCUS_NONE
+		sw.add_theme_font_size_override("font_size", 28)
+		sw.button_pressed = Fx.enabled(item[1])
+		var key: String = item[1]
+		sw.toggled.connect(func(on: bool): Fx.set_enabled(key, on))
+		box.add_child(sw)
+
 	var update := _button("Check for updates  (v%s)" % str(ProjectSettings.get_setting("application/config/version", "?")), Color("#2b6f9e"), 30)
-	update.custom_minimum_size = Vector2(0, 76)
+	update.custom_minimum_size = Vector2(0, 60)
 	update.pressed.connect(func(): add_child(UpdatePage.new()))
 	box.add_child(update)
 
 	var out := _button("Log out", Color("#e5243b"), 30)
-	out.custom_minimum_size = Vector2(0, 76)
+	out.custom_minimum_size = Vector2(0, 60)
 	out.pressed.connect(_logout.bind(out))
 	box.add_child(out)
 	var close := _button("Close", Color("#3b4a6b"), 30)
-	close.custom_minimum_size = Vector2(0, 76)
+	close.custom_minimum_size = Vector2(0, 60)
 	close.pressed.connect(_close_settings)
 	box.add_child(close)
 
@@ -472,7 +482,7 @@ func _open_solo_picker() -> void:
 		b.custom_minimum_size = Vector2(0, 72)
 		b.pressed.connect(func():
 			Save.set_value("solo_map", str(entry["id"]))
-			get_tree().change_scene_to_file("res://scenes/solo.tscn"))
+			Loader.go("res://scenes/solo.tscn"))
 		box.add_child(b)
 	var cancel := _button("Cancel", Color("#3b4a6b"), 30)
 	cancel.custom_minimum_size = Vector2(0, 76)
@@ -492,4 +502,4 @@ func _logout(button: Button) -> void:
 	await Net.request("POST", "/api/logout")
 	Net.set_token("")
 	Save.set_value("user", {})
-	get_tree().change_scene_to_file("res://scenes/login.tscn")
+	Loader.go("res://scenes/login.tscn")

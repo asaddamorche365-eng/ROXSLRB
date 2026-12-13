@@ -49,6 +49,7 @@ func _ready() -> void:
 	_load_model()
 	_make_ui()
 	sound = AudioStreamPlayer.new()
+	sound.bus = "SFX"
 	var s := load("res://assets/sounds/dragon_wings.mp3") as AudioStreamMP3
 	if s:
 		s.loop = true
