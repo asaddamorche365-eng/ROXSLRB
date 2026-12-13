@@ -13,7 +13,7 @@ Legend: [ ] todo, [x] done
 
 ## Step 1 - Godot skeleton + APK build + in-app update
 - [x] 1.1 Create `godot/` project (Godot 4.x, mobile renderer, landscape, package com.roxslob.game), one scene with a rotating 3D cube
-- [ ] 1.2 GitHub Action `build-godot-apk.yml`: export Android APK with persistent keystore (secret ANDROID_KEYSTORE_B64), upload to release `godot-latest`
+- [x] 1.2 GitHub Action `build-godot-apk.yml`: export Android APK with persistent keystore (secret ANDROID_KEYSTORE_B64), upload to release `godot-latest`
 - [ ] 1.3 In-app update: version.json check, download + install (Android plugin or Java via Godot Android plugin)
 - [ ] 1.4 Verify: user installs APK, sees cube, update prompt works
 
