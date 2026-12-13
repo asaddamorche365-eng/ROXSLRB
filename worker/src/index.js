@@ -1,7 +1,7 @@
 // ROXSLOB server — Cloudflare Worker + D1 (accounts, friends, maps) + Durable Object (live map relay)
 
 const ZONE_COUNT = 9;                    // must match TELEPORT_ZONES in the game
-const SESSION_MS = 30 * 24 * 3600 * 1000;
+const SESSION_MS = 180 * 24 * 3600 * 1000;   // sliding: renewed every time you open the game
 const ONLINE_MS = 40 * 1000;             // "online" = lobby poll in the last 40s
 const ROOM_ALIVE_MS = 6 * 3600 * 1000;   // a map vanishes after 6h without players
 const ROOM_PURGE_MS = 24 * 3600 * 1000;
@@ -109,6 +109,15 @@ async function requireUser(req, env) {
   const u = await authUser(req, env);
   if (!u) throw new HttpError(401, 'Please log in again');
   return u;
+}
+
+// keep the login alive: push the expiry forward (at most once an hour per session)
+async function renewSession(req, env) {
+  const m = (req.headers.get('Authorization') || '').match(/^Bearer ([\w-]{20,80})$/);
+  if (!m) return;
+  const now = Date.now();
+  await env.DB.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at < ?')
+    .bind(now + SESSION_MS, await sha256hex(m[1]), now + SESSION_MS - 3600 * 1000).run();
 }
 
 async function newSession(env, userId) {
@@ -224,6 +233,7 @@ async function lobby(req, env) {
   const me = await requireUser(req, env);
   const now = Date.now();
   await env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(now, me.id).run();
+  await renewSession(req, env);
 
   const [frs, invs, live] = await Promise.all([
     env.DB.prepare(
@@ -484,7 +494,7 @@ export default {
       if (path === '/api/register' && method === 'POST') return await register(req, env);
       if (path === '/api/login' && method === 'POST') return await login(req, env);
       if (path === '/api/logout' && method === 'POST') return await logout(req, env);
-      if (path === '/api/me' && method === 'GET') return json({ user: publicUser(await requireUser(req, env)) });
+      if (path === '/api/me' && method === 'GET') { const u = await requireUser(req, env); await renewSession(req, env); return json({ user: publicUser(u) }); }
       if (path === '/api/me/avatar' && method === 'PUT') return await saveAvatar(req, env);
       if (path === '/api/lobby' && method === 'GET') return await lobby(req, env);
       if (path === '/api/friends/request' && method === 'POST') return await friendRequest(req, env);

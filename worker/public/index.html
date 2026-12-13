@@ -5950,7 +5950,18 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
   var apiBase = (store.get('rx_api') || window.RX_API || '').replace(/\/+$/, '');
-  var token = store.get('rx_token') || '';
+  // the login token is kept in localStorage AND a long-lived cookie, so a browser that clears one still stays logged in
+  var tokenStore = {
+    get: function () {
+      var t = store.get('rx_token');
+      if (t) return t;
+      var m = document.cookie.match(/(?:^|; )rx_token=([\w-]+)/);
+      return m ? m[1] : '';
+    },
+    set: function (t) { store.set('rx_token', t); try { document.cookie = 'rx_token=' + t + '; max-age=31536000; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) {} },
+    del: function () { store.del('rx_token'); try { document.cookie = 'rx_token=; max-age=0; path=/'; } catch (e) {} }
+  };
+  var token = tokenStore.get();
   var me = null;                       // {username, avatar}
   var S = { friends: [], incoming: [], outgoing: [], invites: [], liveRooms: 0 };
   var curRoom = null;                  // map we are standing in (null = lobby or solo)
@@ -6112,7 +6123,7 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
     if (mode === 'register' && p !== $('#rx-pass2').value) { err.textContent = 'The two passwords do not match'; return; }
     btn.disabled = true;
     api('POST', mode === 'login' ? '/api/login' : '/api/register', { username: u, password: p }).then(function (j) {
-      token = j.token; store.set('rx_token', token);
+      token = j.token; tokenStore.set(token);
       $('#rx-pass').value = ''; $('#rx-pass2').value = '';
       afterLogin(j.user, mode === 'register');
     }).catch(function (ex) { err.textContent = ex.message; }).then(function () { btn.disabled = false; });
@@ -6130,7 +6141,7 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
   }
 
   function forceLogout(msg) {
-    token = ''; store.del('rx_token'); me = null; curRoom = null; ctxRoom = null;
+    token = ''; tokenStore.del(); me = null; curRoom = null; ctxRoom = null;
     if (inWorld) { RXG.leave(); RXG.toHome(); }
     showAuth(msg);
   }
@@ -6591,8 +6602,15 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
     window.RXUI = { toLobby: toLobby, invitePanel: function () { if (curRoom) openInvitePanel(curRoom); else toast('Join or create a map first', { kind: 'bad' }); } };
 
     if (token) {
-      api('GET', '/api/me').then(function (j) { afterLogin(j.user, false); })
-        .catch(function (e) { if (token && e.message !== 'Session expired') { showAuth('Cannot reach the server. Check your connection or the server address.'); } else if (!token) { /* forceLogout already showed auth */ } });
+      var tryMe = function (n) {
+        api('GET', '/api/me').then(function (j) { tokenStore.set(token); afterLogin(j.user, false); })
+          .catch(function (e) {
+            if (!token) return; // session really expired: forceLogout already showed the login page
+            if (n < 3) return setTimeout(function () { tryMe(n + 1); }, 1500 * (n + 1)); // flaky network: do NOT log out, retry
+            showAuth('Cannot reach the server right now. Your login is saved, try again in a moment.');
+          });
+      };
+      tryMe(0);
     } else showAuth('');
   }
 
