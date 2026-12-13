@@ -7,6 +7,7 @@ extends "res://scripts/map_kit.gd"
 # Stairs are drawn as steps but collide as a smooth ramp (CharacterBody3D cannot climb 0.17 m steps).
 
 const Graphics := preload("res://scripts/graphics.gd")
+const Dragon := preload("res://scripts/dragon.gd")
 const ISL_R := 74.0             # island radius
 const CW := 34.0                # half size of the wall square
 const SPAWN := Vector3(0.0, 0.3, (ISL_R - 10.0) * UNIT)   # on the road, south of the gate, looking at the castle
@@ -28,6 +29,10 @@ func _ready() -> void:
 	_flush()
 	_trees()
 	_plants()
+	var dragon := Dragon.new()
+	dragon.island_r = ISL_R
+	dragon.wall_half = CW
+	add_child(dragon)
 
 func _process(delta: float) -> void:
 	_kit_process(delta)

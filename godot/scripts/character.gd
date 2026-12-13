@@ -20,6 +20,7 @@ var pose := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 var walk_phase := 0.0
 var clock := 0.0
 var emote_id := ""
+var seated := false   # 7.4 - sitting astride the dragon
 var emote_time := 0.0
 var music: AudioStreamPlayer
 var rest := {}   # rest positions of the "Classic" parts
@@ -75,7 +76,9 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 		return
 	var want := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 	var bob := 0.0
-	if airborne:
+	if seated:
+		want = {"arm_l": -1.05, "arm_r": -1.05, "leg_l": -1.15, "leg_r": -1.15}
+	elif airborne:
 		want = {"arm_l": -2.5, "arm_r": -2.5, "leg_l": 0.3, "leg_r": -0.3}
 	elif speed > 0.05:   # a gentle stick push walks, a full push runs
 		walk_phase += delta * lerpf(6.0, 13.0, speed)
