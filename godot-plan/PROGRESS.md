@@ -25,6 +25,7 @@ Current: 6.1 done, next sub-task 6.2 (Meadow map). (1.4 = user verifies update d
 - Build requested by user after Step 5 (version 0.5) for phone testing. Note: the workflow only runs on push when something under godot/ changed AND the message has [build].
 - Godot headless `--check-only --script` does not know autoloads (Identifier not found: Save is expected there); validate with a normal headless run instead.
 - 6.1 done: scenes/solo.tscn + scripts/solo.gd (extends world.gd, adds a "Solo Play" title); lobby Solo Play tile now opens solo.tscn instead of test_ground. Content is still the test ground until 6.2 (Meadow). NOT run: Godot binary could not be downloaded in this sandbox (github.com blocked by egress policy), so only code-reviewed; verify on next run/phone. No build.
+- 5.x fix (user: boy/girl/furry .glb skins less smooth than Classic): character.gd _pose_bones now also drives hips (emote Torso turn + body move), head (emote Head turn + offset) and arm/leg offsets, scaled to model units; walking adds spine twist + head counter-turn. stop_emote resets bones. NOT run (no Godot in sandbox, github blocked). Still open: the .glb meshes only have 9 bones (no elbow/knee), so limbs stay rigid sticks; real bending needs re-rigging the 3 models with elbow/knee bones + weights. No build.
 
 ## Notes for the next AI
 - Actions logs are NOT readable via API/sandbox (blob domain blocked). The workflow pushes export.log + env.log to branch `ci-logs`; read with GET /repos/.../contents/export.log?ref=ci-logs.

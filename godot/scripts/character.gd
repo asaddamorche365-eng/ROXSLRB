@@ -126,6 +126,8 @@ func stop_emote() -> void:
 			var node := model.get_node(part) as Node3D
 			node.position = rest[part]
 			node.quaternion = Quaternion.IDENTITY
+	elif model:
+		_pose_bones()   # back to the rest pose (hips/head/limbs)
 
 func _play_emote(delta: float) -> void:
 	emote_time += delta
@@ -154,17 +156,48 @@ func _play_emote(delta: float) -> void:
 		node.quaternion = torso_turn * turn
 
 # The .glb skins face the same way; their "L" bones are on +x (our "r" side).
+# Bones: hips > spine > head/armL/armR, hips > legL/legR. Emotes drive the hips (Torso) and head too.
 func _pose_bones(frame: Array = []) -> void:
 	var down := 1.45 if skin_id == "furry" else 0.0
+	# emote offsets are in blocky units; bone positions are in model units (before model.scale)
+	var unit := (HEIGHT / Blocky.UNITS_TALL) / maxf(model.scale.x, 0.0001)
+	var twist := (pose["arm_r"] - pose["arm_l"]) * 0.14   # walking: shoulders swing against the hips
 	for s in model.find_children("*", "Skeleton3D", true, false):
 		var skeleton := s as Skeleton3D
+		var hips := skeleton.find_bone("hips")
+		if hips >= 0:
+			var rest_pose := skeleton.get_bone_rest(hips)
+			var turn := Quaternion.IDENTITY
+			var move := Vector3.ZERO
+			if not frame.is_empty():
+				turn = frame[0][0]
+				move = frame[0][1] * unit
+			skeleton.set_bone_pose_rotation(hips, rest_pose.basis.get_rotation_quaternion() * turn)
+			skeleton.set_bone_pose_position(hips, rest_pose.origin + move)
+		var spine := skeleton.find_bone("spine")
+		if spine >= 0:
+			var base := skeleton.get_bone_rest(spine).basis.get_rotation_quaternion()
+			skeleton.set_bone_pose_rotation(spine, base * Quaternion(Vector3.UP, twist if frame.is_empty() else 0.0))
+		var head := skeleton.find_bone("head")
+		if head >= 0:
+			var rest_pose := skeleton.get_bone_rest(head)
+			var turn := Quaternion(Vector3.UP, -twist * 0.8)
+			var move := Vector3.ZERO
+			if not frame.is_empty():
+				turn = frame[1][0]
+				move = frame[1][1] * unit
+			skeleton.set_bone_pose_rotation(head, rest_pose.basis.get_rotation_quaternion() * turn)
+			skeleton.set_bone_pose_position(head, rest_pose.origin + move)
 		# bone, walk pose, emote part, T-pose correction
 		for item in [["armL", "arm_r", 3, -down], ["armR", "arm_l", 2, down], ["legL", "leg_r", 5, 0.0], ["legR", "leg_l", 4, 0.0]]:
 			var bone := skeleton.find_bone(item[0])
 			if bone >= 0:
-				var base := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+				var rest_pose := skeleton.get_bone_rest(bone)
+				var base := rest_pose.basis.get_rotation_quaternion()
 				var turn: Quaternion = Quaternion(Vector3.RIGHT, pose[item[1]]) if frame.is_empty() else frame[item[2]][0]
 				skeleton.set_bone_pose_rotation(bone, base * turn * Quaternion(Vector3.BACK, item[3]))
+				var move := Vector3.ZERO if frame.is_empty() else (frame[item[2]][1] as Vector3) * unit
+				skeleton.set_bone_pose_position(bone, rest_pose.origin + move)
 		var tail := skeleton.find_bone("tail")
 		if tail >= 0:
 			var base := skeleton.get_bone_rest(tail).basis.get_rotation_quaternion()
