@@ -525,6 +525,7 @@ export class RoomDO {
     this.state = state;
     this.env = env;
     this.rate = new WeakMap();
+    this.chatAt = new WeakMap();
   }
 
   open() {
@@ -598,6 +599,12 @@ export class RoomDO {
         const a = w.deserializeAttachment();
         if (a && a.id === m.to) { try { w.send(JSON.stringify({ t: 'e', ev })); } catch {} }
       }
+    } else if (m.t === 'c' && typeof m.text === 'string') {
+      // in-map chat: trimmed, max 200 chars, at most one message per 700 ms per player
+      const text = m.text.trim().slice(0, 200);
+      if (!text || Date.now() - (this.chatAt.get(ws) || 0) < 700) return;
+      this.chatAt.set(ws, Date.now());
+      this.broadcast({ t: 'c', id: me.id, name: me.name, text }, me.id);
     } else if (m.t === 'ping') {
       try { ws.send('{"t":"pong"}'); } catch {}
     }

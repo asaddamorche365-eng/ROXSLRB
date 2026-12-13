@@ -552,6 +552,7 @@
   function updatePill() {
     var pill = $('#rx-pill');
     pill.hidden = !inWorld;
+    chatShow(inWorld && !!curRoom);
     if (!inWorld) return;
     $('#rx-pill-invite').hidden = !curRoom;
     if (curRoom) {
@@ -563,6 +564,46 @@
       $('#rx-pill-code').textContent = '—';
       $('#rx-pill-count').textContent = '1';
     }
+  }
+
+  // ------------------------------------------------------------ in-map chat (online maps only)
+  var chatEl = null, chatSend = null;
+  function chatBuild() {
+    if (chatEl) return;
+    chatEl = document.createElement('div'); chatEl.id = 'rx-chat'; chatEl.hidden = true;
+    chatEl.innerHTML = '<button id="rx-chat-btn" type="button" aria-label="Chat">\uD83D\uDCAC</button><div id="rx-chat-feed"></div>' +
+      '<div id="rx-chat-bar" hidden><input id="rx-chat-in" maxlength="200" autocomplete="off" placeholder="Say something\u2026"><button id="rx-chat-go" type="button">Send</button></div>';
+    document.body.appendChild(chatEl);
+    var bar = chatEl.querySelector('#rx-chat-bar'), inp = chatEl.querySelector('#rx-chat-in');
+    function closeBar() { bar.hidden = true; inp.blur(); }
+    function sendNow() {
+      var t = inp.value.trim();
+      if (t && chatSend) { chatSend(t); chatAdd('You', t, true); }
+      inp.value = ''; closeBar();
+    }
+    chatEl.querySelector('#rx-chat-btn').onclick = function () { bar.hidden = !bar.hidden; if (!bar.hidden) inp.focus(); else inp.blur(); };
+    chatEl.querySelector('#rx-chat-go').onclick = sendNow;
+    // keep typing away from the game's WASD / hotkeys
+    ['keydown', 'keyup', 'keypress'].forEach(function (ev) { inp.addEventListener(ev, function (e) { e.stopPropagation(); if (ev === 'keydown') { if (e.key === 'Enter') sendNow(); else if (e.key === 'Escape') closeBar(); } }); });
+  }
+  function chatShow(on) {
+    chatBuild();
+    chatEl.hidden = !on;
+    if (!on) { chatEl.querySelector('#rx-chat-bar').hidden = true; chatEl.querySelector('#rx-chat-feed').innerHTML = ''; }
+  }
+  function chatAdd(name, text, mine) {
+    chatBuild();
+    var feed = chatEl.querySelector('#rx-chat-feed'), row = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
+    row.className = 'rx-chat-m' + (mine ? ' me' : '');
+    b.textContent = name + ': '; s.textContent = text;
+    row.appendChild(b); row.appendChild(s); feed.appendChild(row);
+    while (feed.children.length > 6) feed.removeChild(feed.firstChild);
+    setTimeout(function () { row.classList.add('fade'); }, 8000);
+    setTimeout(function () { if (row.parentNode) row.parentNode.removeChild(row); }, 9000);
+  }
+  function chatRecv(id, name, text) {
+    if (typeof text !== 'string') return;
+    chatAdd(String(name || roster.get(id) || 'Player').slice(0, 16), text.slice(0, 200), false);
   }
 
   // Cloudflare WebSocket transport plugged into the game's existing network layer
@@ -597,14 +638,18 @@
         case 'left': var n = roster.get(m.id); roster.delete(m.id); cbs.drop(m.id); updatePill(); if (n) toast(n + ' left', { ms: 2000 }); break;
         case 's': cbs.onState(m.id, m.st); break;
         case 'e': cbs.onEvent(m.ev); break;
+        case 'c': chatRecv(m.id, m.name, m.text); break;
       }
     }
     open();
-    return {
+    var tr = {
       send: function (st) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 's', st: st })); },
       event: function (to, ev) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'e', to: to, ev: ev })); },
-      leave: function () { closed = true; try { ws && ws.close(1000); } catch (e) {} }
+      chat: function (text) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'c', text: text })); },
+      leave: function () { closed = true; if (chatSend === tr.chat) chatSend = null; try { ws && ws.close(1000); } catch (e) {} }
     };
+    chatSend = tr.chat;
+    return tr;
   }
 
   // ------------------------------------------------------------ share links  (#join=CODE)

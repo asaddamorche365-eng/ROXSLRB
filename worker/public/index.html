@@ -364,6 +364,19 @@
 }
 @media (prefers-reduced-motion: reduce) { #rx-root * { animation: none !important; transition: none !important; } }
 
+/* in-map chat (online maps only) */
+#rx-chat { position: fixed; left: 0; top: 0; z-index: 37; pointer-events: none; font-family: inherit; }
+#rx-chat[hidden] { display: none; }
+#rx-chat-btn { position: fixed; left: max(env(safe-area-inset-left), 10px); top: calc(max(env(safe-area-inset-top), 8px) + 64px); width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
+  background: rgba(15,23,42,.72); font-size: 22px; line-height: 1; pointer-events: auto; }
+#rx-chat-feed { position: fixed; left: calc(max(env(safe-area-inset-left), 10px) + 52px); top: calc(max(env(safe-area-inset-top), 8px) + 64px); width: min(300px, 46vw); display: flex; flex-direction: column; gap: 4px; }
+.rx-chat-m { background: rgba(15,23,42,.62); color: #fff; font-size: 13px; line-height: 1.25; padding: 4px 8px; border-radius: 10px; word-break: break-word; transition: opacity .9s; }
+.rx-chat-m b { color: #7fe7ff; } .rx-chat-m.me b { color: #ffb3d1; } .rx-chat-m.fade { opacity: 0; }
+#rx-chat-bar { position: fixed; left: 50%; transform: translateX(-50%); top: max(env(safe-area-inset-top), 8px); width: min(420px, 88vw); display: flex; gap: 6px; pointer-events: auto; }
+#rx-chat-bar[hidden] { display: none; }
+#rx-chat-in { flex: 1; min-width: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,.3); background: rgba(15,23,42,.92); color: #fff; padding: 9px 12px; font-size: 15px; outline: none; }
+#rx-chat-go { border: 0; border-radius: 12px; padding: 0 16px; font-weight: 700; color: #fff; background: linear-gradient(180deg, #ff86ae, #ff4f8a); }
+
 </style>
 </head>
 <body>
@@ -1309,6 +1322,8 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 toast.classList.add('opacity-0');
             }, 2600);
         }
+
+        const noToast = () => {};
 
         function evaluateOrientationOverlay() {
             const overlay = document.getElementById('rotate-overlay');
@@ -3551,7 +3566,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
             const currentlyNight = worldState.timeOfDay >= 18.5 || worldState.timeOfDay < 6.0;
             worldState.timeOfDay = currentlyNight ? 10.5 : 22.0;
             updateDayNightCycle(0);
-            showToast(currentlyNight ? '☀️ Switched to Day — Lights OFF' : '🌙 Switched to Night — Lights ON');
+            noToast(currentlyNight ? '☀️ Switched to Day — Lights OFF' : '🌙 Switched to Night — Lights ON');
         }
 
         // =====================================================================
@@ -3719,7 +3734,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 }
                 if (touchFlyBtn) touchFlyBtn.className = 'hud-btn w-12 h-12 rounded-full bg-amber-600 border-2 border-white/50 text-white font-bold text-[10px] flex flex-col items-center justify-center cursor-pointer';
                 if (altBox) { altBox.classList.remove('hidden'); altBox.classList.add('flex'); }
-                showToast('🕊️ Fly Mode ON — Space/UP to ascend, Shift/DOWN to descend');
+                noToast('🕊️ Fly Mode ON — Space/UP to ascend, Shift/DOWN to descend');
             } else {
                 if (playerState.flyAura) playerState.flyAura.visible = false;
                 if (hudFlyBtn) {
@@ -3728,7 +3743,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 }
                 if (touchFlyBtn) touchFlyBtn.className = 'hud-btn w-12 h-12 rounded-full bg-sky-600/90 border-2 border-white/40 text-white font-bold text-[10px] flex flex-col items-center justify-center cursor-pointer';
                 if (altBox) { altBox.classList.add('hidden'); altBox.classList.remove('flex'); }
-                showToast('Landed — Fly Mode OFF');
+                noToast('Landed — Fly Mode OFF');
             }
         }
 
@@ -3812,7 +3827,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 worldState.drivingVehicle = null;
                 if (playerState.parts) playerState.parts.group.scale.set(1, 1, 1);
                 updateRideButtonLabel();
-                showToast('Exited vehicle');
+                noToast('Exited vehicle');
                 return;
             }
             if (worldState.sailingBoat) {
@@ -3823,7 +3838,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 playerState.position.set(exitX, 0.2, bz);
                 playerState.velocity.set(0, 0, 0);
                 updateRideButtonLabel();
-                showToast('Stepped onto riverbank');
+                noToast('Stepped onto riverbank');
                 return;
             }
             if (worldState.sit) {
@@ -3837,7 +3852,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 playerState.position.copy(worldState.ridingCycle.mesh.position).add(new THREE.Vector3(2.2, 0, 0));
                 worldState.ridingCycle = null;
                 updateRideButtonLabel();
-                showToast('Got off');
+                noToast('Got off');
                 return;
             }
             if (worldState.ridingSwing) {
@@ -3845,7 +3860,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 playerState.position.copy(worldState.ridingSwing.group.position).add(new THREE.Vector3(0, 0, 6).applyEuler(new THREE.Euler(0, worldState.ridingSwing.group.rotation.y, 0)));
                 worldState.ridingSwing = null;
                 updateRideButtonLabel();
-                showToast('Got off the Dhulna');
+                noToast('Got off the Dhulna');
                 return;
             }
 
@@ -3856,7 +3871,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 let index = nearest.index;
                 if (nearest.kind === 'wheel') { const v = new THREE.Vector3(); let low = 1e9; window.CABS.forEach((c, i) => { c.getWorldPosition(v); if (v.y < low) { low = v.y; index = i; } }); }
                 social.seat = freeSeat(nearest.kind, index); worldState.sit = { kind: nearest.kind, index };
-                showToast(nearest.kind === 'wheel' ? '🎡 Ferris Wheel e uthla! Partner thakle 💋 Kiss chapo, namte Exit chapo' : '🪑 Bench e bosla');
+                noToast(nearest.kind === 'wheel' ? '🎡 Ferris Wheel e uthla! Partner thakle 💋 Kiss chapo, namte Exit chapo' : '🪑 Bench e bosla');
                 updateRideButtonLabel(); return;
             }
             if (!nearest) {
@@ -3870,26 +3885,26 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 playerState.petAnimTimer = 0.7;
                 spawnHeartEffect(pet.mesh.position);
                 SoundManager.playPet(pet.type === 'cat');
-                showToast(pet.type === 'dog' ? '🐾 Woof! You petted the cute dog! ❤️' : '🐾 Meow! The cat loves head pats! ❤️');
+                noToast(pet.type === 'dog' ? '🐾 Woof! You petted the cute dog! ❤️' : '🐾 Meow! The cat loves head pats! ❤️');
                 return;
             }
             if (nearest.kind === 'boat') {
                 social.seat = freeSeat('boat', riverBoats.indexOf(nearest.ref)); worldState.sailingBoat = nearest.ref; nearest.ref.playerSailing = true; worldState.camPitch = 0.5;
-                showToast('⛵ Sailing Nouka! Steer with WASD / Joystick');
+                noToast('⛵ Sailing Nouka! Steer with WASD / Joystick');
             } else if (nearest.kind === 'cycle') {
                 const ci = parkCycles.indexOf(nearest.ref);
                 if (nearest.ref.board && boardTaken(ci)) { showToast('🛹 Skateboard e 2 jon uthte parbe na!'); return; }
                 social.seat = nearest.ref.board ? 0 : freeSeat('cycle', ci); worldState.ridingCycle = nearest.ref; nearest.ref.playerRiding = true;
                 SoundManager.playBell();
-                showToast(nearest.ref.board ? '🛹 Skateboard! WASD / Joystick = push, Space = ollie, Space again in air = kickflip' : '🚲 Riding Bicycle! Pedal with WASD / Joystick');
+                noToast(nearest.ref.board ? '🛹 Skateboard! WASD / Joystick = push, Space = ollie, Space again in air = kickflip' : '🚲 Riding Bicycle! Pedal with WASD / Joystick');
             } else if (nearest.kind === 'swing') {
                 social.seat = freeSeat('swing', parkSwings.indexOf(nearest.ref)); worldState.ridingSwing = nearest.ref; nearest.ref.playerRiding = true; worldState.camYaw = nearest.ref.group.rotation.y + Math.PI; worldState.camPitch = 0.3;
-                showToast('🎠 Swinging on Dhulna! Press W/S to swing higher');
+                noToast('🎠 Swinging on Dhulna! Press W/S to swing higher');
             } else {
                 social.seat = nearest.kind === 'car' ? freeSeat('car', trafficVehicles.indexOf(nearest.ref)) : 0;
                 worldState.drivingVehicle = nearest.ref; nearest.ref.playerDriving = social.seat === 0;
                 SoundManager.playHorn(nearest.kind === 'bus');
-                showToast(nearest.kind === 'bus' ? '🚌 Driving City Bus! (Press H for Horn)' : '🚗 Driving Car! (Press H for Horn)');
+                noToast(nearest.kind === 'bus' ? '🚌 Driving City Bus! (Press H for Horn)' : '🚗 Driving Car! (Press H for Horn)');
             }
             updateRideButtonLabel();
         }
@@ -5070,7 +5085,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
             worldCamera.updateProjectionMatrix();
             worldRenderer.setSize(w, h);
 
-            showToast(`Welcome, ${avatarConfig.name}! Explore Sakura Park, Mega City & Pet Cats/Dogs`);
+            noToast(`Welcome, ${avatarConfig.name}! Explore Sakura Park, Mega City & Pet Cats/Dogs`);
         }
 
         function returnToHomeScreen() {
@@ -5120,7 +5135,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 const on = SoundManager.toggle();
                 const btn = document.getElementById('btn-hud-sound');
                 if (btn) btn.textContent = on ? '🔊' : '🔇';
-                showToast(on ? '🔊 Sound ON' : '🔇 Sound Muted');
+                noToast(on ? '🔊 Sound ON' : '🔇 Sound Muted');
             });
             document.getElementById('btn-open-home')?.addEventListener('click', returnToHomeScreen);
             document.getElementById('btn-toggle-daynight')?.addEventListener('click', manualToggleDayNight);
@@ -5133,7 +5148,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 const z = TELEPORT_ZONES[currentZoneIdx];
                 playerState.position.copy(z.pos);
                 playerState.velocity.set(0, 0, 0);
-                showToast(`Teleported to ${z.name}`);
+                noToast(`Teleported to ${z.name}`);
             });
 
             document.getElementById('btn-hud-respawn')?.addEventListener('click', () => {
@@ -5142,7 +5157,7 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
                 const rz = TELEPORT_ZONES[window.RXG_ZONE || 0];
                 playerState.position.copy(rz.pos);
                 playerState.velocity.set(0, 0, 0);
-                showToast('Respawned at ' + rz.name.replace(/^\S+\s/, ''));
+                noToast('Respawned at ' + rz.name.replace(/^\S+\s/, ''));
             });
 
             document.getElementById('touch-fly')?.addEventListener('click', toggleFlyMode);
@@ -6742,6 +6757,7 @@ window.MEADOW={x:MX,z:MZ,go(){if(worldState.sit||worldState.drivingVehicle||worl
   function updatePill() {
     var pill = $('#rx-pill');
     pill.hidden = !inWorld;
+    chatShow(inWorld && !!curRoom);
     if (!inWorld) return;
     $('#rx-pill-invite').hidden = !curRoom;
     if (curRoom) {
@@ -6753,6 +6769,46 @@ window.MEADOW={x:MX,z:MZ,go(){if(worldState.sit||worldState.drivingVehicle||worl
       $('#rx-pill-code').textContent = '—';
       $('#rx-pill-count').textContent = '1';
     }
+  }
+
+  // ------------------------------------------------------------ in-map chat (online maps only)
+  var chatEl = null, chatSend = null;
+  function chatBuild() {
+    if (chatEl) return;
+    chatEl = document.createElement('div'); chatEl.id = 'rx-chat'; chatEl.hidden = true;
+    chatEl.innerHTML = '<button id="rx-chat-btn" type="button" aria-label="Chat">\uD83D\uDCAC</button><div id="rx-chat-feed"></div>' +
+      '<div id="rx-chat-bar" hidden><input id="rx-chat-in" maxlength="200" autocomplete="off" placeholder="Say something\u2026"><button id="rx-chat-go" type="button">Send</button></div>';
+    document.body.appendChild(chatEl);
+    var bar = chatEl.querySelector('#rx-chat-bar'), inp = chatEl.querySelector('#rx-chat-in');
+    function closeBar() { bar.hidden = true; inp.blur(); }
+    function sendNow() {
+      var t = inp.value.trim();
+      if (t && chatSend) { chatSend(t); chatAdd('You', t, true); }
+      inp.value = ''; closeBar();
+    }
+    chatEl.querySelector('#rx-chat-btn').onclick = function () { bar.hidden = !bar.hidden; if (!bar.hidden) inp.focus(); else inp.blur(); };
+    chatEl.querySelector('#rx-chat-go').onclick = sendNow;
+    // keep typing away from the game's WASD / hotkeys
+    ['keydown', 'keyup', 'keypress'].forEach(function (ev) { inp.addEventListener(ev, function (e) { e.stopPropagation(); if (ev === 'keydown') { if (e.key === 'Enter') sendNow(); else if (e.key === 'Escape') closeBar(); } }); });
+  }
+  function chatShow(on) {
+    chatBuild();
+    chatEl.hidden = !on;
+    if (!on) { chatEl.querySelector('#rx-chat-bar').hidden = true; chatEl.querySelector('#rx-chat-feed').innerHTML = ''; }
+  }
+  function chatAdd(name, text, mine) {
+    chatBuild();
+    var feed = chatEl.querySelector('#rx-chat-feed'), row = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
+    row.className = 'rx-chat-m' + (mine ? ' me' : '');
+    b.textContent = name + ': '; s.textContent = text;
+    row.appendChild(b); row.appendChild(s); feed.appendChild(row);
+    while (feed.children.length > 6) feed.removeChild(feed.firstChild);
+    setTimeout(function () { row.classList.add('fade'); }, 8000);
+    setTimeout(function () { if (row.parentNode) row.parentNode.removeChild(row); }, 9000);
+  }
+  function chatRecv(id, name, text) {
+    if (typeof text !== 'string') return;
+    chatAdd(String(name || roster.get(id) || 'Player').slice(0, 16), text.slice(0, 200), false);
   }
 
   // Cloudflare WebSocket transport plugged into the game's existing network layer
@@ -6787,14 +6843,18 @@ window.MEADOW={x:MX,z:MZ,go(){if(worldState.sit||worldState.drivingVehicle||worl
         case 'left': var n = roster.get(m.id); roster.delete(m.id); cbs.drop(m.id); updatePill(); if (n) toast(n + ' left', { ms: 2000 }); break;
         case 's': cbs.onState(m.id, m.st); break;
         case 'e': cbs.onEvent(m.ev); break;
+        case 'c': chatRecv(m.id, m.name, m.text); break;
       }
     }
     open();
-    return {
+    var tr = {
       send: function (st) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 's', st: st })); },
       event: function (to, ev) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'e', to: to, ev: ev })); },
-      leave: function () { closed = true; try { ws && ws.close(1000); } catch (e) {} }
+      chat: function (text) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'c', text: text })); },
+      leave: function () { closed = true; if (chatSend === tr.chat) chatSend = null; try { ws && ws.close(1000); } catch (e) {} }
     };
+    chatSend = tr.chat;
+    return tr;
   }
 
   // ------------------------------------------------------------ share links  (#join=CODE)
