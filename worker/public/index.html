@@ -6542,7 +6542,7 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
             if (!mate || performance.now() - L.ok > 3000) endLap();
         }
         const lap = self ? (social.lap ? (social.lap.top ? 3 : 4) : 0) : mode;
-        if ((lap === 3 || lap === 4) && mate) lapPose(parts, lap === 3, s, mate.s);
+        if ((lap === 3 || lap === 4) && mate) lapPose(parts, lap === 3, s, mate.s); else parts._lap = 0;
         if (mode === 1 || parts._handCup) {
             const hc = handCup(parts); hc.visible = hand;
             if (hand) { hc.quaternion.copy(parts.rightArm.quaternion).invert(); hc.userData.steam.forEach((sp, i) => { const w = ((now / 1300) + i / 3) % 1; sp.position.set(0.05 * i - 0.05, 0.45 + w * 1.5, 0); sp.scale.setScalar(0.5 + w * 0.7); sp.material.opacity = 0.4 * (1 - w) * Math.max(0.15, steam); }); }
@@ -6553,6 +6553,7 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
     // carrier sits normally, the other sits sideways on their thighs with faces meeting
     function lapPose(parts, top, mine, other) {
         const g = parts.group, k = parts.wkOn ? 1 : 0;
+        parts._lap = top ? 1 : 2;
         parts.torso.rotation.z = 0; parts.headGroup.position.x = 0;
         if (top) {
             const b = other, fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
@@ -6563,9 +6564,16 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
         } else {
             parts.leftLeg.rotation.set(-1.5, 0, 0); parts.rightLeg.rotation.set(-1.5, 0, 0);
             parts.leftArm.rotation.set(-1.15, 0, -0.1); parts.rightArm.rotation.set(-1.15, 0, 0.1);
-            parts.headGroup.rotation.set(-0.12 - k * 0.1, 0, 0);
+            parts.headGroup.rotation.set(-0.12 - k * 0.1, 0.35, 0); // looks up at the partner, face turned a little to the camera
         }
         markMods(parts);
+    }
+    // the stock kiss animation turns heads for side-by-side seats; while on a lap keep the faces toward each other
+    function lapHead(parts, t) {
+        const lean = kissSeg(t, 700, 1500) * (1 - kissSeg(t, 3500, 4300)), hg = parts.headGroup;
+        parts.torso.rotation.z = 0; hg.position.set(0, 4.46, 0);
+        if (parts._lap === 1) hg.rotation.set(0.1 * lean, 1.15 + 0.4 * lean, 0);
+        else hg.rotation.set(-0.12 - 0.1 * lean, 0.35 + 0.15 * lean, 0);
     }
     function startCoffee() { if (coffee.active) return; coffee.active = true; coffee.mode = 1; coffee.start = nowMs(); }
     function togglePiano() {
@@ -6628,7 +6636,7 @@ const _u2=updateWorldEntities;updateWorldEntities=function(dt,t){_u2(dt,t);if(wo
     };
 
     const _wk = wheelKiss;
-    wheelKiss = function (parts, seat, t) { _wk(parts, seat, t); parts.wkYaw = t < 0 ? 0 : parts.headGroup.rotation.y; };
+    wheelKiss = function (parts, seat, t) { _wk(parts, seat, t); if (t >= 0 && parts._lap) lapHead(parts, t); parts.wkYaw = t < 0 ? 0 : parts.headGroup.rotation.y; };
 
     // ----- wrappers -----
     const _fni = findNearestInteractable;
