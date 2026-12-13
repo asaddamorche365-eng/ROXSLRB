@@ -1719,6 +1719,12 @@ function buildR15Leg(sx, mat) {          // mat: { upper, lower, foot }
             torso.position.y = 2.82;
             torso.add(box(torsoW, 1.85, 0.95, [cloth, cloth, cloth, cloth, printed(torsoTexture(female, cfg.outfitColor)), cloth]));
             if (hipW > torsoW + 0.08) { const hips = box(hipW, 0.75, 1.0, cloth); hips.position.y = -0.78; torso.add(hips); }
+            if (window.LIMB_DATA) { // limb pelvis: pants-coloured hip block overlapping shirt hem and thigh tops
+                const pelvisMat = flat(new THREE.Color(cfg.outfitColor).multiplyScalar(0.75).getHex());
+                const pelvis = box(Math.min(torsoW, legX * 2 + 0.9) - 0.02, 0.5, 0.93, pelvisMat);
+                pelvis.position.y = -0.95; torso.add(pelvis);
+                const belt = box(torsoW + 0.02, 0.12, 0.97, flat(0x0d0c10)); belt.position.y = -0.7; torso.add(belt);
+            }
             root.scale.setScalar(heightS);
             root.add(torso);
 

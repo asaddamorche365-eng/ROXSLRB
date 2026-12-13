@@ -53,5 +53,16 @@ if 'segmented R15-style arm' not in h:
                     root.add(lp); return lp;
                 }
                 const pivot = new THREE.Group();''', 'makeLeg')
+
+# 4. pelvis block: closes the gap between the shirt and the rounded thigh tops (moves with the torso)
+if 'limb pelvis' not in h:
+    once('            root.scale.setScalar(heightS);',
+         """            if (window.LIMB_DATA) { // limb pelvis: pants-coloured hip block overlapping shirt hem and thigh tops
+                const pelvisMat = flat(new THREE.Color(cfg.outfitColor).multiplyScalar(0.75).getHex());
+                const pelvis = box(Math.min(torsoW, legX * 2 + 0.9) - 0.02, 0.5, 0.93, pelvisMat);
+                pelvis.position.y = -0.95; torso.add(pelvis);
+                const belt = box(torsoW + 0.02, 0.12, 0.97, flat(0x0d0c10)); belt.position.y = -0.7; torso.add(belt);
+            }
+            root.scale.setScalar(heightS);""", 'pelvis')
 p.write_text(h, encoding='utf-8')
 print('limbs added to', p, round(p.stat().st_size / 1e6, 1), 'MB')
