@@ -15,7 +15,7 @@ Legend: [ ] todo, [x] done
 - [x] 1.1 Create `godot/` project (Godot 4.x, mobile renderer, landscape, package com.roxslob.game), one scene with a rotating 3D cube
 - [x] 1.2 GitHub Action `build-godot-apk.yml`: export Android APK with persistent keystore (secret ANDROID_KEYSTORE_B64), upload to release `godot-latest`
 - [x] 1.3 In-app update: version.json check, download + install (Android plugin or Java via Godot Android plugin)
-- [ ] 1.4 Verify: user installs APK, sees cube, update prompt works
+- [x] 1.4 Verify: user installs APK, sees cube, update prompt works
 
 ## Step 2 - Assets + project structure
 - [x] 2.1 Copy .glb models (skin_boy, skin_girl, skin_furry, hair_male, dragon_fly, sky_castle, meadow_tree) and sounds into `godot/assets/`
