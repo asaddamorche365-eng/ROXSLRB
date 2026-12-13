@@ -24,6 +24,8 @@ var jump_held := false
 var locked := false   # 9.4 - partner act playing (social.gd): no walking / jumping
 var sitting := false  # 9.5 - on a seat or a lap (sitting.gd places me): no physics at all
 var skate_speed := 0.0   # 12.2 - along my facing; negative = rolling backwards (down a ramp)
+var board_mode := 0      # 12.4 - skateboard for net_sync: 0 none, 1 carried, 2 riding (skateboard.gd sets it)
+var board_color := 0     # 12.4 - index in Skateboard.COLORS
 var _air := 0.0       # 10.2 - seconds off the floor
 var _walked := 0.0    # 10.2 - metres since the last footstep
 
@@ -108,7 +110,7 @@ func _skate(direction: Vector3, jumping: bool, delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	elif jumping:
 		velocity.y = OLLIE_SPEED
-		Fx.play("jump")
+		Fx.play("ollie")
 		Fx.buzz(20)
 	floor_snap_length = 0.4   # stay on the ramp at speed
 	move_and_slide()
@@ -117,6 +119,8 @@ func _skate(direction: Vector3, jumping: bool, delta: float) -> void:
 		skate_speed = real.x * heading.x + real.z * heading.z
 	_feet(delta)
 	character.skate_speed = skate_speed   # 12.3 - the pose follows speed, pushing, turning
+	if pushing and grounded and absf(skate_speed) < SKATE_MAX * 0.5 and not character.skate_push:
+		Fx.play("push")   # a new push stroke at low speed
 	character.skate_push = pushing and grounded
 	character.animate(0.0, not is_on_floor(), delta)
 
@@ -126,7 +130,7 @@ func _feet(delta: float) -> void:
 		_air += delta
 		return
 	if _air > 0.25:
-		Fx.play("land")
+		Fx.play("board_land" if character.skating else "land")
 		Fx.buzz(35)
 	_air = 0.0
 	_walked += Vector2(get_real_velocity().x, get_real_velocity().z).length() * delta

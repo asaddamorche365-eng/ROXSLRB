@@ -15,6 +15,8 @@ var taken := -1
 var riding := false
 var player: CharacterBody3D
 
+const SkateSound := preload("res://scripts/skate_sound.gd")
+var sound: Node
 var take_button: Button
 var ride_button: Button
 
@@ -64,6 +66,8 @@ static func _box(parent: Node3D, mat: Material, size: Vector3, at: Vector3) -> M
 	return _mesh(parent, mat, m, at)
 
 func _ready() -> void:
+	sound = SkateSound.new(false)
+	add_child(sound)
 	for i in COLORS.size():
 		var b := make_model(Color(COLORS[i]))
 		# standing on its tail on the rack base, grip side against the back rail, leaning on it
@@ -108,6 +112,8 @@ func toggle_take() -> void:
 		if not _near_rack():
 			return
 		taken = 0
+		player.board_color = taken
+		player.board_mode = 1
 		board = make_model(Color(COLORS[taken]))
 		player.add_child(board)
 		rack[taken].visible = false
@@ -122,6 +128,7 @@ func toggle_ride() -> void:
 		_get_off()
 	elif _can_ride():
 		riding = true
+		player.board_mode = 2
 		player.skate_speed = 0.0
 		player.character.stop_emote()
 		player.character.skating = true
@@ -133,6 +140,8 @@ func toggle_ride() -> void:
 
 func _get_off() -> void:
 	riding = false
+	player.board_mode = 1
+	sound.silence()
 	player.skate_speed = 0.0
 	player.character.skating = false
 	player.character.skate_pitch = 0.0
@@ -144,9 +153,12 @@ func _get_off() -> void:
 
 # held upright at my side (follows the character's turn in _process)
 func _carry() -> void:
-	var yaw: float = player.character.rotation.y
-	board.position = Vector3(cos(yaw) * 0.42, 0.95, -sin(yaw) * 0.42)
-	board.rotation = Vector3(-PI / 2.0, yaw, 0.0)
+	place_carried(board, player.character.rotation.y)
+
+# also used for other players' boards (remote_player.gd)
+static func place_carried(b: Node3D, yaw: float) -> void:
+	b.position = Vector3(cos(yaw) * 0.42, 0.95, -sin(yaw) * 0.42)
+	b.rotation = Vector3(-PI / 2.0, yaw, 0.0)
 
 # the deck follows the ramp; in the air the nose goes up, then levels
 func _tilt() -> void:
@@ -167,6 +179,7 @@ func put_back() -> void:
 		_get_off()
 	board.queue_free()
 	board = null
+	player.board_mode = 0
 	rack[taken].visible = true
 	taken = -1
 
@@ -188,6 +201,7 @@ func _process(_delta: float) -> void:
 				player.character.position.y = DECK_TOP
 				board.position = Vector3(0, -DECK_TOP, 0)
 				_tilt()
+				sound.update(player.skate_speed, player.is_on_floor())
 		else:
 			board.visible = not player.sitting and not player.character.seated
 			_carry()

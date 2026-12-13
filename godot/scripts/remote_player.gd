@@ -10,6 +10,8 @@ const DELAY := 0.12
 const MAX_SNAPSHOTS := 10
 const TELEPORT := 8.0          # a jump bigger than this (metres) is a teleport, no blending
 const MUSIC_RANGE := 30.0
+const Skateboard := preload("res://scripts/skateboard.gd")
+const SkateSound := preload("res://scripts/skate_sound.gd")
 
 var id := ""
 var display_name := ""
@@ -25,6 +27,11 @@ var latest := Vector3.ZERO     # newest received position
 var look_json := ""
 var skin := ""
 var viewer: Node3D             # the local player (for emote music volume)
+var board: Node3D              # 12.4 skateboard (carried or ridden)
+var board_mode := 0            # 0 none, 1 carried, 2 riding
+var board_color := -1
+var board_pitch := 0.0
+var roll: Node                 # wheel sound
 
 func setup(player_id: String, player_name: String) -> void:
 	id = player_id
@@ -83,12 +90,49 @@ func apply_state(st: Dictionary) -> void:
 			character.stop_act()
 		else:
 			character.start_act(ac)
+	_apply_board(st)
 	var em := str(st.get("em", ""))
 	if ac == "" and em != character.emote_id:
 		if em == "":
 			character.stop_emote()
 		else:
 			character.start_emote(em)
+
+# 12.4 - skateboard: bd (0/1/2), bc (colour), bs (speed m/s), bp (pushing), bt (deck pitch)
+func _apply_board(st: Dictionary) -> void:
+	var mode := int(st.get("bd", 0))
+	var color := clampi(int(st.get("bc", 0)), 0, Skateboard.COLORS.size() - 1)
+	if mode == 2 and (ac_blocks_board()):
+		mode = 1
+	if mode != board_mode or color != board_color:
+		if board:
+			board.queue_free()
+			board = null
+		character.skating = false
+		character.position.y = 0.0
+		board_mode = mode
+		board_color = color
+		if mode == 1:
+			board = Skateboard.make_model(Color(Skateboard.COLORS[color]))
+			add_child(board)
+		elif mode == 2:
+			board = Skateboard.make_model(Color(Skateboard.COLORS[color]))
+			character.add_child(board)
+			board.position = Vector3(0, -Skateboard.DECK_TOP, 0)
+			character.position.y = Skateboard.DECK_TOP
+			character.skating = true
+			if roll == null:
+				roll = SkateSound.new(true)
+				add_child(roll)
+		if mode != 2 and roll:
+			roll.silence()
+	if mode == 2:
+		character.skate_speed = float(st.get("bs", 0.0))
+		character.skate_push = bool(st.get("bp", false))
+		board_pitch = float(st.get("bt", 0.0))
+
+func ac_blocks_board() -> bool:
+	return character.sit_mode != "" or character.seated
 
 # 11.4 - far players cost nothing: hidden, no animation, emote music paused
 func set_near(on: bool) -> void:
@@ -146,6 +190,15 @@ func _process(delta: float) -> void:
 		ry = lerp_angle(float(a["ry"]), float(b["ry"]), k)
 	position = target
 	character.rotation.y = ry
+	if board:
+		if board_mode == 1:
+			Skateboard.place_carried(board, ry)
+			board.visible = character.sit_mode == "" and not character.seated
+		else:
+			board.rotation.x = lerp_angle(board.rotation.x, board_pitch, 0.3)
+			character.skate_pitch = board.rotation.x
+			if roll:
+				roll.update(character.skate_speed, not air)
 	var flat := Vector2(target.x - last_pos.x, target.z - last_pos.z).length() / maxf(delta, 0.0001)
 	last_pos = target
 	if character.emote_id == "":

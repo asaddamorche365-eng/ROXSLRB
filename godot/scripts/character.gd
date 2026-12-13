@@ -484,6 +484,7 @@ func _rebuild() -> void:
 		var tall := clampf(float(look.get("body", {}).get("height", 1.0)), 0.9, 1.1)
 		model.scale = Vector3.ONE * (tall * HEIGHT / Blocky.UNITS_TALL)
 		add_child(model)
+		_sk_base = model.transform
 		return
 	var scene := load(SKINS[skin_id]["path"]) as PackedScene
 	if scene == null:
@@ -493,6 +494,7 @@ func _rebuild() -> void:
 	_fit()
 	if skin_id == "furry":
 		_lower_arms(1.45)
+	_sk_base = model.transform
 
 func _fit() -> void:
 	var box := AABB()

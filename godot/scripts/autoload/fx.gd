@@ -24,6 +24,10 @@ func _ready() -> void:
 		"step": _make(0.06, 110.0, 70.0, 0.8, 0.22),
 		"pop": _make(0.14, 520.0, 1040.0, 0.0, 0.3),
 		"hit": _make(0.22, 180.0, 50.0, 0.6, 0.7),
+		"ollie": _make(0.07, 520.0, 180.0, 0.7, 0.5),        # 12.4 - tail snap
+		"board_land": _make(0.14, 230.0, 80.0, 0.9, 0.6),    # 12.4 - board lands (clack + rumble)
+		"push": _make(0.09, 160.0, 90.0, 0.95, 0.3),         # 12.4 - foot scrapes the ground
+		"roll": _make_roll(),                                # 12.4 - wheels, loops (skate_sound.gd)
 	}
 	for i in 6:
 		var p := AudioStreamPlayer.new()
@@ -77,4 +81,33 @@ func _make(seconds: float, from_hz: float, to_hz: float, noise: float, volume: f
 	s.format = AudioStreamWAV.FORMAT_16_BITS
 	s.mix_rate = RATE
 	s.data = data
+	return s
+
+# 12.4 - wheel rumble: low-passed noise that loops (the end is blended into the start so it does not click)
+func _make_roll() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33
+	var n := RATE / 2
+	var raw := PackedFloat32Array()
+	raw.resize(n)
+	var smooth := 0.0
+	for i in n:
+		smooth = lerpf(smooth, rng.randf_range(-1.0, 1.0), 0.22)
+		raw[i] = smooth
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var fade := n / 8
+	for i in n:
+		var v := raw[i]
+		if i >= n - fade:   # last part crossfades into the first samples
+			var k := float(i - (n - fade)) / fade
+			v = lerpf(raw[i], raw[i - (n - fade)], k)
+		data.encode_s16(i * 2, int(clampf(v * 1.6 * 0.6, -1.0, 1.0) * 32767))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = RATE
+	s.data = data
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_begin = 0
+	s.loop_end = n
 	return s

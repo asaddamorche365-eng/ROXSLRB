@@ -57,6 +57,13 @@ func _physics_process(delta: float) -> void:
 		"em": ch.emote_id,
 		"ac": ch.act_type,   # 9.4 partner act (kiss/shy/kick/fall), so the others play the same pose
 	}
+	if player.board_mode > 0:   # 12.4 skateboard: 1 carried, 2 riding (+ speed, push, deck pitch)
+		st["bd"] = player.board_mode
+		st["bc"] = player.board_color
+		if player.board_mode == 2:
+			st["bs"] = snappedf(player.skate_speed, 0.1)
+			st["bp"] = ch.skate_push
+			st["bt"] = snappedf(ch.skate_pitch, 0.01)
 	var with_look := _since_look >= LOOK_EVERY
 	if with_look:
 		var user: Dictionary = Save.get_value("user", {})
