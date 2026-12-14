@@ -35,6 +35,7 @@ const ACT_MOOD := {"kiss": "kiss", "shy": "shy", "kick": "angry", "fall": "dizzy
 
 const OFFSET := 0.006    # m in front of the face surface (layer 0)
 const LAYER := 0.004     # m per extra layer (line over lid, ...)
+const CLASSIC_R := 0.636 # radius of Classic's face patch (blocky.gd _face)
 const FAR := 30.0        # m - farther than this the face is hidden (saves draw calls)
 
 static var _loaded := false
@@ -43,6 +44,8 @@ static var _meshes := {}  # skin id -> {key -> ArrayMesh}
 static var _mats := {}    # skin id -> [lid, ink, inner] materials
 
 var skin := ""
+var _classic := false      # Classic (blocky.gd) head: analytic cylinder face, head-local units, unshaded
+var _k := 1.0              # length unit scale (1 = metres; Classic head units are about 7x bigger)
 var _rig := {}
 var _depth := PackedFloat32Array()
 var _x0 := 0.0
@@ -112,6 +115,8 @@ static func _grid(id: String) -> Dictionary:
 
 # Face surface depth (z, metres, model space) at x / y - bilinear over the baked grid.
 func _z(x: float, y: float) -> float:
+	if _classic:
+		return sqrt(maxf(CLASSIC_R * CLASSIC_R - x * x, 0.0))
 	var fx := clampf((x - _x0) / _step - 0.5, 0.0, float(_w) - 1.001)
 	var fy := clampf((y - _y0) / _step - 0.5, 0.0, float(_h) - 1.001)
 	var i := int(fy)
@@ -123,7 +128,7 @@ func _z(x: float, y: float) -> float:
 	return lerpf(a, b, ty)
 
 func _normal(x: float, y: float) -> Vector3:
-	var d := 0.004
+	var d := 0.004 * _k
 	var dzdx := (_z(x + d, y) - _z(x - d, y)) / (2.0 * d)
 	var dzdy := (_z(x, y + d) - _z(x, y - d)) / (2.0 * d)
 	return Vector3(-dzdx, -dzdy, 1.0).normalized()
@@ -178,10 +183,47 @@ func setup(model: Node3D, id: String) -> bool:
 	attachment.bone_name = "head"
 	skeleton.add_child(attachment)
 	attachment.add_child(self)
+	_make_nodes(_mats[id])
+	return true
+
+# Classic: the same overlay on the code-built head (blocky.gd). Numbers measured from the face textures
+# (angle = -0.8 + 1.6 * px / 512 on a 0.636 radius, y = 0.5 - py / 512, head-local units).
+func setup_classic(head: Node3D) -> bool:
+	if head == null:
+		return false
+	_classic = true
+	_k = 7.0
+	skin = "classic"
+	_inv = Transform3D.IDENTITY
+	_ex = 0.182
+	_ey = 0.051
+	_erx = 0.108
+	_ery = 0.141
+	_hw = 0.02
+	_mx = 0.0
+	_my = -0.271
+	_mw = 0.34
+	_prx = 0.19
+	_pry = 0.08
+	var tone := Color(0.88, 0.67, 0.49)
+	for c in head.get_children():
+		var mi := c as MeshInstance3D
+		if mi != null and mi.material_override is StandardMaterial3D:
+			tone = (mi.material_override as StandardMaterial3D).albedo_color
+			break
+	if not _meshes.has(skin):
+		_meshes[skin] = {}
+	head.add_child(self)
+	var mats := [_material(tone), _material(Color(0.04, 0.04, 0.04)), _material(Color(0.55, 0.1, 0.15))]
+	for m in mats:
+		(m as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_make_nodes(mats)
+	return true
+
+func _make_nodes(mats: Array) -> void:
 	name = "Face"
 	_holder = Node3D.new()
 	add_child(_holder)
-	var mats: Array = _mats[id]
 	for i in 2:
 		var side := 1.0 if i == 0 else -1.0
 		var lid := _node("Lid%d" % i, mats[0])
@@ -203,7 +245,6 @@ func setup(model: Node3D, id: String) -> bool:
 	_mline.position = _inv * Vector3.ZERO
 	_next_blink = randf_range(0.8, 4.0)
 	set_mood("neutral")
-	return true
 
 func _material(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -395,7 +436,7 @@ func _build(shape: Array, ax: float, ay: float, sx: float, layer: int, pivot: Ve
 		var p: Vector2 = v[k]
 		var x := ax + sx * p.x
 		var y := ay + p.y
-		var z := _z(x, y) + OFFSET + LAYER * float(layer)
+		var z := _z(x, y) + (OFFSET + LAYER * float(layer)) * _k
 		pos.push_back(_inv * Vector3(x, y, z) - origin)
 		nor.push_back((_inv.basis * _normal(x, y)).normalized())
 	var arrays := []

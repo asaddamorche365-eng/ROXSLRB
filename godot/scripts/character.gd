@@ -528,6 +528,11 @@ func _rebuild() -> void:
 		model.scale = Vector3.ONE * (tall * HEIGHT / Blocky.UNITS_TALL)
 		add_child(model)
 		_sk_base = model.transform
+		var cface := Face.new()
+		if cface.setup_classic(model.get_node_or_null("Head") as Node3D):
+			_face = cface
+		else:
+			cface.free()
 		return
 	var scene := load(SKINS[skin_id]["path"]) as PackedScene
 	if scene == null:
