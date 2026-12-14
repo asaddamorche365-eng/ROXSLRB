@@ -97,54 +97,6 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	else:
 		_pose_bones()
 
-# ---- Skateboard stance (7.3). Sideways on the board, legs splayed along the deck, hips lowered so
-# both feet stay on it. The push is ONE gentle, eased stroke of the rear leg (swung back, not
-# stamped down) and only while the board is still slow - no constant leg pumping.
-var skate_kick := 0.0
-var skate_phase := 0.0
-var skating := false
-
-func animate_skate(v: float, air: bool, pushing: bool, delta: float) -> void:
-	if model == null:
-		return
-	clock += delta
-	if skin_id != "default":
-		animate(0.0, air, delta)   # glb skins just stand on the board
-		return
-	skating = true
-	var want_push := pushing and not air and v < 0.55
-	if want_push:
-		skate_phase += delta * 2.0
-	var stroke := pow(maxf(0.0, sin(skate_phase)), 2.0) if want_push else 0.0
-	skate_kick = lerpf(skate_kick, stroke, 1.0 - exp(-delta * 8.0))
-	var a := clampf(0.3 + 0.1 * v + (0.08 if air else 0.0), 0.2, 0.6)
-	var drop := 1.9 * (1.0 - cos(a))   # keeps both feet on the deck
-	var sway := sin(clock * 2.3) * 0.05 * (1.0 - v)
-	var arms := 1.35 if air else 0.55 + 0.2 * v
-	var blend := 1.0 - exp(-delta * 14.0)
-	var legs := {"LegL": a, "LegR": -a - 0.45 * skate_kick}
-	for n in legs:
-		var node := model.get_node(n) as Node3D
-		node.rotation.z = lerpf(node.rotation.z, legs[n], blend)
-		node.rotation.x = lerpf(node.rotation.x, 0.0, blend)
-	var al := model.get_node("ArmL") as Node3D
-	var ar := model.get_node("ArmR") as Node3D
-	al.rotation.z = lerpf(al.rotation.z, arms + sway, blend)
-	ar.rotation.z = lerpf(ar.rotation.z, -arms + sway, blend)
-	al.rotation.x = lerpf(al.rotation.x, 0.0, blend)
-	ar.rotation.x = lerpf(ar.rotation.x, 0.0, blend)
-	var torso := model.get_node("Torso") as Node3D
-	torso.position.y = lerpf(torso.position.y, 2.82 - drop, blend)
-
-func end_skate() -> void:
-	if not skating or model == null:
-		return
-	skating = false
-	skate_kick = 0.0
-	if skin_id == "default":
-		for n in ["LegL", "LegR", "ArmL", "ArmR"]:
-			(model.get_node(n) as Node3D).rotation.z = 0.0
-
 # Step 5.3 - emotes. animate() plays them; moving or jumping stops them (player.gd).
 func start_emote(id: String) -> void:
 	if not Emotes.has(id):

@@ -53,19 +53,6 @@ func _ready() -> void:
 		var who := str(user.get("username", "me"))
 		map_menu.add_line(who, text)
 		_bubble(text))
-	var skate := Button.new()
-	skate.text = "Skate"
-	skate.focus_mode = Control.FOCUS_NONE
-	skate.add_theme_font_size_override("font_size", 28)
-	skate.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	skate.offset_left = -174
-	skate.offset_right = -24
-	skate.offset_top = 104
-	skate.offset_bottom = 172
-	skate.pressed.connect(func():
-		player.set_skating(not player.skating)
-		skate.text = "Walk" if player.skating else "Skate")
-	ui.add_child(skate)
 	fps = Label.new()
 	fps.position = Vector2(336, 42)
 	fps.add_theme_font_size_override("font_size", 22)
