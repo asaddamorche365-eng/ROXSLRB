@@ -6,8 +6,8 @@ extends Node3D
 
 const WIDTH := 3.6
 const PATHS := [
-	[Vector2(-4.5, -4.5), Vector2(-20.0, -14.0), Vector2(-43.5, -20.0), Vector2(-43.5, -30.0)],
-	[Vector2(0.0, -6.5), Vector2(-3.0, -40.0), Vector2(-7.0, -90.0), Vector2(-10.6, -112.0), Vector2(-10.6, -128.0)],
+	[Vector2(-10.0, -10.0), Vector2(-20.0, -14.0), Vector2(-43.5, -20.0), Vector2(-43.5, -30.0)],
+	[Vector2(0.0, -13.5), Vector2(-3.0, -40.0), Vector2(-7.0, -90.0), Vector2(-10.6, -112.0), Vector2(-10.6, -128.0)],
 	[Vector2(-10.6, -128.0), Vector2(-26.0, -134.0), Vector2(-26.0, -156.0), Vector2(-19.0, -164.0), Vector2(-19.0, RAMP_FOOT)],
 	# Step 14: boulevard, two avenues, two cross streets
 	[Vector2(-172.0, 48.0), Vector2(172.0, 48.0)],
@@ -16,7 +16,7 @@ const PATHS := [
 	[Vector2(-90.0, -118.0), Vector2(100.0, -118.0)],
 	[Vector2(-90.0, -180.0), Vector2(100.0, -180.0)],
 	# ways into the zones
-	[Vector2(0.0, 6.5), Vector2(0.0, 104.0)],
+	[Vector2(6.0, 11.0), Vector2(0.0, 26.0), Vector2(0.0, 104.0)],
 	[Vector2(62.0, 48.0), Vector2(62.0, 27.0)],
 	[Vector2(100.0, -57.0), Vector2(75.0, -57.0)],
 	[Vector2(100.0, -30.0), Vector2(122.0, -30.0)],

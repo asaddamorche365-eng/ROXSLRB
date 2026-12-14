@@ -1,21 +1,21 @@
 extends Node3D
-# Step 6.2 - the Meadow map: grass disc, soil circle, the old tree (meadow_tree.glb), an octagon
-# bench round the trunk, flowers, grass tufts and butterflies. Web numbers (units) * UNIT = metres.
-# Origin = tree trunk. Add this node to a world; world.spawn = Meadow.SPAWN.
+# Step 6.2 - the Meadow map: grass disc, the stone fort with the big oak, flowers, grass tufts and
+# butterflies. Web numbers (units) * UNIT = metres. Origin = middle of the courtyard. Add this node to a world; world.spawn = Meadow.SPAWN.
 
 const Graphics := preload("res://scripts/graphics.gd")
 const UNIT := 1.8 / 5.25
 const RADIUS := 36.0            # walkable grass disc (m)
-const TREE_HEIGHT := 14.0       # m
-const SOIL_R := 10.5 * UNIT
+const FORT_S := 2.4             # model units -> metres
+const FORT_BASE := 0.15         # model height that sits on the ground
+const FORT_R := 13.6            # keep flowers and grass tufts outside this (m)
+const PLANTER := Vector3(-2.43, 2.2, -2.44)   # soil of the round planter (model units)
+const SEAT_R := 2.5             # courtyard wall: radius and top (model units)
+const SEAT_TOP := 1.57
 const Sitting := preload("res://scripts/sitting.gd")
 const Grass := preload("res://scripts/grass.gd")
 const Foliage := preload("res://scripts/foliage.gd")
 const Roads := preload("res://scripts/roads.gd")
-const BENCH_IN := 3.9 * UNIT
-const BENCH_OUT := 5.5 * UNIT
-const SEAT_Y := 1.75 * UNIT
-const SPAWN := Vector3(0, 0, 4.6)   # south of the bench, looking at the tree
+const SPAWN := Vector3(6.0, 0, 15.0)   # in front of the stairs
 
 var flies: Array = []
 var clock := 0.0
@@ -24,9 +24,9 @@ var song_volume := 0.0
 
 func _ready() -> void:
 	_ground()
-	_soil()
+	_fort()
 	_tree()
-	_bench()
+	_seats()
 	_plants()
 	_butterflies()
 	song = AudioStreamPlayer.new()   # 10.2 - the big tree's song
@@ -94,131 +94,63 @@ func _ground() -> void:
 	body.add_child(instance)
 	add_child(body)
 
-func _soil() -> void:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = SOIL_R
-	mesh.bottom_radius = SOIL_R + 0.15
-	mesh.height = 0.08
-	mesh.radial_segments = 40
-	mesh.rings = 1
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.position.y = 0.03
-	instance.material_override = _material(Color("#6e3a22"))
-	add_child(instance)
+# The stone fort (assets/models/fort_island.glb, model units) with the big turkey oak in its round
+# planter. Model y 0.15 = the meadow ground; the stairs face south (+z), towards the spawn.
+func _place(v: Vector3) -> Vector3:
+	return (v - Vector3(0, FORT_BASE, 0)) * FORT_S
 
-# The glb is a Sketchfab export with odd units: measure it, scale to TREE_HEIGHT and stand the
-# trunk on the origin.
-func _tree() -> void:
-	var scene := load("res://assets/models/meadow_tree.glb") as PackedScene
-	var tree: Node3D = null
-	if scene != null:
-		tree = scene.instantiate() as Node3D
-	if tree == null:
-		_fallback_tree()
-		return
-	add_child(tree)
-	var inverse := tree.global_transform.affine_inverse()
-	var box := AABB()
-	var trunk := AABB()
-	var has_trunk := false
-	var first := true
-	for m in tree.find_children("*", "MeshInstance3D", true, false):
+func _fort() -> void:
+	var fort := (load("res://assets/models/fort_island.glb") as PackedScene).instantiate() as Node3D
+	fort.scale = Vector3.ONE * FORT_S
+	fort.position = _place(Vector3.ZERO)
+	add_child(fort)
+	var faces := PackedVector3Array()
+	var inverse := global_transform.affine_inverse()
+	for m in fort.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
-		var a: AABB = inverse * mi.global_transform * mi.get_aabb()
-		box = a if first else box.merge(a)
-		if "trunk" in mi.name.to_lower():
-			trunk = a
-			has_trunk = true
-		first = false
-		for i in mi.get_surface_override_material_count():
-			var base := mi.get_active_material(i) as BaseMaterial3D
-			if base == null:
-				continue
-			var mat := base.duplicate() as BaseMaterial3D
+		var mat := mi.get_active_material(0) as BaseMaterial3D
+		if mat != null:
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			if base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR   # no sorting cost on phones
-				mat.alpha_scissor_threshold = 0.5
-			mi.set_surface_override_material(i, mat)
-			Foliage.sway(mi, i, mat, base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
-	if box.size.y < 0.001:
-		return
-	var k := TREE_HEIGHT / box.size.y
-	var mid := trunk.get_center() if has_trunk else box.get_center()
-	tree.scale = Vector3.ONE * k
-	var foot := _root_line(tree) if has_trunk else box.position.y   # a few thin roots hang far below
-	tree.position = Vector3(-mid.x * k, -foot * k, -mid.z * k)
-	Foliage.leaf_fall(self, Vector3.ZERO, TREE_HEIGHT * 0.45, 5.0, "green")   # 9.7
+		if "nord_grass" in str(mi.name):
+			continue   # walk through the dry grass
+		var xf := inverse * mi.global_transform
+		for v in mi.mesh.get_faces():
+			faces.append(xf * v)
+	# an invisible ramp over the steps, so walking up the stairs just works
+	var a := _place(Vector3(1.7, 0.15, 3.93))
+	var b := _place(Vector3(3.05, 0.15, 3.93))
+	var c := _place(Vector3(3.05, 1.21, 1.83))
+	var d := _place(Vector3(1.7, 1.21, 1.83))
+	faces.append_array(PackedVector3Array([a, b, c, a, c, d]))
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
 	var body := StaticBody3D.new()
-	var shape := CylinderShape3D.new()
-	shape.radius = 1.1
-	shape.height = 10.0
-	var c := CollisionShape3D.new()
-	c.shape = shape
-	c.position.y = 5.0
-	body.add_child(c)
+	body.add_child(collider)
 	add_child(body)
 
-# height (tree space) below which only the 4% lowest trunk vertices are: that is where the ground goes
-func _root_line(tree: Node3D) -> float:
-	var ys := PackedFloat32Array()
-	var inverse := tree.global_transform.affine_inverse()
+func _tree() -> void:
+	var tree := (load("res://assets/models/oak_tree.glb") as PackedScene).instantiate() as Node3D
+	tree.position = _place(PLANTER)
+	add_child(tree)
+	var mat := StandardMaterial3D.new()   # the scan already has its light and shade baked in
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for m in tree.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		if not "trunk" in mi.name.to_lower():
-			continue
-		var xf := inverse * mi.global_transform
-		for i in mi.mesh.get_surface_count():
-			for v in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-				ys.append((xf * (v as Vector3)).y)
-	ys.sort()
-	return ys[ys.size() / 25] if not ys.is_empty() else 0.0
+		(m as MeshInstance3D).material_override = mat
+	Foliage.leaf_fall(self, Vector3(PLANTER.x, 0, PLANTER.z) * FORT_S, 6.0, 8.0, "green")   # 9.7
 
-func _fallback_tree() -> void:
-	var trunk := MeshInstance3D.new()
-	var t := CylinderMesh.new()
-	t.top_radius = 0.9
-	t.bottom_radius = 1.2
-	t.height = 8.0
-	trunk.mesh = t
-	trunk.position.y = 4.0
-	trunk.material_override = _material(Color("#6b4428"))
-	add_child(trunk)
-	var crown := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 5.0
-	s.height = 9.0
-	crown.mesh = s
-	crown.position.y = 10.0
-	crown.material_override = _material(Color("#4f8f2e"))
-	add_child(crown)
-
-func _bench() -> void:
-	var wood := _material(Color("#8a5a35"))
-	var post := _material(Color("#5a3a20"))
-	var centre := (BENCH_IN + BENCH_OUT) / 2.0
-	var width := 2.0 * centre * tan(PI / 8.0)
-	for k in 8:
-		var ry := k * PI / 4.0
-		var seat := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(width, 0.08, BENCH_OUT - BENCH_IN)
-		seat.mesh = box
-		seat.material_override = wood
-		seat.position = Vector3(sin(ry) * centre, SEAT_Y - 0.04, cos(ry) * centre)
-		seat.rotation.y = ry
-		add_child(seat)
-		Sitting.add_seat(self, Vector3(sin(ry) * centre, SEAT_Y + 0.25 * UNIT, cos(ry) * centre), ry, "bench")   # 9.5
-		var va := ry + PI / 8.0
-		var corner := MeshInstance3D.new()
-		var pb := BoxMesh.new()
-		pb.size = Vector3(0.12, SEAT_Y - 0.08, 0.12)
-		corner.mesh = pb
-		corner.material_override = post
-		var rv := BENCH_OUT / cos(PI / 8.0) - 0.05
-		corner.position = Vector3(sin(va) * rv, (SEAT_Y - 0.08) / 2.0, cos(va) * rv)
-		add_child(corner)
+# stone seats: pairs on the low wall round the courtyard, facing the middle
+func _seats() -> void:
+	for deg in [90.0, 150.0, 270.0, 330.0]:
+		for side in [-7.0, 7.0]:
+			var a := deg_to_rad(deg + side)
+			var at := _place(Vector3(sin(a) * SEAT_R, SEAT_TOP, cos(a) * SEAT_R))
+			Sitting.add_seat(self, at + Vector3(0, 0.25 * UNIT, 0), a + PI, "bench")   # 9.5
 
 func _head_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -242,7 +174,7 @@ func _plants() -> void:
 	var flowers := 350 if low else 900
 	Grass.add(self, Rect2(-RADIUS, -RADIUS, RADIUS * 2.0, RADIUS * 2.0), func(x: float, z: float) -> bool:
 		var r := Vector2(x, z).length()
-		return r > SOIL_R + 0.2 and r < RADIUS - 0.3)
+		return r > FORT_R and r < RADIUS - 0.3)
 	# lush trees round the edge (like the web lawns)
 	var tree_rng := RandomNumberGenerator.new()
 	tree_rng.seed = 5
@@ -278,7 +210,7 @@ func _plants() -> void:
 	heads.instance_count = flowers
 	var tones := [Color("#ff5d8f"), Color("#ffd23f"), Color.WHITE, Color("#b06cff"), Color("#ff7a3d"), Color("#5ec8ff")]
 	for i in flowers:
-		var p := _spot(rng, 3.4, RADIUS - 1.0)
+		var p := _spot(rng, FORT_R, RADIUS - 1.0)
 		var h := (0.55 + rng.randf() * 0.7) * UNIT
 		stems.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(1, h, 1)), Vector3(p.x, h / 2.0, p.y)))
 		var tilt := Basis.from_euler(Vector3((rng.randf() - 0.5) * 0.6, rng.randf() * TAU, (rng.randf() - 0.5) * 0.6))
@@ -320,5 +252,5 @@ func _butterflies() -> void:
 				w.scale.x = -1.0
 			node.add_child(w)
 		add_child(node)
-		flies.append({"node": node, "r": 3.0 + rng.randf() * (RADIUS - 8.0), "phase": rng.randf() * TAU,
+		flies.append({"node": node, "r": FORT_R + rng.randf() * (RADIUS - FORT_R - 3.0), "phase": rng.randf() * TAU,
 			"speed": (0.04 + rng.randf() * 0.07) * (1.0 if i % 2 == 0 else -1.0), "y": 0.5 + rng.randf() * 1.2})
