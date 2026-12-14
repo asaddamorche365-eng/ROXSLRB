@@ -10,6 +10,7 @@ const MapMenu := preload("res://ui/map_menu.gd")
 const NetSync := preload("res://scripts/net_sync.gd")
 const Social := preload("res://scripts/social.gd")
 const Pan := preload("res://scripts/pan.gd")
+const Car := preload("res://scripts/car.gd")
 const TestBot := preload("res://scripts/test_bot.gd")
 const Sitting := preload("res://scripts/sitting.gd")
 const SIZE := 60.0
@@ -25,6 +26,7 @@ var bubble: Label3D
 var map_menu: Control
 var fly_button: Button
 var pan_node_ref: Node
+var car: CharacterBody3D
 var _fly_styled := false
 var test_bot: Node   # 17.1
 var net_sync: Node
@@ -91,6 +93,12 @@ func _ready() -> void:
 	ui.add_child(fly_button)
 	if pan_node_ref:
 		pan_node_ref.make_button(ui)
+	car = Car.new()   # car/pan 2.x: one drivable car near the spawn
+	car.player = player
+	car.camera = camera
+	car.position = spawn + Vector3(5.5, 1.0, -4.0)
+	add_child(car)
+	car.make_button(ui)
 	controls.fly_key.connect(_toggle_fly)
 	map_menu = MapMenu.new()
 	ui.add_child(map_menu)

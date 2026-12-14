@@ -59,6 +59,17 @@ func _ground() -> float:
 
 # on the dragon: glued behind me, every frame
 func _process(delta: float) -> void:
+	if player != null and player.in_car != null:   # passenger seat of my car
+		riding = true
+		seat = -1
+		seat_mode = ""
+		act = {}
+		pos = player.in_car.seat_pos(true)
+		ry = player.in_car.rotation.y
+		y_smooth = pos.y
+		_snap = true
+		_emit_state()
+		return
 	if player == null or not player.on_dragon:
 		return
 	riding = true
@@ -74,7 +85,7 @@ func _process(delta: float) -> void:
 	_emit_state()
 
 func _physics_process(delta: float) -> void:
-	if player == null or player.on_dragon:
+	if player == null or player.on_dragon or player.in_car != null:
 		return
 	if riding:
 		riding = false
