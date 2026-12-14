@@ -20,9 +20,10 @@ uniform vec2 center;
 uniform float patch_size;
 uniform float height_mul = 1.0;   // 9.7: 1.0 = big grass, ~0.45 = small grass
 uniform float wind_amp = 1.0;
+uniform float lod_scale = 1.0;   // 13.x: grows with altitude so grass stays visible from the dragon
 varying float up;
 void vertex() {
-	vec2 w = mod(INSTANCE_CUSTOM.xy - center, patch_size) - 0.5 * patch_size + center;
+	vec2 w = mod(INSTANCE_CUSTOM.xy * patch_size - center, patch_size) - 0.5 * patch_size + center;
 	vec2 uv = (w - area.xy) / area.zw;
 	float keep = 0.0;
 	if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
@@ -31,13 +32,13 @@ void vertex() {
 	float k = keep * (0.65 + INSTANCE_CUSTOM.z * 0.7) * (1.0 - smoothstep(patch_size * 0.36, patch_size * 0.5, distance(w, center)));
 	up = clamp(VERTEX.y / 0.34, 0.0, 1.0);
 	float h = VERTEX.y;
-	vec3 p = VERTEX * k;
+	vec3 p = VERTEX * k * lod_scale;
 	float a = INSTANCE_CUSTOM.z * 6.283;
 	p.xz = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * p.xz;
 	// 9.7: stronger wind (was 0.18 / 0.06), the same for big and small grass
 	float sway = sin(TIME * 2.0 + w.x * 0.72 + w.y * 0.58) * 0.28 + sin(TIME * 3.7 + w.x * 2.0) * 0.09;
 	float gust = 0.6 + 0.4 * sin(TIME * 0.7 + w.x * 0.11 - w.y * 0.07);
-	p.x += sway * gust * h * h * k * wind_amp / 0.22;
+	p.x += sway * gust * h * h * k * wind_amp * lod_scale / 0.22;
 	p.y *= height_mul;
 	p.xz += w;
 	VERTEX = p;
@@ -80,6 +81,7 @@ static func ground_material() -> StandardMaterial3D:
 var material: ShaderMaterial
 var world: Node
 var lawn := Rect2()
+var base_size := 30.0
 
 # 9.7: two layers over the whole map, big grass (as before) + small grass (short, denser, lighter),
 # both in the same wind. The mask is built once and shared.
@@ -111,6 +113,7 @@ func setup(area: Rect2, tex: Texture2D, small: bool) -> void:
 	material.set_shader_parameter("tip_color", Color("#76a030") if not small else Color("#93bd3e"))
 	material.set_shader_parameter("mask", tex)
 	material.set_shader_parameter("area", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
+	base_size = size
 	material.set_shader_parameter("patch_size", size)
 	material.set_shader_parameter("height_mul", 1.0 if not small else 0.45)
 	material.set_shader_parameter("wind_amp", 1.0 if not small else 0.7)
@@ -123,7 +126,7 @@ func setup(area: Rect2, tex: Texture2D, small: bool) -> void:
 	rng.seed = 41 if not small else 77
 	for i in count:
 		mm.set_instance_transform(i, Transform3D.IDENTITY)
-		mm.set_instance_custom_data(i, Color(rng.randf() * size, rng.randf() * size, rng.randf(), 0))
+		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), 0))
 	multimesh = mm
 	material_override = material
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -160,5 +163,11 @@ func _process(_delta: float) -> void:
 	var c := player.global_position + ahead.limit_length(4.0)
 	var local := to_local(c)   # 11.1: the mask and tufts are in chunk space
 	# 11.1: only draw the grass of the chunk I am on (each lawn is ~23k tufts)
-	visible = lawn.grow(16.0).has_point(Vector2(local.x, local.z)) and absf(local.y) < 14.0
+	# 13.x: also when flying (dragon): no more hiding above 14 m. The higher I am, the bigger the patch and
+	# the tufts (same count, same cost), so the lawn still looks like grass from far above.
+	var alt := absf(local.y)
+	var lod := clampf(alt / 12.0, 1.0, 6.0)
+	visible = lawn.grow(16.0 + 20.0 * lod).has_point(Vector2(local.x, local.z)) and alt < 160.0
 	material.set_shader_parameter("center", Vector2(local.x, local.z))
+	material.set_shader_parameter("patch_size", base_size * lod)
+	material.set_shader_parameter("lod_scale", lod)
