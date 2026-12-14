@@ -6,6 +6,8 @@ const Roads := preload("res://scripts/roads.gd")
 const Maps := preload("res://scripts/maps.gd")
 const Zone := preload("res://scripts/zone.gd")
 const Grass := preload("res://scripts/grass.gd")
+const Foliage := preload("res://scripts/foliage.gd")
+const Graphics := preload("res://scripts/graphics.gd")
 const HALF_WATER := 6.0
 const BRIDGES := [-90.0, -8.9, 100.0]
 # the older maps draw their own lawns (world rects), no second layer there
@@ -110,30 +112,32 @@ func _blocked(p: Vector2) -> bool:
 	return p.y > 96.0   # the beach
 
 func _trees_and_lamps(g: Rect2) -> void:
+	# 15.1: real textured trees (trees.glb, swaying), a few per 20 m square, drawn as MultiMeshes per 60 m cell
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1404
 	var cells := {}
-	var leaves := ["#3f9b46", "#2f8a3e", "#57a639", "#d97706"]
+	var tones := ["green", "green", "green", "autumn", "pink"]
 	var x := g.position.x + 6.0
 	while x < g.end.x - 4.0:
 		var z := g.position.y + 6.0
 		while z < g.end.y - 4.0:
-			var p := Vector2(x + rng.randf_range(-5, 5), z + rng.randf_range(-5, 5))
-			var kind := rng.randi() % 9
-			z += 15.0
-			if _blocked(p):
+			var p := Vector2(x + rng.randf_range(-7, 7), z + rng.randf_range(-7, 7))
+			var keep := rng.randf() < 0.55
+			var tone: String = tones[rng.randi() % tones.size()]
+			var h := rng.randf_range(5.0, 7.2)
+			var yaw := rng.randf() * TAU
+			var variant := rng.randi() % 2
+			z += 20.0
+			if not keep or _blocked(p):
 				continue
-			var key := Vector2i((p / 100.0).floor())
+			var key := Vector2i((p / 60.0).floor())
 			if not cells.has(key):
-				cells[key] = Builder.new()
-			var at := Vector3(p.x, 0, p.y)
-			if kind < 3:
-				cells[key].tree(at, rng.randf_range(0.8, 1.3), leaves[kind])
-			elif kind == 3:
-				cells[key].pine(at, rng.randf_range(0.9, 1.4))
-			elif kind == 4:
-				cells[key].ball(at + Vector3(0, 0.3, 0), rng.randf_range(0.5, 0.9), "#3c8c3a")
-		x += 15.0
+				cells[key] = []
+			cells[key].append([Vector3(p.x, 0, p.y), h, tone, yaw, variant])
+		x += 20.0
+	var far := 100.0 if Graphics.is_low() else 150.0
+	for key: Vector2i in cells:
+		Foliage.add_forest(self, Vector3((key.x + 0.5) * 60.0, 0, (key.y + 0.5) * 60.0), cells[key], far)
 	var lamps := Builder.new()
 	for path in Roads.PATHS:
 		for i in path.size() - 1:
@@ -147,8 +151,6 @@ func _trees_and_lamps(g: Rect2) -> void:
 				if not (Roads.on_road(p, 0.4) or on_river(p, 3.0) or BOOM.has_point(p) or (absf(p.x + 43.0) < 3.0 and p.y < 47.0 and p.y > -15.0)):
 					lamps.lamp(Vector3(p.x, 0, p.y))
 	lamps.commit(self)
-	for key in cells:
-		cells[key].commit(self)
 
 # one mask for the whole world (1 m per pixel), white = grass
 func _grass(g: Rect2) -> void:

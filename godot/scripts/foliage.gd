@@ -116,6 +116,82 @@ static func _load() -> void:
 		_protos.append({"mesh": mesh, "leaf": leaves, "tex": textures})
 	root.free()
 
+static func _mat_for(variant: int, s: int, tone: String) -> ShaderMaterial:
+	var proto: Dictionary = _protos[variant % _protos.size()]
+	var leaf: bool = proto["leaf"][s]
+	var key := "%d_%s" % [variant % _protos.size(), tone if leaf else "bark"]
+	if not _mats.has(key):
+		var m := _shader(LEAF if leaf else BARK, proto["tex"][s])
+		if leaf:
+			m.set_shader_parameter("tint", TONES[tone][0])
+			m.set_shader_parameter("recolor", TONES[tone][1])
+			m.set_shader_parameter("glow", TONES[tone][2])
+		else:
+			m.set_shader_parameter("tint", Color("#d9a888"))
+		_mats[key] = m
+	return _mats[key]
+
+static var _forest_meshes := {}
+
+# 15.1: many trees in few draw calls. entries = [[pos, height, tone, yaw, variant], ...] (positions in
+# `parent` space), drawn as one MultiMesh per (shape, tone) plus one for the soil mounds. The node sits
+# at `origin` so the visibility range (distance from the camera, `far` m) is measured from the middle
+# of the group.
+static func add_forest(parent: Node3D, origin: Vector3, entries: Array, far: float) -> void:
+	if entries.is_empty():
+		return
+	_load()
+	var groups := {}
+	for e in entries:
+		var v: int = int(e[4]) % _protos.size()
+		var key := "%d_%s" % [v, e[2]]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(e)
+	var mound := []
+	for key in groups:
+		var list: Array = groups[key]
+		var v: int = int(str(key).split("_")[0])
+		var tone: String = str(list[0][2])
+		if not _forest_meshes.has(key):
+			var m: ArrayMesh = (_protos[v]["mesh"] as ArrayMesh).duplicate()
+			for s in m.get_surface_count():
+				m.surface_set_material(s, _mat_for(v, s, tone))
+			_forest_meshes[key] = m
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _forest_meshes[key]
+		mm.instance_count = list.size()
+		for i in list.size():
+			var e: Array = list[i]
+			var h: float = e[1]
+			var at: Vector3 = e[0] - origin
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(e[3])).scaled(Vector3.ONE * h), at - Vector3(0, 0.1, 0)))
+			mound.append([at, h])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.position = origin
+		mmi.extra_cull_margin = 2.0
+		mmi.visibility_range_end = far
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mmi)
+	# soil mounds, one draw call
+	_soil_resources()
+	var sm := MultiMesh.new()
+	sm.transform_format = MultiMesh.TRANSFORM_3D
+	sm.mesh = _soil_mesh
+	sm.instance_count = mound.size()
+	for i in mound.size():
+		var sc: float = float(mound[i][1]) * 0.13
+		sm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(sc, sc * 0.15, sc)), mound[i][0] + Vector3(0, sc * 0.075 - 0.02, 0)))
+	var smi := MultiMeshInstance3D.new()
+	smi.multimesh = sm
+	smi.material_override = _soil_mat
+	smi.position = origin
+	smi.visibility_range_end = far
+	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(smi)
+
 static func add_tree(parent: Node3D, pos: Vector3, height: float, tone: String, yaw: float, variant: int) -> void:
 	_load()
 	var proto: Dictionary = _protos[variant % _protos.size()]
@@ -125,18 +201,7 @@ static func add_tree(parent: Node3D, pos: Vector3, height: float, tone: String, 
 	mi.rotation.y = yaw
 	mi.scale = Vector3.ONE * height
 	for s in proto["leaf"].size():
-		var leaf: bool = proto["leaf"][s]
-		var key := "%d_%s" % [variant % _protos.size(), tone if leaf else "bark"]
-		if not _mats.has(key):
-			var m := _shader(LEAF if leaf else BARK, proto["tex"][s])
-			if leaf:
-				m.set_shader_parameter("tint", TONES[tone][0])
-				m.set_shader_parameter("recolor", TONES[tone][1])
-				m.set_shader_parameter("glow", TONES[tone][2])
-			else:
-				m.set_shader_parameter("tint", Color("#d9a888"))
-			_mats[key] = m
-		mi.set_surface_override_material(s, _mats[key])
+		mi.set_surface_override_material(s, _mat_for(variant, s, tone))
 	mi.extra_cull_margin = 1.0
 	parent.add_child(mi)
 	_soil(parent, pos, height)
@@ -148,7 +213,7 @@ static func add_tree(parent: Node3D, pos: Vector3, height: float, tone: String, 
 static var _soil_mesh: CylinderMesh
 static var _soil_mat: StandardMaterial3D
 
-static func _soil(parent: Node3D, pos: Vector3, height: float) -> void:
+static func _soil_resources() -> void:
 	if _soil_mesh == null:
 		_soil_mesh = CylinderMesh.new()
 		_soil_mesh.top_radius = 0.4
@@ -160,6 +225,9 @@ static func _soil(parent: Node3D, pos: Vector3, height: float) -> void:
 		_soil_mat = StandardMaterial3D.new()
 		_soil_mat.albedo_color = Color("#5b3a22")
 		_soil_mat.roughness = 1.0
+
+static func _soil(parent: Node3D, pos: Vector3, height: float) -> void:
+	_soil_resources()
 	var s := height * 0.13   # 6 m tree -> 0.8 m wide, 0.12 m high mound
 	var mound := MeshInstance3D.new()
 	mound.mesh = _soil_mesh

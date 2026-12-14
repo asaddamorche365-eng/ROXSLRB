@@ -2,15 +2,14 @@ extends Node3D
 # Step 14 - the web game zones in the open world. One script; the chunk's name (= maps.gd id) picks
 # the builder. Each zone is one merged mesh (builder.gd), so it stays cheap on a phone.
 const Builder := preload("res://scripts/builder.gd")
+const Foliage := preload("res://scripts/foliage.gd")
 const SPAWN := Vector3(0, 0.2, 0)
 # paved / water parts (local x, z): the world grass keeps off them (landscape.gd)
 const PAVED := {
-	"downtown": [Rect2(-30, -30, 60, 60)], "stadium": [Rect2(-26, -20, 52, 40)],
+	"stadium": [Rect2(-26, -20, 52, 40)],
 	"hoops": [Rect2(-11, -14, 22, 28)], "carnival": [Rect2(-20, -16, 40, 32)],
 	"beach": [Rect2(-200, -14, 400, 82)], "couple": [Rect2(-5, -5, 10, 10)],
 	"campground": [Rect2(-6, -6, 12, 12)], "sakura": [Rect2(-19, -15, 14, 14)],
-	"suburbs": [Rect2(-22, -19, 9, 10), Rect2(-4.5, -19, 9, 10), Rect2(13, -19, 9, 10),
-		Rect2(-22, 9, 9, 10), Rect2(-4.5, 9, 9, 10), Rect2(13, 9, 9, 10)],
 }
 const SLAB := -0.01    # flat ground paint: top at y = 0, under the roads
 
@@ -23,16 +22,22 @@ func _ready() -> void:
 	call("_" + str(name), b)
 	b.commit(self)
 
+# 15.1: real (textured, swaying) trees instead of the cartoon balls
+func _tree(at: Vector3, height: float, tone: String, n: int) -> void:
+	Foliage.add_tree(self, at, height, tone, n * 2.4, n)
+
 func flat(b, x: float, z: float, w: float, d: float, color: String, lift := 0.0) -> void:
 	b.box(Vector3(x, SLAB + lift, z), Vector3(w, 0.02, d), color)
 
 func _sakura(b) -> void:
 	flat(b, -12, -8, 14, 14, "#4aa3df")                       # pond
+	var ring := []
 	for i in 22:
 		var a := i * TAU / 22.0
-		b.tree(Vector3(cos(a) * 25.0, 0, sin(a) * 25.0), 1.0 + (i % 3) * 0.15, "#f9a8d4" if i % 2 == 0 else "#fbcfe8")
+		ring.append([Vector3(cos(a) * 25.0, 0, sin(a) * 25.0), 5.2 + (i % 3) * 0.7, "pink", i * 2.4, i])
+	Foliage.add_forest(self, Vector3.ZERO, ring, 120.0)
 	for p in [Vector2(8, -10), Vector2(12, 8), Vector2(-9, 11)]:
-		b.tree(Vector3(p.x, 0, p.y), 1.3, "#f472b6")
+		_tree(Vector3(p.x, 0, p.y), 6.2, "pink", 3)
 		b.bench(Vector3(p.x, 0, p.y + 3.0), PI)
 	for x in [-3.0, 3.0]:                                     # torii gate at the entrance
 		b.cyl(Vector3(x, 0, 20), 0.35, 5.0, "#dc2626", true)
@@ -51,27 +56,9 @@ func _couple(b) -> void:
 	b.cyl(Vector3(0, 3.2, 0), 4.6, 1.8, "#f43f5e", false, 0.0, 6)
 	b.bench(Vector3(0, 0, -1.2))
 	for p in [Vector2(-17, -8), Vector2(17, -8), Vector2(-15, 13), Vector2(15, 13)]:
-		b.tree(Vector3(p.x, 0, p.y), 1.2, "#f9a8d4")
+		_tree(Vector3(p.x, 0, p.y), 5.8, "pink", int(absf(p.x)))
 		b.bench(Vector3(p.x * 0.75, 0, p.y * 0.75), atan2(-p.x, -p.y))
 		b.lamp(Vector3(p.x * 0.55, 0, p.y * 0.55))
-
-func _downtown(b) -> void:
-	flat(b, 0, 0, 60, 60, "#6b7280")
-	var colors := ["#94a3b8", "#60a5fa", "#f59e0b", "#a78bfa", "#cbd5e1", "#34d399", "#f87171", "#38bdf8"]
-	var i := 0
-	for x in [-22.0, -8.0, 8.0, 22.0]:
-		for z in [-21.0, 0.0, 21.0]:
-			if z == 0.0 and (absf(x) < 10.0 or x > 20.0):
-				continue                                      # open square in the middle, way in from the east
-			var h := 9.0 + float((i * 7) % 16)
-			b.box(Vector3(x, h / 2.0, z), Vector3(9, h, 10), colors[i % colors.size()], true)
-			for f in int(h / 3.0):
-				b.box(Vector3(x, 2.0 + f * 3.0, z), Vector3(9.1, 1.1, 10.1), "#1e293b")
-			b.box(Vector3(x, h + 0.3, z), Vector3(5, 0.6, 5), "#475569")
-			i += 1
-	for x in [-4.0, 4.0]:
-		b.lamp(Vector3(x, 0, -4))
-		b.lamp(Vector3(x, 0, 4))
 
 func _stadium(b) -> void:
 	flat(b, 0, 0, 52, 40, "#9ca3af")
@@ -151,30 +138,13 @@ func _campground(b) -> void:
 	var spots := [Vector2(-10, -6), Vector2(10, -7), Vector2(-9, 9), Vector2(11, 8)]
 	for i in 4:
 		b.roof(Vector3(spots[i].x, 0, spots[i].y), Vector3(4.2, 2.4, 3.6), colors[i])
+	var woods := []
 	for i in 40:
 		var a := i * 2.4
 		var r := 17.0 + float(i % 5) * 2.6
 		if not (cos(a) < -0.85):                              # keep the way in open
-			b.pine(Vector3(cos(a) * r, 0, sin(a) * r), 1.0 + (i % 3) * 0.3)
-
-func _suburbs(b) -> void:
-	var walls := ["#fde68a", "#bfdbfe", "#fecaca", "#bbf7d0", "#e9d5ff", "#fed7aa"]
-	var i := 0
-	for z in [-14.0, 14.0]:
-		var face := -signf(z)
-		for x in [-17.5, 0.0, 17.5]:
-			flat(b, x, z, 9, 10, "#b9b2a6")
-			b.box(Vector3(x, 2.0, z), Vector3(7, 4, 6), walls[i], true)
-			b.roof(Vector3(x, 4.0, z), Vector3(8, 2.4, 7), "#9f3a2d")
-			b.box(Vector3(x, 1.2, z + face * 3.05), Vector3(1.3, 2.4, 0.1), "#7c4a21")
-			for k in [-2.2, 2.2]:
-				b.box(Vector3(x + k, 2.3, z + face * 3.05), Vector3(1.4, 1.2, 0.1), "#7dd3fc")
-			for k in [-4.5, 4.5]:
-				b.box(Vector3(x + k, 0.45, z - face * 1.0), Vector3(0.15, 0.9, 8), "#f8fafc", true)
-			b.tree(Vector3(x + 6.5, 0, z - face * 4.0), 0.8, "#3f9b46")
-			i += 1
-	for x in [-20.0, -7.0, 7.0, 20.0]:
-		b.lamp(Vector3(x, 0, 3.2))
+			woods.append([Vector3(cos(a) * r, 0, sin(a) * r), 6.0 + (i % 3) * 0.9, "green", a, i])
+	Foliage.add_forest(self, Vector3.ZERO, woods, 120.0)
 
 func _beach(b) -> void:
 	flat(b, 0, 11, 400, 50, "#ecd9a0")

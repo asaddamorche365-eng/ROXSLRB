@@ -10,7 +10,6 @@ signal join_requested(room_id: String)
 signal closed
 
 var name_edit: LineEdit
-var map_pick: OptionButton
 var max_pick: OptionButton
 var vis_pick: OptionButton
 var status: Label
@@ -44,12 +43,12 @@ func _ready() -> void:
 	name_edit.add_theme_font_size_override("font_size", 26)
 	box.add_child(name_edit)
 
-	map_pick = _picker()
-	for e in Maps.picker_maps():
-		if int(e.get("zone", -1)) >= 0:
-			map_pick.add_item(str(e["title"]))
-			map_pick.set_item_metadata(map_pick.item_count - 1, int(e["zone"]))
-	box.add_child(_labelled("Map", map_pick))
+	var world_label := Label.new()   # 15.1: all maps are one world now, nothing to pick
+	world_label.text = "OPEN WORLD"
+	world_label.add_theme_font_size_override("font_size", 28)
+	world_label.add_theme_color_override("font_color", Color("#7dd3fc"))
+	world_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(_labelled("World", world_label))
 	max_pick = _picker()
 	for n in range(2, 11):
 		max_pick.add_item("%d players" % n)
@@ -92,7 +91,7 @@ func _create() -> void:
 	status.text = "Creating..."
 	var body := {
 		"name": nm,
-		"zone": int(map_pick.get_item_metadata(map_pick.selected)),
+		"zone": 0,   # spawn zone (Meadow), the room is the whole open world
 		"max": int(max_pick.get_item_metadata(max_pick.selected)),
 		"visibility": str(vis_pick.get_item_metadata(vis_pick.selected)),
 	}

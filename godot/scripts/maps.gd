@@ -27,8 +27,6 @@ const LIST := [
 	{"id": "carnival", "radius": 28.0, "offset": Vector3(140, 0, -30), "title": "Carnival & Ferris Wheel", "color": "#f59e0b", "script": "res://scripts/zone.gd", "walk_only": true},
 	{"id": "stadium", "radius": 32.0, "offset": Vector3(142, 0, -150), "title": "City Sports Stadium", "color": "#22c55e", "script": "res://scripts/zone.gd", "walk_only": true},
 	{"id": "campground", "radius": 32.0, "offset": Vector3(145, 0, -255), "title": "Pine Campgrounds", "color": "#166534", "script": "res://scripts/zone.gd", "walk_only": true},
-	{"id": "downtown", "radius": 44.0, "offset": Vector3(-140, 0, -160), "title": "Mega Downtown City", "color": "#3b82f6", "script": "res://scripts/zone.gd", "walk_only": true},
-	{"id": "suburbs", "radius": 30.0, "offset": Vector3(-135, 0, -35), "title": "Suburban Homes", "color": "#fb923c", "script": "res://scripts/zone.gd", "walk_only": true},
 	{"id": "hoops", "radius": 17.0, "offset": Vector3(45, 0, -148), "title": "Hoops Court", "color": "#c2703d", "script": "res://scripts/zone.gd", "walk_only": true},
 	{"id": "beach", "radius": 75.0, "offset": Vector3(0, 0, 112), "title": "Sunny Beach & Lighthouse", "color": "#eab308", "script": "res://scripts/zone.gd", "walk_only": true},
 ]

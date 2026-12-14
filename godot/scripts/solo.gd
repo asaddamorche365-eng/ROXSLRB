@@ -22,7 +22,7 @@ static func _pick_entry() -> Dictionary:
 func _make_title() -> String:
 	if live_mode:
 		return "%s  (code %s)" % [str(Live.room_info.get("name", "Live map")), Live.room_id]
-	return "Solo Play - " + str(entry["title"])
+	return "Solo Play - Open World"
 
 # 11.1 - one open world: every map is a chunk at its own offset, under one sky and one sun, over one
 # shared ground. The picked / joined map only decides where I start.

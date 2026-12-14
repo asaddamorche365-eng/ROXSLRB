@@ -99,3 +99,6 @@ Files: godot/maps/boom_park/ (glb 15 MB + boom_park.gd + notes), tools/convert_b
 - [x] 14.1 Road network, winding river with bridges, grass + trees on all empty ground
 - [x] 14.2 Remaining web zones as chunks (Sakura, Couple Park, Carnival, Stadium, Campgrounds, Downtown, Suburbs, Hoops, Beach)
 - [x] 14.3 Stairs from the ground to the Sky Castle, walk tests, [build]
+
+## Step 15 - open world clean-up (user request)
+- [x] 15.1 Create Map shows only "OPEN WORLD"; the cartoon Downtown city and the small Suburban houses are removed; all cartoon trees (world scatter, Sakura, Couple Park, Campgrounds) replaced by the textured swaying trees (trees.glb), many of them as MultiMeshes
