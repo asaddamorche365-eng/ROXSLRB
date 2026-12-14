@@ -10,6 +10,7 @@ const MAX_PITCH := 1.15
 var target: CollisionObject3D
 var yaw := PI
 var pitch := 0.32
+var dist_mul := 1.0   # 7.4 - pulled back while riding the dragon
 
 func turn(drag: Vector2) -> void:
 	yaw = wrapf(yaw - drag.x * 0.005, -PI, PI)
@@ -23,8 +24,8 @@ func _focus() -> Vector3:
 	return target.global_position + Vector3(0, LOOK_HEIGHT, 0)
 
 func _wanted() -> Vector3:
-	var flat := cos(pitch) * DISTANCE
-	return _focus() + Vector3(-sin(yaw) * flat, sin(pitch) * DISTANCE, -cos(yaw) * flat)
+	var flat := cos(pitch) * DISTANCE * dist_mul
+	return _focus() + Vector3(-sin(yaw) * flat, sin(pitch) * DISTANCE * dist_mul, -cos(yaw) * flat)
 
 func _process(delta: float) -> void:
 	position = position.lerp(_wanted(), 1.0 - pow(0.78, delta * 60.0))
@@ -34,4 +35,5 @@ func _process(delta: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		position = hit["position"].move_toward(_focus(), 0.25)
-	look_at(_focus())
+	if position.distance_to(_focus()) > 0.05:   # inside a wall (dragon next to the castle): keep the last look
+		look_at(_focus())

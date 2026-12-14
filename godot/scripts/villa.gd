@@ -14,6 +14,9 @@ var roof: Node3D
 var world_player: Node3D
 var paint_cache := {}
 
+const Grass := preload("res://scripts/grass.gd")
+const Foliage := preload("res://scripts/foliage.gd")
+
 func _ready() -> void:
 	_kit_ready()
 	_materials()
@@ -36,8 +39,8 @@ func _process(delta: float) -> void:
 	if world_player == null:
 		world_player = get_parent().get("player") as Node3D
 	if world_player != null and roof != null:
-		var p := world_player.position / UNIT
-		roof.visible = not (absf(p.x) < 36.0 and absf(p.z) < 22.0)
+		var p := to_local(world_player.global_position) / UNIT
+		roof.visible = not (absf(p.x) < 36.0 and absf(p.z) < 22.0 and p.y < F + WH)   # not when flying above
 
 # ---------------------------------------------------------------- materials
 
@@ -46,7 +49,7 @@ func _materials() -> void:
 	mats["tile"] = _tex_mat(_pattern(64, 2, 2, Color("#9a9288"), Vector2(30, 40) / 360.0, Vector2(0.02, 0.07), Vector2(0.9, 0.97), 22), 7.0)
 	mats["stone"] = _tex_mat(_pattern(128, 8, 4, Color("#4a463f"), Vector2(28, 36) / 360.0, Vector2(0.05, 0.12), Vector2(0.45, 0.62), 23), 6.0)
 	mats["deck"] = _tex_mat(_pattern(64, 6, 1, Color("#3d2b1a"), Vector2(26, 32) / 360.0, Vector2(0.2, 0.3), Vector2(0.5, 0.62), 24), 6.0)
-	mats["grass"] = _tex_mat(_grass_tex(), 7.0)
+	mats["grass"] = Grass.ground_material()
 	mats["books"] = _tex_mat(_books_tex(), 6.0)
 	var named := {"cream": "#f0e8da", "plasterIn": "#f4ede0", "wood": "#9a6a3c", "woodDark": "#5b3a1f", "woodLight": "#c99a62",
 		"black": "#22262c", "white": "#f7f5f0", "fabric": "#6b7f94", "fabric2": "#b86b4b", "cushion": "#e8d9b5", "leather": "#5a3b2a",
@@ -160,6 +163,7 @@ func _chair(lx: float, lz: float, yaw: float) -> void:
 	_bc("woodDark", 2.6, 2.6, 0.25, lx - sx * 1.2, F + 3.0, lz - cz * 1.2, yaw)
 	_bc("fabric2", 2.3, 0.18, 2.3, lx, F + 1.78, lz, yaw)
 	_fcol(lx, lz, 2.8, 2.8, yaw, F + 1.7)
+	_seat(lx, lz, yaw, F + 2.1, "chair")
 
 func _sofa(lx: float, lz: float, yaw: float, length: float, n: int) -> void:
 	var sx := sin(yaw)
@@ -176,12 +180,16 @@ func _sofa(lx: float, lz: float, yaw: float, length: float, n: int) -> void:
 	for i in n:
 		part.call("cushion", cw - 0.12, 0.45, 3.1, -length / 2.0 + 1.2 + cw * (i + 0.5), 0.35, F + 1.8)
 	_fcol(lx, lz, length, 4.4, yaw, F + 2.2)
+	for i in n:
+		var at: Vector2 = p.call(-length / 2.0 + 1.2 + cw * (i + 0.5), 0.2)
+		_seat(at.x, at.y, yaw, F + 2.25, "sofa")
 
 func _stool(lx: float, lz: float) -> void:
 	_cc("woodDark", 0.9, 0.9, 0.3, lx, F + 2.4, lz, 12)
 	_cc("steel", 0.12, 0.12, 2.3, lx, F + 1.2, lz, 6)
 	_cc("steel", 0.9, 0.9, 0.12, lx, F + 0.06, lz, 12)
 	_vcol(lx - 0.9, lx + 0.9, lz - 0.9, lz + 0.9, F + 2.6)
+	_seat(lx, lz, 0.0, F + 2.95, "stool")   # kitchen: faces the island
 
 func _frame(i: int, w: float, h: float, x: float, y: float, z: float, ry: float) -> void:
 	_bc("woodLight", w + 0.5, h + 0.5, 0.15, x, F + y, z, ry)
@@ -220,11 +228,6 @@ func _lamp(lx: float, lz: float, y: float) -> void:
 func _ground() -> void:
 	_box("grass", 190.0, 1.0, 190.0, 0.0, -1.0, 5.0)
 	_solid(-95.0, 95.0, -90.0, 100.0, -1.0, 0.0)
-	# invisible fence round the lawn
-	_solid(-96.0, -95.0, -90.0, 100.0, 0.0, 40.0)
-	_solid(95.0, 96.0, -90.0, 100.0, 0.0, 40.0)
-	_solid(-96.0, 96.0, -91.0, -90.0, 0.0, 40.0)
-	_solid(-96.0, 96.0, 100.0, 101.0, 0.0, 40.0)
 
 func _house_floor() -> void:
 	_box("floor", 74.0, F, 46.0, 0.0, 0.0, 0.0)
@@ -408,6 +411,8 @@ func _hall() -> void:
 	_bc("leather", 7.4, 0.9, 2.6, 1.0, F + 1.3, -4.0)
 	_bc("woodDark", 7.4, 0.25, 0.25, 1.0, F + 0.6, -2.8)
 	_fcol(1.0, -4.0, 7.4, 2.6, 0.0, F + 1.8)
+	for a in [-1.8, 1.8]:
+		_seat(1.0 + a, -4.0, 0.0, F + 2.15, "bench")
 	_sph("lamp", 1.6, 1.0, F + 10.8, 0.0)
 	_cc("black", 0.08, 0.08, 2.6, 1.0, F + 12.2, 0.0, 6)
 
@@ -472,6 +477,7 @@ func _terrace() -> void:
 		_cc("woodDark", 1.1, 1.1, 0.3, sx, TD + 1.6, sz, 10)
 		_cc("woodDark", 0.15, 0.15, 1.6, sx, TD + 0.8, sz, 6)
 		_vcol(sx - 1.1, sx + 1.1, sz - 1.1, sz + 1.1, TD + 2.2)
+		_seat(sx, sz, atan2(x - sx, z - sz), TD + 2.0, "stool")
 	_cc("white", 0.12, 0.12, 8.0, x, TD + 4.0, z, 6)
 	_cc("pink", 0.1, 6.0, 1.4, x, TD + 8.4, z, 12)
 	var sx2 := 13.0
@@ -479,6 +485,7 @@ func _terrace() -> void:
 		_bc("white", 3.0, 0.7, 7.0, sx2 + o, TD + 1.2, z)
 		_bc("white", 3.0, 1.7, 1.0, sx2 + o, TD + 2.1, z - 3.2)
 		_vcol(sx2 + o - 1.5, sx2 + o + 1.5, z - 3.5, z + 3.5, TD + 1.7)
+		_seat(sx2 + o, z - 1.2, 0.0, TD + 1.8, "sofa")
 	_plant(-22.0, 28.0, 1.4)
 	_plant(22.0, 28.0, 1.4)
 	var px := -22.0
@@ -500,43 +507,14 @@ func _garden() -> void:
 	rng.seed = 77
 	for p in spots:
 		var s := 0.9 + rng.randf() * 0.6
-		_cc("trunk", 0.7 * s, 1.0 * s, 8.0 * s, p.x, 4.0 * s, p.y, 7)
-		_sph("leaf", 5.0 * s, p.x, 11.0 * s, p.y, 0.9)
-		_sph("leaf", 3.4 * s, p.x + 2.2 * s, 13.0 * s, p.y + 0.8 * s, 0.9)
+		var n := spots.find(p)
+		Foliage.add_tree(self, Vector3(p.x, 0, p.y) * UNIT, 5.6 * s, ["green", "pink", "green", "autumn"][n % 4], rng.randf() * TAU, n)
 		_vcol(p.x - 1.0 * s, p.x + 1.0 * s, p.y - 1.0 * s, p.y + 1.0 * s, 20.0)
-
-func _blade_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 5:
-		var a := i * 1.26
-		var x := cos(a) * 0.06
-		var z := sin(a) * 0.06
-		var w := 0.025
-		for v in [Vector3(x - w, 0, z), Vector3(x + w, 0, z), Vector3(x * 2.6, 0.3 + (i % 3) * 0.08, z * 2.6)]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	return st.commit()
 
 func _plants() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 91
-	var tufts := 700 if Graphics.is_low() else 1800
-	var grass := MultiMesh.new()
-	grass.transform_format = MultiMesh.TRANSFORM_3D
-	grass.mesh = _blade_mesh()
-	grass.instance_count = tufts
-	for i in tufts:
-		var p := Vector2.ZERO
-		for k in 20:
-			p = Vector2(rng.randf_range(-92, 92), rng.randf_range(-88, 98))
-			if not (absf(p.x) < 42.0 and p.y > -26.0 and p.y < 38.0) and not (absf(p.x - 1.0) < 3.5 and p.y > 36.0):
-				break
-		var s := 0.7 + rng.randf() * 0.8
-		grass.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, 0, p.y) * UNIT))
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = grass
-	var m := _plain(Color("#6fa032"))
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	node.material_override = m
-	add_child(node)
+	Grass.add(self, Rect2(Vector2(-95, -90) * UNIT, Vector2(190, 190) * UNIT), func(mx: float, mz: float) -> bool:
+		var x := mx / UNIT
+		var z := mz / UNIT
+		return absf(x) < 94.0 and z > -89.0 and z < 99.0 and not (absf(x) < 38.0 and z > -24.0 and z < 36.0) and not (absf(x - 1.0) < 3.5 and z >= 36.0))

@@ -3,8 +3,13 @@ extends Control
 # Layout copied from web/lobby.html. Counters and badges come from GET /api/lobby.
 
 const Character := preload("res://scripts/character.gd")
+const Maps := preload("res://scripts/maps.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const UpdatePage := preload("res://ui/update_page.gd")
+const LiveMaps := preload("res://ui/live_maps.gd")
+const Friends := preload("res://ui/friends.gd")
+const Invites := preload("res://ui/invites.gd")
+const CreateMap := preload("res://ui/create_map.gd")
 const POLL_SECONDS := 20.0
 
 var user: Dictionary = {}
@@ -12,17 +17,22 @@ var holder: Node3D
 var character: Node3D
 var skin_buttons := {}
 var stat_friends: Label
-var stat_rooms: Label
+var stat_rooms: Button
+var live_maps: Control
+var friends_panel: Control
+var invites_panel: Control
+var create_panel: Control
+var joining := false
 var badges := {}
 var toast: Label
 var toast_tween: Tween
 var polling := false
 var settings: Control
-var picker: Control
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	user = Save.get_value("user", {})
+	Live.leave()   # the lobby never has a live map open (exit-to-lobby, kicked, closed)
 	_build_background()
 
 	var margin := MarginContainer.new()
@@ -138,7 +148,8 @@ func _build_top() -> Control:
 	top.add_child(spacer)
 	stat_friends = _chip("0/0 ONLINE")
 	top.add_child(stat_friends)
-	stat_rooms = _chip("0 LIVE MAPS")
+	stat_rooms = _button("0 LIVE MAPS", Color("#112242cc"), 26)   # tap = list of live maps (8.3)
+	stat_rooms.pressed.connect(_open_live_maps)
 	top.add_child(stat_rooms)
 	for item in [["Invites", "invites"], ["Settings", "settings"]]:
 		var b := _button(item[0], Color("#112242cc"), 26)
@@ -237,7 +248,7 @@ func _build_menu() -> Control:
 	var create := _tile("+ CREATE MAP", "Make a world & invite friends", "create", Color("#2fae62"))
 	create.size_flags_stretch_ratio = 1.6
 	big.add_child(create)
-	big.add_child(_tile("▶ SOLO PLAY", "Explore alone", "solo", Color("#ff4f8a")))
+	big.add_child(_tile("▶ SOLO PLAY", "Open world · alone", "solo", Color("#ff4f8a")))
 	return menu
 
 func _tile(title: String, sub: String, act: String, color: Color) -> Button:
@@ -285,7 +296,7 @@ func _refresh() -> void:
 	polling = false
 	if r["code"] == 401:
 		Net.set_token("")
-		get_tree().change_scene_to_file("res://scenes/login.tscn")
+		Loader.go("res://scenes/login.tscn")
 		return
 	if not r["ok"] or typeof(r["data"]) != TYPE_DICTIONARY:
 		return
@@ -303,27 +314,88 @@ func _apply(data: Dictionary) -> void:
 
 func _action(act: String) -> void:
 	if act == "character":
-		get_tree().change_scene_to_file("res://scenes/character_edit.tscn")
+		Loader.go("res://scenes/character_edit.tscn")
 		return
 	if act == "solo":
-		_open_solo_picker()
+		_start_solo()
 		return
 	if act == "settings":
 		_open_settings()
+		return
+	if act == "friends":
+		_open_friends()
+		return
+	if act == "invites":
+		_open_invites()
+		return
+	if act == "rooms":
+		_open_live_maps()   # Join Map = live maps list + join by code
+		return
+	if act == "create":
+		_open_create()
 		return
 	# The real screens arrive in later steps (9.x social).
 	_show_toast(act.capitalize() + ": coming soon")
 
 func _show_toast(msg: String) -> void:
+	move_child(toast, get_child_count() - 1)   # above the open panels
 	toast.text = msg
 	toast.visible = true
 	toast.modulate.a = 1.0
 	if toast_tween:
 		toast_tween.kill()
 	toast_tween = create_tween()
-	toast_tween.tween_interval(1.4)
+	toast_tween.tween_interval(2.2)
 	toast_tween.tween_property(toast, "modulate:a", 0.0, 0.4)
 	toast_tween.tween_callback(toast.hide)
+
+func _open_live_maps() -> void:
+	if live_maps and is_instance_valid(live_maps):
+		return
+	live_maps = LiveMaps.new()
+	live_maps.join_requested.connect(_join_room)
+	add_child(live_maps)
+
+func _open_friends() -> void:
+	if friends_panel and is_instance_valid(friends_panel):
+		return
+	friends_panel = Friends.new()
+	friends_panel.changed.connect(_refresh)   # keep badge + ONLINE counter in step
+	friends_panel.closed.connect(_refresh)
+	friends_panel.join_requested.connect(_join_room)
+	add_child(friends_panel)
+
+func _open_invites() -> void:
+	if invites_panel and is_instance_valid(invites_panel):
+		return
+	invites_panel = Invites.new()
+	invites_panel.changed.connect(_refresh)   # keep both Invites badges in step
+	invites_panel.closed.connect(_refresh)
+	invites_panel.join_requested.connect(_join_room)
+	add_child(invites_panel)
+
+func _open_create() -> void:
+	if create_panel and is_instance_valid(create_panel):
+		return
+	create_panel = CreateMap.new()
+	create_panel.join_requested.connect(_join_room)
+	add_child(create_panel)
+
+# 9.3: every Join button (live maps, code, friends, invites, new map) ends here.
+# Live.join = ticket + WebSocket; the world (solo.gd) then reads Live.room_info for its map.
+func _join_room(room_id: String) -> void:
+	if joining:
+		return
+	joining = true
+	_show_toast("Joining %s..." % room_id)
+	var r: Dictionary = await Live.join(room_id)
+	joining = false
+	if not is_inside_tree():
+		return
+	if not r["ok"]:
+		_show_toast(str(r["error"]))
+		return
+	Loader.go("res://scenes/solo.tscn")
 
 func _open_settings() -> void:
 	if settings:
@@ -340,7 +412,7 @@ func _open_settings() -> void:
 	panel.add_theme_stylebox_override("panel", _box(Color("#112242"), 28, 32))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 20)
+	box.add_theme_constant_override("separation", 8)   # 10.2: more rows, must fit 720 px
 	panel.add_child(box)
 	box.add_child(_label("Settings", 40))
 	box.add_child(_label("Account: " + str(user.get("username", "player")), 28))
@@ -361,52 +433,41 @@ func _open_settings() -> void:
 	low.toggled.connect(func(on: bool): Save.set_value("graphics", "low" if on else "high"))
 	box.add_child(low)
 
+	for item in [["Sound effects", "sfx"], ["Music", "music"], ["Vibration", "haptics"]]:   # 10.2
+		var sw := CheckButton.new()
+		sw.text = item[0]
+		sw.focus_mode = Control.FOCUS_NONE
+		sw.add_theme_font_size_override("font_size", 28)
+		sw.button_pressed = Fx.enabled(item[1])
+		var key: String = item[1]
+		sw.toggled.connect(func(on: bool): Fx.set_enabled(key, on))
+		box.add_child(sw)
+
 	var update := _button("Check for updates  (v%s)" % str(ProjectSettings.get_setting("application/config/version", "?")), Color("#2b6f9e"), 30)
-	update.custom_minimum_size = Vector2(0, 76)
+	update.custom_minimum_size = Vector2(0, 54)
 	update.pressed.connect(func(): add_child(UpdatePage.new()))
 	box.add_child(update)
 
 	var out := _button("Log out", Color("#e5243b"), 30)
-	out.custom_minimum_size = Vector2(0, 76)
+	out.custom_minimum_size = Vector2(0, 54)
 	out.pressed.connect(_logout.bind(out))
 	box.add_child(out)
 	var close := _button("Close", Color("#3b4a6b"), 30)
-	close.custom_minimum_size = Vector2(0, 76)
+	close.custom_minimum_size = Vector2(0, 54)
 	close.pressed.connect(_close_settings)
 	box.add_child(close)
 
-# Solo Play: choose the map (7.1 adds Sky Castle). The choice is remembered.
-func _open_solo_picker() -> void:
-	if picker:
-		return
-	picker = ColorRect.new()
-	picker.color = Color(0, 0, 0, 0.55)
-	picker.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(picker)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	picker.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 0)
-	panel.add_theme_stylebox_override("panel", _box(Color("#112242"), 28, 32))
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 20)
-	panel.add_child(box)
-	box.add_child(_label("Solo Play - choose a map", 36))
-	for entry in [["Meadow", "meadow", Color("#2fae62")], ["Sky Castle", "sky_castle", Color("#8b5cf6")], ["Luxury Villa", "villa", Color("#e8930c")]]:
-		var b := _button(entry[0], entry[2], 32)
-		b.custom_minimum_size = Vector2(0, 84)
-		b.pressed.connect(func():
-			Save.set_value("solo_map", entry[1])
-			get_tree().change_scene_to_file("res://scenes/solo.tscn"))
-		box.add_child(b)
-	var cancel := _button("Cancel", Color("#3b4a6b"), 30)
-	cancel.custom_minimum_size = Vector2(0, 76)
-	cancel.pressed.connect(func():
-		picker.queue_free()
-		picker = null)
-	box.add_child(cancel)
+	# 13.4: CC-BY 4.0 asks for the author to be named (full list: assets/CREDITS.txt)
+	var credit := _label("Boom Skate Park: \"boom karts skate park\" by amogusstrikesback2 (CC-BY 4.0)", 16)
+	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(credit)
+
+# Solo Play = the same OPEN WORLD as online (17.2): all maps are one world, so there is nothing to pick.
+# It starts at the Meadow; the in-game Menu > Teleport goes to the other places.
+func _start_solo() -> void:
+	Save.set_value("solo_map", "meadow")
+	Loader.go("res://scenes/solo.tscn")
 
 func _close_settings() -> void:
 	settings.queue_free()
@@ -419,4 +480,4 @@ func _logout(button: Button) -> void:
 	await Net.request("POST", "/api/logout")
 	Net.set_token("")
 	Save.set_value("user", {})
-	get_tree().change_scene_to_file("res://scenes/login.tscn")
+	Loader.go("res://scenes/login.tscn")

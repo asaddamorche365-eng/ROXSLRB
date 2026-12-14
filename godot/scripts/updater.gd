@@ -75,4 +75,9 @@ func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByt
 		layer.add_child(d)
 		d.popup_centered(Vector2i(640, 240))
 		return
-	plugin.installApk(ProjectSettings.globalize_path("user://update.apk"))
+	var err := str(plugin.installApk(ProjectSettings.globalize_path("user://update.apk")))
+	if err != "":
+		var e := AcceptDialog.new()
+		e.dialog_text = "Could not open the installer:\n" + err
+		layer.add_child(e)
+		e.popup_centered(Vector2i(800, 360))

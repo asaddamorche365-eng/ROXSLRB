@@ -4,6 +4,7 @@ extends Node3D
 
 const Blocky := preload("res://scripts/blocky.gd")
 const Emotes := preload("res://scripts/emotes.gd")
+const Acts := preload("res://scripts/acts.gd")
 
 # "default" is built in code (blocky.gd); it is the only one with changeable hair.
 const SKINS := {
@@ -20,7 +21,28 @@ var pose := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 var walk_phase := 0.0
 var clock := 0.0
 var emote_id := ""
+const FLY_SPEED := 12.0   # 16.1 - m/s at full stick while flying (walking is 5.5); player.gd + remote_player.gd
+const FLY_HIPS := 0.95    # the body leans around the hips while flying
+var flying := false: set = set_flying   # 16.1 - flying (superman pose, leans into the speed); synced as state field "fl"
+var seated := false   # 7.4 - sitting astride the dragon
+var skating := false: set = _set_skating   # 12.1 - standing on a skateboard (pose = 12.3, _play_skate)
+var skate_speed := 0.0   # 12.3 - set by player.gd while skating: m/s along my facing (negative = rolling back)
+var skate_push := false  # 12.3 - the stick is pushing (player.gd): a foot goes down and kicks
+var skate_pitch := 0.0   # 12.3 - deck pitch (rad, skateboard.gd _tilt): the body tilts with the ramp
+var sit_mode := ""    # 9.5 - "" / "sit" / "lap_top" / "lap_bottom" (sitting.gd)
+var sit_stool := false
+var head_yaw := 0.0   # 9.5 - head turned toward the partner while seated (rad)
 var emote_time := 0.0
+var act_type := ""    # 9.4 - partner act (kiss/shy/kick/fall) playing; stays set until stop_act()
+var act_time := 0.0
+var _act_done := {}
+var _dizzy: Node3D
+var _sk := {"a": 0.3, "lean": 0.1, "roll": 0.0, "af": 0.7, "ab": 0.75}   # smoothed skate pose values
+var _sk_phase := 0.0   # push cycle: sin > 0 = back foot on the ground pushing
+var _sk_land := 0.0    # seconds of landing crouch left
+var _sk_air := false
+var _sk_yaw := 0.0
+var _sk_base := Transform3D.IDENTITY   # model transform before skating
 var music: AudioStreamPlayer
 var rest := {}   # rest positions of the "Classic" parts
 var look := {}   # gender, hair, hair_color, skin_color, outfit_color, body, makeup
@@ -70,12 +92,32 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	if model == null:
 		return
 	clock += delta
+	if sit_mode != "":
+		_play_sit(delta)
+		return
+	if act_type != "":
+		_play_act(delta)
+		return
 	if emote_id != "":
 		_play_emote(delta)
 		return
 	var want := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 	var bob := 0.0
-	if airborne:
+	if skating and not seated:
+		_play_skate(delta, airborne)
+		return
+	var lean := 0.0
+	if flying and not seated:
+		# 16.1 - hovering: arms loose, legs dangle; flying fast: arms stretched ahead, legs trail, body leans forward
+		var k := clampf(speed, 0.0, 1.0)
+		var flutter := sin(clock * 9.0) * 0.12 * k
+		want = {"arm_l": lerpf(-0.45 + sin(clock * 1.7) * 0.15, -2.9, k), "arm_r": lerpf(-0.45 - sin(clock * 1.7) * 0.15, -2.9, k),
+			"leg_l": lerpf(0.2 + sin(clock * 1.5) * 0.08, 0.35 + flutter, k), "leg_r": lerpf(0.2 - sin(clock * 1.5) * 0.08, 0.35 - flutter, k)}
+		lean = 1.1 * k
+		bob = sin(clock * 2.2) * 0.05
+	elif seated:
+		want = {"arm_l": -1.05, "arm_r": -1.05, "leg_l": -1.15, "leg_r": -1.15}
+	elif airborne:
 		want = {"arm_l": -2.5, "arm_r": -2.5, "leg_l": 0.3, "leg_r": -0.3}
 	elif speed > 0.05:   # a gentle stick push walks, a full push runs
 		walk_phase += delta * lerpf(6.0, 13.0, speed)
@@ -90,6 +132,9 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	for key in pose:
 		pose[key] = lerpf(pose[key], want[key], blend)
 	model.rotation.x = lerpf(model.rotation.x, 0.1 if speed > 0.7 and not airborne else 0.0, blend)
+	if flying and not seated:   # tilt the whole character around the hips (node rotation, so the yaw stays)
+		rotation.x = lerpf(rotation.x, lean, 1.0 - exp(-delta * 7.0))
+		position = Vector3(0, FLY_HIPS, 0) - basis * Vector3(0, FLY_HIPS, 0)
 	if skin_id == "default":
 		for pair in [["ArmL", "arm_l"], ["ArmR", "arm_r"], ["LegL", "leg_l"], ["LegR", "leg_r"]]:
 			(model.get_node(pair[0]) as Node3D).rotation.x = pose[pair[1]]
@@ -97,9 +142,102 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	else:
 		_pose_bones()
 
+# Step 12.3 - skate pose. Numbers and stance follow the web game (skatePoseValues + seatAvatar in
+# worker/public/index.html): the body stands sideways on the deck, legs splay along it (feet stay on the
+# deck because the hips drop), the body leans into the speed, arms out for balance. While slow one
+# foot goes down and pushes (dakka), then both feet are back on the deck. Turns lean the body sideways,
+# a landing crouches. Both the Classic body and the .glb skins use the emote frame format.
+const SKATE_TOP := 9.0       # = player.gd SKATE_MAX (m/s), speed 1.0
+const SKATE_LEG := 1.9       # leg length in blocky units
+const SKATE_LX := 0.48       # hip joint x in blocky units
+
+func _set_skating(on: bool) -> void:
+	if on == skating:
+		return
+	skating = on
+	if model == null:
+		return
+	if on:
+		_sk_base = model.transform
+		_sk_phase = 0.0
+		_sk_land = 0.0
+		_sk_air = false
+		_sk_yaw = rotation.y
+		_sk = {"a": 0.3, "lean": 0.1, "roll": 0.0, "af": 0.7, "ab": 0.75}
+		stop_emote()
+	else:
+		model.transform = _sk_base
+		_reset_pose()
+
+func _play_skate(delta: float, airborne: bool) -> void:
+	var v := clampf(absf(skate_speed) / SKATE_TOP, 0.0, 1.0)
+	if _sk_air and not airborne:
+		_sk_land = 0.3
+	_sk_air = airborne
+	_sk_land = maxf(0.0, _sk_land - delta)
+	var land := _sk_land / 0.3
+	# push cycle: advances while pushing; a started stroke is finished, then both feet stay on the deck
+	var stroke := sin(_sk_phase) > 0.0
+	if (skate_push and not airborne) or stroke:
+		_sk_phase = fposmod(_sk_phase + delta * lerpf(8.5, 5.0, v), TAU)
+	else:
+		_sk_phase = 0.0
+	var fade := 1.0 - clampf((v - 0.4) / 0.35, 0.0, 1.0)   # pushing fades out as speed builds up
+	var kick := 0.0 if airborne or v < 0.03 else maxf(0.0, sin(_sk_phase)) * fade
+	var stroke_p := smoothstep(0.0, 1.0, clampf(_sk_phase / PI, 0.0, 1.0))
+	# turning: lean the body into the turn (yaw rate, + = turning left)
+	var rate := angle_difference(_sk_yaw, rotation.y) / maxf(delta, 0.0001)
+	_sk_yaw = rotation.y
+	var blend := 1.0 - exp(-delta * 14.0)
+	var want_a := clampf(0.28 + 0.1 * v + 0.1 * land + (0.08 if airborne else 0.0) + 0.25 * kick, 0.2, 0.6)
+	var want_lean := 0.06 + 0.14 * v + 0.08 * kick - (0.06 if airborne else 0.0)
+	var sway := sin(clock * 2.3) * 0.05 * (1.0 - v)
+	var want_roll := clampf(-rate * 0.07 * (0.3 + v), -0.35, 0.35) if not airborne else 0.0
+	_sk["a"] = lerpf(_sk["a"], want_a, blend)
+	_sk["lean"] = lerpf(_sk["lean"], want_lean, blend)
+	_sk["roll"] = lerpf(_sk["roll"], want_roll, blend)
+	_sk["af"] = lerpf(_sk["af"], 1.35 if airborne else 0.7 + 0.45 * kick + sway, blend)
+	_sk["ab"] = lerpf(_sk["ab"], 1.35 if airborne else 0.75 + 0.2 * kick - sway, blend)
+	var a: float = _sk["a"]
+	var lean: float = _sk["lean"]
+	# hip drop keeps both feet on the deck when the legs spread (a little more for the pushing foot)
+	var drop := SKATE_LEG * (1.0 - cos(a)) + 0.15 * kick
+	var tl := tan(lean) * SKATE_LX
+	# back foot: steps down beside the board, then sweeps back along it
+	var back_z := lerpf(-a + lean, lerpf(lean - 0.05, -0.5, stroke_p), kick)
+	var frame := [
+		[Quaternion.IDENTITY, Vector3.ZERO],
+		[Quaternion(Vector3.UP, 0.9), Vector3.ZERO],   # look where the board goes
+		[Quaternion(Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.BACK, -float(_sk["ab"]))), Vector3.ZERO],   # ArmL = back arm
+		[Quaternion(Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.BACK, float(_sk["af"]))), Vector3.ZERO],   # ArmR = front arm
+		[Quaternion(Basis(Vector3.RIGHT, -0.3 * kick) * Basis(Vector3.BACK, back_z)), Vector3(0, -tl, 0)],   # LegL = back foot
+		[Quaternion(Basis(Vector3.BACK, a + lean)), Vector3(0, tl, 0)],   # LegR = front foot (toward the nose)
+	]
+	if skin_id == "default":
+		_apply_frame(frame)
+	else:
+		_pose_bones(frame)
+	# whole body: stand sideways on the deck, lean about the hip, tilt with the deck, hip drop
+	var u := HEIGHT / Blocky.UNITS_TALL
+	var hip := Vector3(0, SKATE_LEG * u, 0)
+	var inner := Basis(Vector3.UP, -PI / 2.0) * Basis(Vector3.RIGHT, _sk["roll"]) * Basis(Vector3.BACK, -lean)
+	var pitch := Basis(Vector3.RIGHT, skate_pitch)
+	var at := hip + inner * (_sk_base.origin - hip) + Vector3(0, -drop * u, 0)
+	model.transform = Transform3D(pitch * inner * _sk_base.basis, pitch * at)
+
 # Step 5.3 - emotes. animate() plays them; moving or jumping stops them (player.gd).
+func set_flying(on: bool) -> void:
+	if on == flying:
+		return
+	flying = on
+	if on:
+		stop_emote()
+	elif act_type == "":   # back to standing: no lean
+		rotation.x = 0.0
+		position = Vector3.ZERO
+
 func start_emote(id: String) -> void:
-	if not Emotes.has(id):
+	if not Emotes.has(id) or act_type != "" or sit_mode != "" or flying:
 		return
 	stop_emote()
 	emote_id = id
@@ -107,6 +245,7 @@ func start_emote(id: String) -> void:
 	if Emotes.SONGS.has(id):
 		if music == null:
 			music = AudioStreamPlayer.new()
+			music.bus = "Music"
 			add_child(music)
 		var stream := load("res://assets/sounds/" + Emotes.SONGS[id][0]) as AudioStreamMP3
 		stream.loop = true
@@ -120,6 +259,9 @@ func stop_emote() -> void:
 	emote_id = ""
 	if music:
 		music.stop()
+	_reset_pose()
+
+func _reset_pose() -> void:
 	pose = {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 	if skin_id == "default" and model:
 		for part in Emotes.PARTS:
@@ -140,10 +282,165 @@ func _play_emote(delta: float) -> void:
 	if skin_id != "default":
 		_pose_bones(frame)
 		return
+	_apply_frame(frame)
+
+# 9.4 - partner acts. start_act() is called by social.gd (me) and remote_player.gd (state field "ac").
+func start_act(type: String) -> void:
+	if not Acts.has(type):
+		return
+	stop_emote()
+	act_type = type
+	act_time = 0.0
+	_act_done = {}
+
+func stop_act() -> void:
+	if act_type == "":
+		return
+	act_type = ""
+	rotation.x = 0.0
+	position.y = 0.0
+	_set_dizzy(false)
+	_reset_pose()
+
+func _play_act(delta: float) -> void:
+	act_time += delta
+	var ms := act_time * 1000.0
+	var a := Acts.sample(act_type, minf(ms, Acts.duration(act_type) * 1000.0))
+	model.rotation.x = 0.0
+	if skin_id != "default":
+		_pose_bones(a["frame"], true)
+	else:
+		_apply_frame(a["frame"], true)
+	rotation.x = a["flip"]
+	position.y = a["lift"]
+	_set_dizzy(a["dizzy"])
+	if act_type == "kiss":
+		_kiss_hearts(ms)
+
+# 9.5 - seat poses (numbers from web/plaza_villa.js vSeatPose / lapPose). A kiss or "shy" act played
+# while seated only moves the upper body, the legs stay on the seat.
+func set_sit(mode: String) -> void:
+	if mode == sit_mode:
+		return
+	stop_emote()
+	sit_mode = mode
+	if mode == "" and model:
+		model.rotation.x = 0.0
+		_reset_pose()
+
+func _play_sit(delta: float) -> void:
+	var leg := -1.15 if sit_stool else -1.5
+	var leg_l := Quaternion(Vector3.RIGHT, leg)
+	var leg_r := Quaternion(Vector3.RIGHT, leg)
+	var arm_l := Quaternion(Vector3.RIGHT, -0.5)
+	var arm_r := Quaternion(Vector3.RIGHT, -0.5)
+	var pitch := 0.0
+	var yaw := head_yaw
+	var lean := 0.0      # 0..1 how far into the kiss
+	if sit_mode == "lap_top":
+		leg_l = Quaternion(Vector3.RIGHT, -1.3)
+		leg_r = Quaternion(Vector3.RIGHT, -1.15 + sin(clock * 2.0) * 0.12)
+		arm_l = Quaternion(Vector3.RIGHT, -0.7)
+		arm_r = Quaternion(Vector3.RIGHT, -0.5) * Quaternion(Vector3.BACK, 1.9)   # round the partner
+		yaw = 1.15
+	elif sit_mode == "lap_bottom":
+		arm_l = Quaternion(Vector3.RIGHT, -1.15) * Quaternion(Vector3.BACK, -0.1)
+		arm_r = Quaternion(Vector3.RIGHT, -1.15) * Quaternion(Vector3.BACK, 0.1)
+		yaw = 0.35
+		pitch = -0.12
+	if act_type != "":
+		act_time += delta
+		var ms := act_time * 1000.0
+		if act_type == "kiss":
+			lean = Acts.key(ms, [[700, 0.0], [1600, 1.0], [2250, 0.8], [2900, 1.1], [3600, 0.95], [4300, 0.0]])
+			_kiss_hearts(ms)
+		elif act_type == "shy":
+			var hands := Acts.seg(ms, 100.0, 600.0) * (1.0 - Acts.seg(ms, 1900.0, 2300.0))
+			arm_l = arm_l.slerp(Quaternion(Vector3.UP, 0.62) * Quaternion(Vector3.RIGHT, -1.7), hands)
+			arm_r = arm_r.slerp(Quaternion(Vector3.UP, -0.62) * Quaternion(Vector3.RIGHT, -1.7), hands)
+			pitch += 0.42 * hands
+			yaw += (0.35 + sin(ms / 150.0) * 0.18) * hands
+	var side := 0.0      # side-by-side kiss: lean toward the partner
+	if sit_mode == "sit" and absf(head_yaw) > 0.05:
+		side = signf(head_yaw) * lean
+	elif sit_mode == "lap_top":
+		yaw += 0.4 * lean
+		pitch += 0.1 * lean
+	elif sit_mode == "lap_bottom":
+		yaw += 0.15 * lean
+		pitch -= 0.1 * lean
+	var frame := [
+		[Quaternion(Vector3.BACK, -0.24 * side), Vector3.ZERO],
+		[Quaternion(Vector3.UP, yaw) * Quaternion(Vector3.RIGHT, pitch) * Quaternion(Vector3.BACK, 0.22 * lean), Vector3(0.45 * side, 0, 0)],
+		[arm_l, Vector3.ZERO], [arm_r, Vector3.ZERO], [leg_l, Vector3.ZERO], [leg_r, Vector3.ZERO]]
+	model.rotation.x = 0.0
+	if skin_id != "default":
+		_pose_bones(frame)
+	else:
+		_apply_frame(frame)
+
+func _kiss_hearts(ms: float) -> void:
+	if ms > 1700.0 and not _act_done.has("h1"):
+		_act_done["h1"] = true
+		_hearts(3)
+	if ms > 2900.0 and not _act_done.has("h2"):
+		_act_done["h2"] = true
+		_hearts(4)
+
+# floating hearts above the head
+func _hearts(n: int) -> void:
+	for i in n:
+		var l := Label3D.new()
+		l.text = "♥"
+		l.modulate = Color(1.0, 0.3, 0.5)
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.pixel_size = 0.006
+		l.font_size = 64
+		l.outline_size = 8
+		l.position = Vector3(randf_range(-0.5, 0.5), 2.0 + randf_range(0.0, 0.3), randf_range(0.3, 0.9))
+		add_child(l)
+		var tw := l.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(l, "position:y", l.position.y + 1.4, 1.6).set_delay(i * 0.18)
+		tw.tween_property(l, "modulate:a", 0.0, 0.5).set_delay(1.1 + i * 0.18)
+		tw.chain().tween_callback(l.queue_free)
+
+# orbiting stars over the head while dizzy
+func _set_dizzy(on: bool) -> void:
+	if not on:
+		if _dizzy:
+			_dizzy.queue_free()
+			_dizzy = null
+		return
+	if _dizzy == null:
+		_dizzy = Node3D.new()
+		_dizzy.position.y = 2.15
+		for i in 5:
+			var m := MeshInstance3D.new()
+			var s := SphereMesh.new()
+			s.radius = 0.07
+			s.height = 0.14
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color("#fde047")
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			s.material = mat
+			m.mesh = s
+			var ang := TAU * i / 5.0
+			m.position = Vector3(cos(ang) * 0.5, sin(i * 2.0) * 0.05, sin(ang) * 0.5)
+			_dizzy.add_child(m)
+		add_child(_dizzy)
+	_dizzy.rotation = Vector3(-rotation.x, _dizzy.rotation.y + 0.18, 0.0)   # stay level while the body lies down
+
+# planted (partner acts): the torso bends at the hips and the legs do not turn with it
+func _apply_frame(frame: Array, planted := false) -> void:
 	# every part turns with the torso, the head around the neck (same maths as the web game)
 	var torso_turn: Quaternion = frame[0][0]
 	var torso_move: Vector3 = frame[0][1]
 	var origin: Vector3 = rest["Torso"]
+	if planted:
+		var hip := Vector3(0, (rest["LegL"] as Vector3).y - origin.y, 0)
+		torso_move += hip - torso_turn * hip
 	var torso := model.get_node("Torso") as Node3D
 	torso.position = origin + torso_move
 	torso.quaternion = torso_turn
@@ -154,10 +451,13 @@ func _play_emote(delta: float) -> void:
 		var node := model.get_node(Emotes.PARTS[n]) as Node3D
 		node.position = torso_turn * (turn * (at - joint) + joint + frame[n][1] - origin) + origin + torso_move
 		node.quaternion = torso_turn * turn
+		if planted and n >= 4:   # legs
+			node.position = at + frame[n][1]
+			node.quaternion = turn
 
 # The .glb skins face the same way; their "L" bones are on +x (our "r" side).
 # Bones: hips > spine > head/armL/armR, hips > legL/legR. Emotes drive the hips (Torso) and head too.
-func _pose_bones(frame: Array = []) -> void:
+func _pose_bones(frame: Array = [], planted := false) -> void:
 	var down := 1.45 if skin_id == "furry" else 0.0
 	# emote offsets are in blocky units; bone positions are in model units (before model.scale)
 	var unit := (HEIGHT / Blocky.UNITS_TALL) / maxf(model.scale.x, 0.0001)
@@ -195,8 +495,13 @@ func _pose_bones(frame: Array = []) -> void:
 				var rest_pose := skeleton.get_bone_rest(bone)
 				var base := rest_pose.basis.get_rotation_quaternion()
 				var turn: Quaternion = Quaternion(Vector3.RIGHT, pose[item[1]]) if frame.is_empty() else frame[item[2]][0]
-				skeleton.set_bone_pose_rotation(bone, base * turn * Quaternion(Vector3.BACK, item[3]))
+				var posed := base * turn * Quaternion(Vector3.BACK, item[3])
 				var move := Vector3.ZERO if frame.is_empty() else (frame[item[2]][1] as Vector3) * unit
+				if planted and item[2] >= 4:   # undo the hips, the feet stay
+					var back: Quaternion = (frame[0][0] as Quaternion).inverse()
+					posed = back * posed
+					move -= back * ((frame[0][1] as Vector3) * unit)
+				skeleton.set_bone_pose_rotation(bone, posed)
 				skeleton.set_bone_pose_position(bone, rest_pose.origin + move)
 		var tail := skeleton.find_bone("tail")
 		if tail >= 0:
@@ -217,6 +522,7 @@ func _rebuild() -> void:
 		var tall := clampf(float(look.get("body", {}).get("height", 1.0)), 0.9, 1.1)
 		model.scale = Vector3.ONE * (tall * HEIGHT / Blocky.UNITS_TALL)
 		add_child(model)
+		_sk_base = model.transform
 		return
 	var scene := load(SKINS[skin_id]["path"]) as PackedScene
 	if scene == null:
@@ -226,6 +532,7 @@ func _rebuild() -> void:
 	_fit()
 	if skin_id == "furry":
 		_lower_arms(1.45)
+	_sk_base = model.transform
 
 func _fit() -> void:
 	var box := AABB()

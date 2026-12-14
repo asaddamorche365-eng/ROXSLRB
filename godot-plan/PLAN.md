@@ -15,7 +15,7 @@ Legend: [ ] todo, [x] done
 - [x] 1.1 Create `godot/` project (Godot 4.x, mobile renderer, landscape, package com.roxslob.game), one scene with a rotating 3D cube
 - [x] 1.2 GitHub Action `build-godot-apk.yml`: export Android APK with persistent keystore (secret ANDROID_KEYSTORE_B64), upload to release `godot-latest`
 - [x] 1.3 In-app update: version.json check, download + install (Android plugin or Java via Godot Android plugin)
-- [ ] 1.4 Verify: user installs APK, sees cube, update prompt works
+- [x] 1.4 Verify: user installs APK, sees cube, update prompt works
 
 ## Step 2 - Assets + project structure
 - [x] 2.1 Copy .glb models (skin_boy, skin_girl, skin_furry, hair_male, dragon_fly, sky_castle, meadow_tree) and sounds into `godot/assets/`
@@ -48,22 +48,64 @@ Legend: [ ] todo, [x] done
 ## Step 7 - Other maps
 - [x] 7.1 Sky Castle (walkable)
 - [x] 7.2 Plaza / Villa (Villa done here; the skate plaza from the same web file is 7.3)
-- [ ] 7.3 Skate park
-- [ ] 7.4 Dragon (fly/ride), sky partner ride
+- [x] 7.3 Skate park
+- [x] 7.4 Dragon (fly/ride); sky partner seat + angel staircase wait for multiplayer (Step 8/9)
 
 ## Step 8 - Multiplayer live sync
-- [ ] 8.1 WebSocket client to Durable Object (/ws), join/leave
-- [ ] 8.2 Send/receive position, skin, emote; interpolation
-- [ ] 8.3 Online counter, live maps list
+- [x] 8.1 WebSocket client to Durable Object (/ws), join/leave
+- [x] 8.2 Send/receive position, skin, emote; interpolation
+- [x] 8.3 Online counter, live maps list
 
 ## Step 9 - Social
-- [ ] 9.1 Friends (add/manage)
-- [ ] 9.2 Invites (send/accept)
-- [ ] 9.3 Create Map / Join Map (code, friends, public)
-- [ ] 9.4 In-game chat, partner interactions (lap, kiss etc.)
+- [x] 9.1 Friends (add/manage)
+- [x] 9.2 Invites (send/accept)
+- [x] 9.3 Create Map / Join Map (code, friends, public)
+- [x] 9.4 In-game chat + standing partner interactions (kiss request / accept / not now / shy / kick + fall)
+- [x] 9.5 Seated partner interactions: sit on benches/sofas, lap, lap kiss (needs a sitting system, none exists yet; web: web/plaza_villa.js sofa/lap code)
 
+- [x] 9.6 (requested by user) Web-quality grass + trees with wind on all maps (grass.gd, foliage.gd, trees.glb)
+- [x] 9.7 (requested by user) Small + big grass over the whole map, stronger wind on both, some trees shed leaves, trees no longer look raised (soil mound + trunk sunk in)
+
+- [x] 9.8 (requested by user) Dragon stands perfectly still when parked: fixed standing pose, no wing flapping / bob / animation (dragon.gd frozen state)
 ## Step 10 - Polish + release
-- [ ] 10.1 Performance pass on low-end phone (FPS, memory, load time)
-- [ ] 10.2 Sound/music, loading screen, haptics
+- [x] 10.1 Performance pass on low-end phone (FPS, memory, load time) - texture memory + load time done, FPS needs the phone (stats line in the world HUD)
+- [x] 10.2 Sound/music, loading screen, haptics
 - [ ] 10.3 Bug fixes from user testing
 - [ ] 10.4 Final signed release, merge decision with user
+
+## Step 11 - One open world (requested by user: all maps in ONE world, not separate)
+Same idea as the web version (web/plaza_villa.js places Plaza/Villa at offsets, TELEPORT_ZONES). Players walk or teleport between Meadow, Sky Castle, Villa, Skate Plaza in the same world and see each other everywhere.
+- [x] 11.1 World layout: each map becomes a chunk node placed at its own offset (maps.gd gets `offset`), shared ground/sky/lighting, map scripts built relative to their chunk
+- [x] 11.2 Streaming for phones: build a chunk only when the player is near, free it when far (keep FPS/memory of the low-end profile); loading hint at chunk edges
+- [x] 11.3 Travel: roads/paths between chunks + zone teleport menu (Solo Play and Join Map enter this one world, optional spawn zone)
+- [x] 11.4 Multiplayer in the open world: room = whole world, positions are world coordinates, interest radius so only nearby players are sent/drawn
+- [x] 11.5 Zone-specific things stay local to their chunk (dragon in Sky Castle, skateboards at the Plaza, villa roof hide)
+
+## Step 12 - Skateboard (requested by user, do after Step 11)
+Reference: web/plaza_villa.js (boards) + skatePoseValues in worker/public/index.html (pose maths: leg splay `a`, hip drop `d`, lean, push kick, arms).
+- [x] 12.1 Skateboard model in code (deck, trucks, wheels) + board rack in Skate Plaza gives a board; Ride/Get off button
+- [x] 12.2 Riding physics: push off, speed build-up, steering, ramps/half-pipe, jump (ollie), landing
+- [x] 12.3 Skate pose (better animation): feet planted on the deck (hips drop so feet stay on it), one foot goes down and pushes (dakka) off the ground while slow, then both feet back on the deck; lean into turns, arms balance, crouch on landing
+- [x] 12.4 Sound (wheels, landing) + sync with multiplayer (Step 8) so others see the board
+
+## Step 13 - Boom Skate Park (requested by user; model prepared on branch godot-skate-map, NOT merged: that branch is older than the open world, so only its files are taken)
+Files: godot/maps/boom_park/ (glb 15 MB + boom_park.gd + notes), tools/convert_boom_park.py, CC-BY line in CREDITS.txt. Park is ~108 x 111 m.
+- [x] 13.1 Bring the files in (no merge), import in Godot, texture compression so a phone can carry it
+- [x] 13.2 Open-world chunk: maps.gd entry (offset north of the Skate Plaza, radius, zone 4), shared ground/walls extended, no own boundary walls, floor angle only inside the park, road from the Plaza
+- [x] 13.3 Test: spawn, walking in from the Plaza, ramps/walls, skateboard in the park (board rack), load time/triangles
+- [ ] 13.4 Credits line in the Settings screen, [build], phone test (FPS, APK size)
+
+## Step 14 - one walkable world with all zones (user request)
+- [x] 14.1 Road network, winding river with bridges, grass + trees on all empty ground
+- [x] 14.2 Remaining web zones as chunks (Sakura, Couple Park, Carnival, Stadium, Campgrounds, Downtown, Suburbs, Hoops, Beach)
+- [x] 14.3 Stairs from the ground to the Sky Castle, walk tests, [build]
+
+## Step 15 - open world clean-up (user request)
+- [x] 15.1 Create Map shows only "OPEN WORLD"; the cartoon Downtown city and the small Suburban houses are removed; all cartoon trees (world scatter, Sakura, Couple Park, Campgrounds) replaced by the textured swaying trees (trees.glb), many of them as MultiMeshes
+
+## Step 16 - Fly (user request)
+- [x] 16.1 Fly mode: Fly/Land button (top right, left of Emote) + F key; stick moves (12 m/s), UP (JUMP) climbs, DOWN descends, no stick = hover, touching the ground lands; superman pose that leans into the speed; others see it (state field "fl")
+
+## Step 17 - Test character (user request)
+- [x] 17.1 Solo Play: Menu > "Test character" adds a fake second player (follows me, flies when I fly, answers kiss requests yes/shy/kick, asks me when told to, answers chat) so partner acts, chat and fly pose can be tested on one phone [build]
+- [x] 17.2 Solo Play = the same OPEN WORLD as online: no "choose a map" list any more, the tile goes straight in (starts at the Meadow, Menu > Teleport for the other places) [build]

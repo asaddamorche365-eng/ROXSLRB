@@ -7,15 +7,18 @@ extends "res://scripts/map_kit.gd"
 # Stairs are drawn as steps but collide as a smooth ramp (CharacterBody3D cannot climb 0.17 m steps).
 
 const Graphics := preload("res://scripts/graphics.gd")
+const Dragon := preload("res://scripts/dragon.gd")
 const ISL_R := 74.0             # island radius
 const CW := 34.0                # half size of the wall square
 const SPAWN := Vector3(0.0, 0.3, (ISL_R - 10.0) * UNIT)   # on the road, south of the gate, looking at the castle
 
 var flags: Array = []
 var clouds: Array = []
-var tree_mats := {}
-var tree_scene: PackedScene
-var tree_info := {}
+
+const Grass := preload("res://scripts/grass.gd")
+const Foliage := preload("res://scripts/foliage.gd")
+
+var dragon: Node3D
 
 func _ready() -> void:
 	_kit_ready()
@@ -28,6 +31,15 @@ func _ready() -> void:
 	_flush()
 	_trees()
 	_plants()
+	dragon = Dragon.new()
+	dragon.island_r = ISL_R
+	dragon.wall_half = CW
+	add_child(dragon)
+
+# 11.2: never free the castle while I am on its dragon
+func busy() -> bool:
+	# 11.5: also while it is parked away from the island, or it would be lost with the chunk
+	return dragon != null and (dragon.riding or Vector2(dragon.x, dragon.z).length() > 40.0 or dragon.y < -2.0)
 
 func _process(delta: float) -> void:
 	_kit_process(delta)
@@ -240,7 +252,7 @@ func _island() -> void:
 	solids.add_child(deck_c)
 	var count := 40
 	var fence_r := (ISL_R - 0.5) * UNIT
-	for i in count:
+	for i in range(1, count):   # 14: piece 0 (south) is open, the stairs from the ground arrive there
 		var a := TAU * i / count
 		var box := BoxShape3D.new()
 		box.size = Vector3(TAU * fence_r / count + 0.5, 8.0, 0.6)
@@ -530,59 +542,9 @@ func _spot(rng: RandomNumberGenerator, rmax: float, path_w: float, castle_margin
 			return Vector2(dx, dz)
 	return Vector2(ISL_R * 0.8, 0.0)
 
-# The glb is a Sketchfab export with odd units; measure it once, then reuse for every tree.
-func _tree_setup() -> bool:
-	tree_scene = load("res://assets/models/meadow_tree.glb") as PackedScene
-	if tree_scene == null:
-		return false
-	var probe := tree_scene.instantiate() as Node3D
-	if probe == null:
-		return false
-	add_child(probe)
-	var inverse := probe.global_transform.affine_inverse()
-	var box := AABB()
-	var trunk := AABB()
-	var has_trunk := false
-	var first := true
-	for m in probe.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		var a: AABB = inverse * mi.global_transform * mi.get_aabb()
-		box = a if first else box.merge(a)
-		if "trunk" in mi.name.to_lower():
-			trunk = a
-			has_trunk = true
-		first = false
-	remove_child(probe)
-	probe.queue_free()
-	if box.size.y < 0.001:
-		return false
-	tree_info = {"height": box.size.y, "mid": trunk.get_center() if has_trunk else box.get_center(), "bottom": box.position.y}
-	return true
-
 func _tree_at(p: Vector2, height_m: float, rot: float) -> void:
-	var tree := tree_scene.instantiate() as Node3D
-	add_child(tree)
-	for m in tree.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		for i in mi.get_surface_override_material_count():
-			var base := mi.get_active_material(i) as BaseMaterial3D
-			if base == null:
-				continue
-			var key := "%s_%d" % [mi.name, i]
-			if not tree_mats.has(key):
-				var mat := base.duplicate() as BaseMaterial3D
-				mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-				if base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-					mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-					mat.alpha_scissor_threshold = 0.5
-				tree_mats[key] = mat
-			mi.set_surface_override_material(i, tree_mats[key])
-	var k: float = height_m / float(tree_info["height"])
-	var mid: Vector3 = tree_info["mid"]
-	tree.scale = Vector3.ONE * k
-	tree.rotation.y = rot
-	var local := Vector3(-mid.x * k, -float(tree_info["bottom"]) * k, -mid.z * k)
-	tree.position = Vector3(p.x, 0.0, p.y) * UNIT + local.rotated(Vector3.UP, rot)
+	var n := int(absf(p.x * 7.0 + p.y * 3.0))
+	Foliage.add_tree(self, Vector3(p.x, 0, p.y) * UNIT, height_m, ["green", "green", "pink", "green", "autumn"][n % 5], rot, n)
 	var shape := CylinderShape3D.new()
 	shape.radius = 0.45
 	shape.height = 4.0
@@ -592,8 +554,6 @@ func _tree_at(p: Vector2, height_m: float, rot: float) -> void:
 	solids.add_child(c)
 
 func _trees() -> void:
-	if not _tree_setup():
-		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2024
 	var count := 7 if Graphics.is_low() else 12
@@ -618,19 +578,6 @@ func _trees() -> void:
 		placed += 1
 		_tree_at(p, 5.5 + rng.randf() * 3.0, rng.randf() * TAU)
 
-func _blade_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 5:
-		var a := i * 1.26
-		var x := cos(a) * 0.06
-		var z := sin(a) * 0.06
-		var w := 0.025
-		for v in [Vector3(x - w, 0, z), Vector3(x + w, 0, z), Vector3(x * 2.6, 0.3 + (i % 3) * 0.08, z * 2.6)]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	return st.commit()
-
 func _head_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -645,22 +592,12 @@ func _plants() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6162
 	var low := Graphics.is_low()
-	var tufts := 800 if low else 2000
 	var flowers := 300 if low else 700
-	var grass := MultiMesh.new()
-	grass.transform_format = MultiMesh.TRANSFORM_3D
-	grass.mesh = _blade_mesh()
-	grass.instance_count = tufts
-	for i in tufts:
-		var p := _spot(rng, ISL_R - 1.2, 3.6, 0.0)
-		var s := 0.7 + rng.randf() * 0.8
-		grass.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, 0, p.y) * UNIT))
-	var grass_node := MultiMeshInstance3D.new()
-	grass_node.multimesh = grass
-	var blade_mat := _plain(Color("#6fa032"))
-	blade_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	grass_node.material_override = blade_mat
-	add_child(grass_node)
+	var half := ISL_R * UNIT
+	Grass.add(self, Rect2(-half, -half, half * 2.0, half * 2.0), func(mx: float, mz: float) -> bool:
+		var x := mx / UNIT
+		var z := mz / UNIT
+		return Vector2(x, z).length() < ISL_R - 1.0 and not _in_castle(x, z, 0.0) and not _in_path(x, z, 3.6))
 	var stems := MultiMesh.new()
 	stems.transform_format = MultiMesh.TRANSFORM_3D
 	var stem_mesh := BoxMesh.new()

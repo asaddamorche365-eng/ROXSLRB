@@ -7,6 +7,10 @@ const TouchControls := preload("res://ui/touch_controls.gd")
 const EmoteMenu := preload("res://ui/emote_menu.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const MapMenu := preload("res://ui/map_menu.gd")
+const NetSync := preload("res://scripts/net_sync.gd")
+const Social := preload("res://scripts/social.gd")
+const TestBot := preload("res://scripts/test_bot.gd")
+const Sitting := preload("res://scripts/sitting.gd")
 const SIZE := 60.0
 
 var spawn := Vector3.ZERO   # maps set this in _build_map()
@@ -15,7 +19,13 @@ var player: CharacterBody3D
 var camera: Camera3D
 var controls: Control
 var fps: Label
+var players_label: Label   # 8.3: players in the live map
 var bubble: Label3D
+var map_menu: Control
+var fly_button: Button
+var _fly_styled := false
+var test_bot: Node   # 17.1
+var net_sync: Node
 
 func _ready() -> void:
 	Graphics.apply(get_viewport())
@@ -32,6 +42,21 @@ func _ready() -> void:
 	camera.snap()
 	camera.make_current()
 	player.character.rotation.y = PI
+	net_sync = NetSync.new()   # 8.2: sends my state / shows other players while Live is connected
+	net_sync.player = player
+	add_child(net_sync)
+	var sitting := Sitting.new()   # 9.5: seats and laps
+	sitting.name = "Sitting"
+	sitting.player = player
+	sitting.net_sync = net_sync
+	add_child(sitting)
+	net_sync.sitting = sitting
+	var social := Social.new()   # 9.4: kiss / shy / kick with the nearest player
+	social.player = player
+	social.net_sync = net_sync
+	social.sitting = sitting
+	add_child(social)
+	Live.chat_received.connect(_on_live_chat)   # 9.4
 
 	var ui := CanvasLayer.new()
 	add_child(ui)
@@ -42,9 +67,29 @@ func _ready() -> void:
 	ui.add_child(emotes)
 	emotes.picked.connect(player.character.start_emote)
 	emotes.stopped.connect(player.character.stop_emote)
-	var map_menu := MapMenu.new()
+	# 16.1 - FLY button (left of Emote) and F key
+	fly_button = Button.new()
+	fly_button.text = "Fly"
+	fly_button.focus_mode = Control.FOCUS_NONE
+	fly_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	fly_button.offset_left = -334
+	fly_button.offset_right = -184
+	fly_button.offset_top = 24
+	fly_button.offset_bottom = 92
+	fly_button.add_theme_font_size_override("font_size", 28)
+	_style_fly(false)
+	fly_button.pressed.connect(_toggle_fly)
+	ui.add_child(fly_button)
+	controls.fly_key.connect(_toggle_fly)
+	map_menu = MapMenu.new()
 	ui.add_child(map_menu)
-	map_menu.exit_requested.connect(func(): get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
+	if not Live.is_active():   # 17.1 Solo Play: a fake second player to test kiss / chat / fly
+		map_menu.add_test_buttons()
+		map_menu.test_bot_toggled.connect(_on_test_bot)
+		map_menu.test_bot_ask.connect(func():
+			if test_bot and is_instance_valid(test_bot):
+				test_bot.ask_me())
+	map_menu.exit_requested.connect(func(): Loader.go("res://scenes/lobby.tscn"))
 	map_menu.paused_changed.connect(func(open: bool):
 		if open:
 			controls.reset())   # a finger lifted during the pause would leave the stick stuck
@@ -52,18 +97,79 @@ func _ready() -> void:
 		var user: Dictionary = Save.get_value("user", {})
 		var who := str(user.get("username", "me"))
 		map_menu.add_line(who, text)
-		_bubble(text))
+		_bubble(text)
+		Live.send_chat(text))   # 9.4: no-op when not in a live map
 	fps = Label.new()
 	fps.position = Vector2(336, 42)
 	fps.add_theme_font_size_override("font_size", 22)
 	ui.add_child(fps)
+	players_label = Label.new()
+	players_label.position = Vector2(336, 74)
+	players_label.add_theme_font_size_override("font_size", 22)
+	players_label.visible = false
+	ui.add_child(players_label)
+
+# 17.1 - Menu > Test character
+func _on_test_bot(on: bool) -> void:
+	if on:
+		test_bot = TestBot.new()
+		test_bot.player = player
+		test_bot.sitting = get_node("Sitting")
+		add_child(test_bot)
+	elif test_bot and is_instance_valid(test_bot):
+		test_bot.queue_free()
+		test_bot = null
+
+# 16.1 - fly on / off
+func _toggle_fly() -> void:
+	if get_tree().paused:
+		return
+	player.toggle_fly()
+
+func _style_fly(on: bool) -> void:
+	fly_button.text = "Land" if on else "Fly"
+	var c := Color("#e8930c") if on else Color("#2b6f9e")
+	for st in ["normal", "hover"]:
+		fly_button.add_theme_stylebox_override(st, _fly_box(c))
+	fly_button.add_theme_stylebox_override("pressed", _fly_box(c.darkened(0.25)))
+
+func _fly_box(c: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(18)
+	s.set_content_margin_all(8)
+	return s
+
+# 9.4 - a chat line from another player: log + speech bubble over their head
+func _on_live_chat(id: String, who: String, text: String) -> void:
+	if id == Live.my_id:
+		return
+	map_menu.add_line(who, text)
+	net_sync.say(id, text)
+
+var _stats_at := 0.0
+var _stats := ""
 
 func _process(_delta: float) -> void:
-	fps.text = "%d FPS%s" % [Engine.get_frames_per_second(), " (low)" if Graphics.is_low() else ""]
+	# 10.1: FPS + draw calls / triangles / texture memory (twice a second) so a phone screenshot shows what costs
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _stats_at > 0.5:
+		_stats_at = now
+		var rs := RenderingServer
+		_stats = "%d dc  %dk tris  %d MB tex" % [rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576]
+	fps.text = "%d FPS%s  %s" % [Engine.get_frames_per_second(), " (low)" if Graphics.is_low() else "", _stats]
+	players_label.visible = Live.connected
+	if Live.connected:
+		players_label.text = "Players %d/%d" % [Live.players.size() + 1, Live.max_players]
 
 func _physics_process(_delta: float) -> void:
 	player.move = controls.move
 	player.jump_held = controls.jump
+	player.down_held = controls.down
+	controls.flying = player.flying or player.on_dragon   # UP / DOWN buttons
+	if _fly_styled != player.flying:   # also when the player lands / is stopped by a seat, board, act
+		_fly_styled = player.flying
+		_style_fly(player.flying)
 	player.camera_yaw = camera.yaw
 	if player.position.y < -10.0:
 		player.position = spawn
@@ -101,7 +207,7 @@ func _build_sky() -> void:
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	add_child(sun)
 
-func _block(size: Vector3, at: Vector3, color: Color) -> void:
+func _block(size: Vector3, at: Vector3, color: Color, material: Material = null) -> void:
 	var body := StaticBody3D.new()
 	body.position = at
 	var box := BoxShape3D.new()
@@ -116,7 +222,7 @@ func _block(size: Vector3, at: Vector3, color: Color) -> void:
 		mat.albedo_color = color
 		var instance := MeshInstance3D.new()
 		instance.mesh = mesh
-		instance.material_override = mat
+		instance.material_override = material if material else mat
 		body.add_child(instance)
 	add_child(body)
 

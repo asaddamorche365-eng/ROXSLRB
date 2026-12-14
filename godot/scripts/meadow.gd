@@ -8,6 +8,10 @@ const UNIT := 1.8 / 5.25
 const RADIUS := 36.0            # walkable grass disc (m)
 const TREE_HEIGHT := 14.0       # m
 const SOIL_R := 10.5 * UNIT
+const Sitting := preload("res://scripts/sitting.gd")
+const Grass := preload("res://scripts/grass.gd")
+const Foliage := preload("res://scripts/foliage.gd")
+const Roads := preload("res://scripts/roads.gd")
 const BENCH_IN := 3.9 * UNIT
 const BENCH_OUT := 5.5 * UNIT
 const SEAT_Y := 1.75 * UNIT
@@ -15,6 +19,8 @@ const SPAWN := Vector3(0, 0, 4.6)   # south of the bench, looking at the tree
 
 var flies: Array = []
 var clock := 0.0
+var song: AudioStreamPlayer
+var song_volume := 0.0
 
 func _ready() -> void:
 	_ground()
@@ -23,18 +29,40 @@ func _ready() -> void:
 	_bench()
 	_plants()
 	_butterflies()
+	song = AudioStreamPlayer.new()   # 10.2 - the big tree's song
+	var stream := load("res://assets/sounds/tree_song.mp3") as AudioStreamMP3
+	stream.loop = true
+	song.stream = stream
+	song.bus = "Music"
+	add_child(song)
 
 func _process(delta: float) -> void:
 	clock += delta
+	_tree_song(delta)
 	for f in flies:
 		var node: Node3D = f["node"]
 		var a: float = f["phase"] + clock * f["speed"]
 		var r: float = f["r"] + sin(clock * 0.7 + f["phase"]) * 1.0
 		var at := Vector3(cos(a) * r, f["y"] + sin(clock * 2.3 + f["phase"]) * 0.25, sin(a) * r)
+		at += global_position   # 11.1: the chunk has an offset
 		node.look_at_from_position(at, at + Vector3(-sin(a) * signf(f["speed"]), 0, cos(a) * signf(f["speed"])))
 		var flap := sin(clock * 16.0 + f["phase"]) * 1.0
 		(node.get_node("WingL") as Node3D).rotation.z = flap
 		(node.get_node("WingR") as Node3D).rotation.z = -flap
+
+# Like the web game: full volume near the trunk, fades out walking away, restarts when you come back.
+func _tree_song(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var world := get_parent()
+	var at: Vector3 = world.player.global_position if world and world.get("player") else (cam.global_position if cam else SPAWN)
+	var d := at.distance_to(global_position)   # 3D: silent from the Sky Castle above
+	var target := 0.7 * clampf((50.0 * UNIT - d) / (38.0 * UNIT), 0.0, 1.0)
+	song_volume = lerpf(song_volume, target, minf(1.0, delta * 3.0))
+	song.volume_db = linear_to_db(maxf(song_volume, 0.0001))
+	if target > 0.01 and not song.playing:
+		song.play()
+	elif target <= 0.01 and song_volume < 0.01 and song.playing:
+		song.stop()
 
 func _material(color: Color, double_sided := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -62,22 +90,9 @@ func _ground() -> void:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.position.y = -0.5
-	instance.material_override = _material(Color("#5da64a"))
+	instance.material_override = Grass.ground_material()
 	body.add_child(instance)
 	add_child(body)
-	# invisible fence round the edge
-	var count := 36
-	for i in count:
-		var a := TAU * i / count
-		var wall := StaticBody3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(TAU * RADIUS / count + 0.6, 8, 1)
-		var c := CollisionShape3D.new()
-		c.shape = box
-		wall.add_child(c)
-		wall.position = Vector3(sin(a) * (RADIUS + 0.4), 4, cos(a) * (RADIUS + 0.4))
-		wall.rotation.y = a
-		add_child(wall)
 
 func _soil() -> void:
 	var mesh := CylinderMesh.new()
@@ -126,12 +141,15 @@ func _tree() -> void:
 				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR   # no sorting cost on phones
 				mat.alpha_scissor_threshold = 0.5
 			mi.set_surface_override_material(i, mat)
+			Foliage.sway(mi, i, mat, base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
 	if box.size.y < 0.001:
 		return
 	var k := TREE_HEIGHT / box.size.y
 	var mid := trunk.get_center() if has_trunk else box.get_center()
 	tree.scale = Vector3.ONE * k
-	tree.position = Vector3(-mid.x * k, -box.position.y * k, -mid.z * k)
+	var foot := _root_line(tree) if has_trunk else box.position.y   # a few thin roots hang far below
+	tree.position = Vector3(-mid.x * k, -foot * k, -mid.z * k)
+	Foliage.leaf_fall(self, Vector3.ZERO, TREE_HEIGHT * 0.45, 5.0, "green")   # 9.7
 	var body := StaticBody3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = 1.1
@@ -141,6 +159,21 @@ func _tree() -> void:
 	c.position.y = 5.0
 	body.add_child(c)
 	add_child(body)
+
+# height (tree space) below which only the 4% lowest trunk vertices are: that is where the ground goes
+func _root_line(tree: Node3D) -> float:
+	var ys := PackedFloat32Array()
+	var inverse := tree.global_transform.affine_inverse()
+	for m in tree.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if not "trunk" in mi.name.to_lower():
+			continue
+		var xf := inverse * mi.global_transform
+		for i in mi.mesh.get_surface_count():
+			for v in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				ys.append((xf * (v as Vector3)).y)
+	ys.sort()
+	return ys[ys.size() / 25] if not ys.is_empty() else 0.0
 
 func _fallback_tree() -> void:
 	var trunk := MeshInstance3D.new()
@@ -176,6 +209,7 @@ func _bench() -> void:
 		seat.position = Vector3(sin(ry) * centre, SEAT_Y - 0.04, cos(ry) * centre)
 		seat.rotation.y = ry
 		add_child(seat)
+		Sitting.add_seat(self, Vector3(sin(ry) * centre, SEAT_Y + 0.25 * UNIT, cos(ry) * centre), ry, "bench")   # 9.5
 		var va := ry + PI / 8.0
 		var corner := MeshInstance3D.new()
 		var pb := BoxMesh.new()
@@ -185,19 +219,6 @@ func _bench() -> void:
 		var rv := BENCH_OUT / cos(PI / 8.0) - 0.05
 		corner.position = Vector3(sin(va) * rv, (SEAT_Y - 0.08) / 2.0, cos(va) * rv)
 		add_child(corner)
-
-func _blade_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 5:
-		var a := i * 1.26
-		var x := cos(a) * 0.06
-		var z := sin(a) * 0.06
-		var w := 0.025
-		for v in [Vector3(x - w, 0, z), Vector3(x + w, 0, z), Vector3(x * 2.6, 0.3 + (i % 3) * 0.08, z * 2.6)]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	return st.commit()
 
 func _head_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -218,22 +239,31 @@ func _plants() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6162
 	var low := Graphics.is_low()
-	var tufts := 700 if low else 1800
 	var flowers := 350 if low else 900
-	# grass tufts
-	var grass := MultiMesh.new()
-	grass.transform_format = MultiMesh.TRANSFORM_3D
-	grass.mesh = _blade_mesh()
-	grass.instance_count = tufts
-	for i in tufts:
-		var p := _spot(rng, 3.4, RADIUS - 1.0)
-		var s := 0.7 + rng.randf() * 0.8
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s)
-		grass.set_instance_transform(i, Transform3D(basis, Vector3(p.x, 0, p.y)))
-	var grass_node := MultiMeshInstance3D.new()
-	grass_node.multimesh = grass
-	grass_node.material_override = _material(Color("#6fa032"), true)
-	add_child(grass_node)
+	Grass.add(self, Rect2(-RADIUS, -RADIUS, RADIUS * 2.0, RADIUS * 2.0), func(x: float, z: float) -> bool:
+		var r := Vector2(x, z).length()
+		return r > SOIL_R + 0.2 and r < RADIUS - 0.3)
+	# lush trees round the edge (like the web lawns)
+	var tree_rng := RandomNumberGenerator.new()
+	tree_rng.seed = 5
+	for i in 12:
+		var a := TAU * i / 12.0 + 0.2
+		var r := RADIUS - 3.0 - tree_rng.randf() * 5.0
+		var at := Vector3(sin(a) * r, 0, cos(a) * r)
+		if Roads.on_road(Vector2(at.x, at.z), 1.5):   # 11.3: keep the paths clear
+			tree_rng.randf()
+			tree_rng.randf()
+			continue
+		Foliage.add_tree(self, at, 6.0 + tree_rng.randf() * 2.5, ["green", "pink", "green", "autumn"][i % 4], tree_rng.randf() * TAU, i)
+		var body := StaticBody3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = 0.4
+		shape.height = 4.0
+		var c := CollisionShape3D.new()
+		c.shape = shape
+		c.position = at + Vector3(0, 2.0, 0)
+		body.add_child(c)
+		add_child(body)
 	# flower stems + heads
 	var stems := MultiMesh.new()
 	stems.transform_format = MultiMesh.TRANSFORM_3D

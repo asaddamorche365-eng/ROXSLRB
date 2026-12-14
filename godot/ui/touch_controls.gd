@@ -4,6 +4,7 @@ extends Control
 # On a computer: WASD / arrows, space, and mouse drag.
 
 signal camera_drag(relative: Vector2)
+signal fly_key   # 16.1 - F pressed on a keyboard
 
 const RADIUS := 100.0
 const KNOB := 46.0
@@ -11,9 +12,12 @@ const JUMP_RADIUS := 80.0
 
 var move := Vector2.ZERO   # x = right, y = forward
 var jump := false
+var down := false   # 16.1 - DOWN button while flying (Shift / C on a keyboard)
+var flying := false: set = _set_flying   # world.gd mirrors player.flying: JUMP is drawn as UP, DOWN appears
 
 var _stick_finger := -1
 var _jump_finger := -1
+var _down_finger := -1
 var _look_finger := -1
 var _origin := Vector2.ZERO
 var _knob := Vector2.ZERO
@@ -28,6 +32,16 @@ func _stick_home() -> Vector2:
 
 func _jump_center() -> Vector2:
 	return Vector2(size.x - 170, size.y - 160)
+
+func _set_flying(on: bool) -> void:
+	flying = on
+	if not on:
+		down = false
+		_down_finger = -1
+	queue_redraw()
+
+func _down_center() -> Vector2:
+	return Vector2(size.x - 350, size.y - 110)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -50,9 +64,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var down := float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))
 		move = Vector2(right - left, up - down).limit_length(1.0)
 		jump = Input.is_physical_key_pressed(KEY_SPACE)
+		down = flying and (Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_C))
+		if event.pressed and not event.echo and event.physical_keycode == KEY_F:
+			fly_key.emit()
 
 func _press(finger: int, at: Vector2) -> void:
-	if _jump_finger == -1 and at.distance_to(_jump_center()) <= JUMP_RADIUS * 1.3:
+	if flying and _down_finger == -1 and at.distance_to(_down_center()) <= JUMP_RADIUS * 0.9:
+		_down_finger = finger
+		down = true
+	elif _jump_finger == -1 and at.distance_to(_jump_center()) <= JUMP_RADIUS * 1.3:
 		_jump_finger = finger
 		jump = true
 	elif _stick_finger == -1 and at.x < size.x * 0.45 and at.y > size.y * 0.35:
@@ -64,7 +84,10 @@ func _press(finger: int, at: Vector2) -> void:
 	queue_redraw()
 
 func _release(finger: int) -> void:
-	if finger == _jump_finger:
+	if finger == _down_finger:
+		_down_finger = -1
+		down = false
+	elif finger == _jump_finger:
 		_jump_finger = -1
 		jump = false
 	elif finger == _stick_finger:
@@ -88,10 +111,12 @@ func _notification(what: int) -> void:
 func reset() -> void:
 	_stick_finger = -1
 	_jump_finger = -1
+	_down_finger = -1
 	_look_finger = -1
 	_knob = Vector2.ZERO
 	move = Vector2.ZERO
 	jump = false
+	down = false
 	queue_redraw()
 
 func _draw() -> void:
@@ -103,4 +128,10 @@ func _draw() -> void:
 	draw_circle(j, JUMP_RADIUS, Color(1, 1, 1, 0.55) if jump else Color(0, 0, 0, 0.3))
 	draw_arc(j, JUMP_RADIUS, 0, TAU, 48, Color(1, 1, 1, 0.7), 4.0, true)
 	var font := get_theme_default_font()
-	draw_string(font, j + Vector2(-JUMP_RADIUS, 11), "JUMP", HORIZONTAL_ALIGNMENT_CENTER, JUMP_RADIUS * 2, 32)
+	draw_string(font, j + Vector2(-JUMP_RADIUS, 11), "UP" if flying else "JUMP", HORIZONTAL_ALIGNMENT_CENTER, JUMP_RADIUS * 2, 32)
+	if flying:
+		var d := _down_center()
+		var r := JUMP_RADIUS * 0.8
+		draw_circle(d, r, Color(1, 1, 1, 0.55) if down else Color(0, 0, 0, 0.3))
+		draw_arc(d, r, 0, TAU, 48, Color(1, 1, 1, 0.7), 4.0, true)
+		draw_string(font, d + Vector2(-r, 11), "DOWN", HORIZONTAL_ALIGNMENT_CENTER, r * 2, 28)

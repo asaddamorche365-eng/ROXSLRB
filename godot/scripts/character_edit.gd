@@ -44,11 +44,12 @@ func _build_preview() -> Control:
 	view.size_flags_stretch_ratio = 40.0
 	view.gui_input.connect(_turn)
 	var vp := SubViewport.new()
-	vp.transparent_bg = true
-	vp.own_world_3d = true
+	vp.own_world_3d = true   # opaque on purpose: a transparent SubViewport showed striped garbage rows on a phone GPU
 	view.add_child(vp)
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color("#7cc4f5")   # same as the screen background behind it
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color.WHITE
 	e.ambient_light_energy = 0.5
@@ -138,7 +139,7 @@ func _build_panel() -> Control:
 	buttons.add_theme_constant_override("separation", 12)
 	col.add_child(buttons)
 	var back := _button("Back", Color("#3b4a6b"))
-	back.pressed.connect(func(): get_tree().change_scene_to_file(LOBBY))
+	back.pressed.connect(func(): Loader.go(LOBBY))
 	save_button = _button("Save", Color("#2fae62"))
 	save_button.pressed.connect(_save)
 	for b in [back, save_button]:
@@ -212,10 +213,10 @@ func _save() -> void:
 		user["avatar"] = r["data"]["avatar"]
 		Save.set_value("user", user)
 		Save.set_value("skin", "default")
-		get_tree().change_scene_to_file(LOBBY)
+		Loader.go(LOBBY)
 	elif r["code"] == 401:
 		Net.set_token("")
-		get_tree().change_scene_to_file("res://scenes/login.tscn")
+		Loader.go("res://scenes/login.tscn")
 	else:
 		status.text = "Could not save. Check internet and try again."
 

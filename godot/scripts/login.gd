@@ -110,4 +110,4 @@ func _submit(path: String) -> void:
 
 func _done(user: Dictionary) -> void:
 	Save.set_value("user", user)
-	get_tree().change_scene_to_file(NEXT_SCENE)
+	Loader.go(NEXT_SCENE)

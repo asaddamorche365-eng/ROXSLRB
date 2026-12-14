@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1r0hud5bcsm2"
-path="res://.godot/imported/meadow_tree_2.png-96e69861a74da924f5a9128ae1648164.ctex"
+path.s3tc="res://.godot/imported/meadow_tree_2.png-96e69861a74da924f5a9128ae1648164.s3tc.ctex"
+path.etc2="res://.godot/imported/meadow_tree_2.png-96e69861a74da924f5a9128ae1648164.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "62bb5be40a795ef3a75716cf552e6034"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/meadow_tree_2.png"
-dest_files=["res://.godot/imported/meadow_tree_2.png-96e69861a74da924f5a9128ae1648164.ctex"]
+dest_files=["res://.godot/imported/meadow_tree_2.png-96e69861a74da924f5a9128ae1648164.s3tc.ctex", "res://.godot/imported/meadow_tree_2.png-96e69861a74da924f5a9128ae1648164.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

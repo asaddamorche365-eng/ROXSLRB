@@ -4,6 +4,7 @@ extends Node3D
 # in one StaticBody3D, billboard flames. All helpers take web units (* UNIT = metres).
 
 const UNIT := 1.8 / 5.25
+const Sitting := preload("res://scripts/sitting.gd")
 
 var solids: StaticBody3D
 var bk := {}                    # material key -> SurfaceTool
@@ -107,6 +108,10 @@ func _solid(x0: float, x1: float, z0: float, z1: float, y0: float, y1: float) ->
 	c.position = Vector3((x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0) * UNIT
 	solids.add_child(c)
 
+# 9.5 - hip point in web units (about 0.25 above the seat surface)
+func _seat(x: float, z: float, yaw: float, hip: float, kind: String) -> void:
+	Sitting.add_seat(self, Vector3(x, hip, z) * UNIT, yaw, kind)
+
 func _flush() -> void:
 	for key in bk:
 		var mi := MeshInstance3D.new()
@@ -145,8 +150,8 @@ func _grass_tex() -> ImageTexture:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var img := Image.create_empty(128, 128, false, Image.FORMAT_RGB8)
-	img.fill(Color("#69a63e"))
-	var tones := [Color("#5b9835"), Color("#7bbb4b"), Color("#4e8a2f"), Color("#8ac85a"), Color("#74b244")]
+	img.fill(Color("#4a7a2a"))
+	var tones := [Color("#3d6a20"), Color("#5a8c30"), Color("#355c1c"), Color("#659a37"), Color("#528429")]
 	for i in 1800:
 		var x := rng.randi() % 128
 		var y := rng.randi() % 128
