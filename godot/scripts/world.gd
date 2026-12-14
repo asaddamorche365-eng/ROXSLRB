@@ -7,6 +7,7 @@ const TouchControls := preload("res://ui/touch_controls.gd")
 const EmoteMenu := preload("res://ui/emote_menu.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const MapMenu := preload("res://ui/map_menu.gd")
+const SkyCycle := preload("res://scripts/sky_cycle.gd")
 const NetSync := preload("res://scripts/net_sync.gd")
 const Social := preload("res://scripts/social.gd")
 const Pan := preload("res://scripts/pan.gd")
@@ -16,6 +17,7 @@ const TestBot := preload("res://scripts/test_bot.gd")
 const Sitting := preload("res://scripts/sitting.gd")
 const SIZE := 60.0
 
+var sky_cycle: Node3D
 var spawn := Vector3.ZERO   # maps set this in _build_map()
 var ground_color := Color("#8fc97c")   # sky colour below the horizon (Sky Castle uses pale blue)
 var player: CharacterBody3D
@@ -229,6 +231,9 @@ func _build_sky() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	add_child(sun)
+	sky_cycle = SkyCycle.new()   # day / night, clouds, cloud + sun shadows (drives the sky, sun and ambient light)
+	add_child(sky_cycle)
+	sky_cycle.setup(world_env, sky_mat, sun, ground_color, null)
 
 func _block(size: Vector3, at: Vector3, color: Color, material: Material = null) -> void:
 	var body := StaticBody3D.new()
