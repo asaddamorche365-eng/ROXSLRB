@@ -5740,19 +5740,30 @@ function grass(){
  const pos=[],col=[],nor=[],base=new THREE.Color(0x2c4a12).convertSRGBToLinear(),tip=new THREE.Color(0x6f9630).convertSRGBToLinear();
  for(let b=0;b<5;b++){const a=b*1.26,r=.12+.07*b,x=Math.cos(a)*r,z=Math.sin(a)*r,dx=Math.cos(a+1.6)*.07,dz=Math.sin(a+1.6)*.07,h=.6+(b%3)*.2,v=[[x-dx,0,z-dz],[x+dx,0,z+dz],[x*2.1,h,z*2.1]];
   [[0,1,2],[1,0,2]].forEach(o=>o.forEach(i=>{pos.push(...v[i]);nor.push(0,1,0);const c=i===2?tip:base;col.push(c.r,c.g,c.b)}))}
- const touch=matchMedia('(pointer:coarse)').matches,N=touch?14000:28000,S=touch?64:88;
- const geo=new THREE.InstancedBufferGeometry();geo.instanceCount=N;
- for(const [k,a] of [['position',pos],['normal',nor],['color',col]])geo.setAttribute(k,new THREE.Float32BufferAttribute(a,3));
- const off=new Float32Array(N*3);for(let i=0;i<N;i++)off.set([Math.random()*S,Math.random()*S,Math.random()],i*3);geo.setAttribute('off',new THREE.InstancedBufferAttribute(off,3));
+ {const touch=matchMedia('(pointer:coarse)').matches,C=16,NEAR=touch?36:44,FARE=touch?80:100,N0=Math.round((touch?3.4:3.6)*C*C),N1=Math.round(N0/4);
+ /* world-fixed grass: static chunks at fixed world positions (nothing follows the player); chunks near the player are shown, far ones hidden */
+ const mkGeo=n=>{const geo=new THREE.InstancedBufferGeometry();geo.instanceCount=n;
+  for(const [k,a] of [['position',pos],['normal',nor],['color',col]])geo.setAttribute(k,new THREE.Float32BufferAttribute(a,3));
+  const off=new Float32Array(n*3);for(let i=0;i<n;i++)off.set([Math.random()*C,Math.random()*C,Math.random()],i*3);geo.setAttribute('off',new THREE.InstancedBufferAttribute(off,3));
+  geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(C/2,.5,C/2),C*.85);return geo};
+ const G=[[0,1,2,3].map(()=>mkGeo(N0)),[0,1,2,3].map(()=>mkGeo(N1))];
  U={uC:{value:new THREE.Vector2()},uT:{value:0},uM:{value:rt.texture}};
- const m=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x020400});
- m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);sh.vertexShader='attribute vec3 off;uniform vec2 uC;uniform float uT;uniform sampler2D uM;\n'+sh.vertexShader.replace('#include <begin_vertex>',
- `vec2 w=mod(off.xy-uC,${S}.0)-${S/2}.0+uC;
+ const mkMat=far=>{const m=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x020400});m.customProgramCacheKey=()=>'rxgrass'+far;
+  const fade=far?`smoothstep(${(NEAR*.6).toFixed(1)},${(NEAR*.9).toFixed(1)},dd)*(1.-smoothstep(${(FARE*.8).toFixed(1)},${FARE.toFixed(1)},dd))*1.8`:`(1.-smoothstep(${(NEAR*.7).toFixed(1)},${NEAR.toFixed(1)},dd))`;
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);sh.vertexShader='attribute vec3 off;uniform vec2 uC;uniform float uT;uniform sampler2D uM;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+  `vec2 w=off.xy+vec2(modelMatrix[3].x,modelMatrix[3].z);
+  float dd=distance(w,uC);
   float keep=step(.9,texture2D(uM,vec2((w.x+360.)/720.,.5-w.y/720.)).r)*step(16.,abs(w.x+180.))*step(abs(w.x),359.)*step(abs(w.y),359.);
-  float k=keep*(.65+off.z*.7)*(1.-smoothstep(${(S*.36).toFixed(2)},${(S*.5).toFixed(2)},distance(w,uC)));
+  float k=keep*(.65+off.z*.7)*${fade};
   vec3 transformed=position*k; float a=off.z*6.283; transformed.x*=1.3;transformed.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*transformed.xz;
-  float sw=sin(uT*2.+w.x*.25+w.y*.2)*.18+sin(uT*3.7+w.x*.7)*.06; transformed.x+=sw*position.y*position.y*k; transformed.xz+=w;`)};
- const g=new THREE.Mesh(geo,m);g.frustumCulled=false;worldScene.add(g);
+  float sw=sin(uT*2.+w.x*.25+w.y*.2)*.18+sin(uT*3.7+w.x*.7)*.06; transformed.x+=sw*position.y*position.y*k; transformed.xz+=off.xy;`)};return m};
+ const M=[mkMat(0),mkMat(1)],grp=new THREE.Group(),chunks=new Map();grp.userData.dyn=true;worldScene.add(grp);
+ const show=(i,j,l)=>{const key=i+','+j+','+l;let ch=chunks.get(key);if(!ch){ch=new THREE.Mesh(G[l][(Math.abs(i*7+j*13))&3],M[l]);ch.position.set(i*C,0,j*C);ch.receiveShadow=false;grp.add(ch);chunks.set(key,ch)}ch.visible=true};
+ let lx=1e9,lz=1e9;
+ U.upd=(px,pz)=>{if(Math.abs(px-lx)<3&&Math.abs(pz-lz)<3)return;lx=px;lz=pz;chunks.forEach(ch=>ch.visible=false);
+  const R=FARE+C,i0=Math.floor((px-R)/C),i1=Math.floor((px+R)/C),j0=Math.floor((pz-R)/C),j1=Math.floor((pz+R)/C);
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const cx=i*C+C/2,cz=j*C+C/2;if(Math.abs(cx)>376||Math.abs(cz)>376)continue;const d=Math.hypot(cx-px,cz-pz);
+   if(d<=NEAR+C)show(i,j,0);if(d>NEAR*.5&&d<=FARE+C)show(i,j,1)}}}
  /* ground colour under the blades */
  const c=textures.grass.image,x=c.getContext('2d');x.fillStyle='#46651f';x.fillRect(0,0,c.width,c.height);
  for(let i=0;i<9000;i++){x.fillStyle=['#38531a','#527526','#61852c','#2f4715'][i%4];x.fillRect(Math.random()*c.width,Math.random()*c.height,2,5+Math.random()*7)}textures.grass.needsUpdate=true;
@@ -5804,7 +5815,7 @@ function tune(){const R=worldRenderer,c=sunLight.shadow.camera,D=75,sz=window.RO
 const _i=initWorldOnce;initWorldOnce=function(){const was=worldInitialized;_i();if(was||!worldInitialized)return;
  tune();try{grass()}catch(e){console.error('grass',e)}
  new THREE.GLTFLoader().parse(Uint8Array.from(atob(document.getElementById('glb-trees').textContent.trim()),c=>c.charCodeAt(0)).buffer,'',g=>{try{build(g)}catch(e){console.error('trees',e)}try{merge=batch();ready=performance.now()+4000}catch(e){console.error('batch',e)}},e=>console.error(e))};
-const _u=updateWorldEntities;updateWorldEntities=function(dt,t){_u(dt,t);if(U){U.uT.value=t;U.uC.value.set(playerState.position.x,playerState.position.z)}if(worldInitialized)perf(t)};
+const _u=updateWorldEntities;updateWorldEntities=function(dt,t){_u(dt,t);if(U){U.uT.value=t;U.uC.value.set(playerState.position.x,playerState.position.z);if(U.upd)U.upd(playerState.position.x,playerState.position.z)}if(worldInitialized)perf(t)};
 })();
 
 /* ===== v2: realistic water, Roblox car, skateboard ===== */
