@@ -20,12 +20,12 @@ Test method: Godot 4.3 under Xvfb (see tests notes in PROGRESS.md, `-s` script, 
 - [x] 1.6 Run the whole thing in Xvfb test, screenshots.
 
 ### 2. Car (drive, partner can ride)
-- [ ] 2.1 Import car_pantera.glb: scale to ~4.3 m long, find wheel nodes, check facing (raw x is long axis), bake into one scene scripts/car.gd. Check texture size, shrink if > 2048.
-- [ ] 2.2 Drive: CharacterBody3D (arcade, no VehicleBody): accelerate, brake, reverse, steer with speed, gravity, collides with map solids, wheels spin, front wheels steer.
-- [ ] 2.3 Enter / exit: "Car" button near the car (3 m) -> driver sits (hidden or seated pose), camera follows the car; button again exits to the left side.
-- [ ] 2.4 Partner seat: second seat, partner (dummy in Solo) can get in and rides along; exits with the driver.
-- [ ] 2.5 Place the car: Meadow, Villa lawn, Skate park, (not Sky Castle island). One car per map at a fixed spot.
-- [ ] 2.6 Xvfb test: drive in a circle, hit a wall, enter/exit, screenshots.
+- [x] 2.1 Import car_pantera.glb: scale to ~4.3 m long, find wheel nodes, check facing (raw x is long axis), bake into one scene scripts/car.gd. Check texture size, shrink if > 2048.
+- [x] 2.2 Drive: CharacterBody3D (arcade, no VehicleBody): accelerate, brake, reverse, steer with speed, gravity, collides with map solids, wheels spin, front wheels steer.
+- [x] 2.3 Enter / exit: "Car" button near the car (3 m) -> driver sits (hidden or seated pose), camera follows the car; button again exits to the left side.
+- [x] 2.4 Partner seat: second seat, partner (dummy in Solo) can get in and rides along; exits with the driver.
+- [x] 2.5 Place the car: Meadow, Villa lawn, Skate park, (not Sky Castle island). One car per map at a fixed spot.
+- [x] 2.6 Xvfb test: drive in a circle, hit a wall, enter/exit, screenshots.
 
 ### 3. Wrap up
 - [ ] 3.1 Update PROGRESS.md + PLAN.md, push branch. Do NOT merge into main. Ask the user before merging into godot-rewrite.
