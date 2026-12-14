@@ -117,3 +117,9 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 - [x] 14.3 Big oak: wind moves the leaves only (shader), trunk and crown stay still
 - [ ] 14.4 Test (Xvfb screenshots, up high and low), [build], phone test
 
+## Step 18 - face expressions for the .glb skins (user request)
+- [x] 18.1 Bake face depth grid + eye/mouth positions from the boy / girl / furry .glb (tools/face/bake.py -> assets/avatar/face_depth.json)
+- [x] 18.2 scripts/face.gd: eyelid blink, closed / happy / x eyes, brows, mouth shapes on the head bone
+- [x] 18.3 Character picks the mood from emote / partner act / jump / skate / dragon (character.gd _update_face)
+- [ ] 18.4 Phone check (needs a [build]; not run in Godot yet)
+

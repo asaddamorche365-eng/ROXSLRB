@@ -5,6 +5,7 @@ extends Node3D
 const Blocky := preload("res://scripts/blocky.gd")
 const Emotes := preload("res://scripts/emotes.gd")
 const Acts := preload("res://scripts/acts.gd")
+const Face := preload("res://scripts/face.gd")   # Step 16 - blink / mood overlay for the .glb skins
 
 # "default" is built in code (blocky.gd); it is the only one with changeable hair.
 const SKINS := {
@@ -37,6 +38,8 @@ var act_type := ""    # 9.4 - partner act (kiss/shy/kick/fall) playing; stays se
 var act_time := 0.0
 var _act_done := {}
 var _dizzy: Node3D
+var _face: Node3D   # Step 16 - Face (face.gd) on the head bone of boy / girl / furry; null for Classic
+var _air_time := 0.0
 var _sk := {"a": 0.3, "lean": 0.1, "roll": 0.0, "af": 0.7, "ab": 0.75}   # smoothed skate pose values
 var _sk_phase := 0.0   # push cycle: sin > 0 = back foot on the ground pushing
 var _sk_land := 0.0    # seconds of landing crouch left
@@ -92,6 +95,7 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	if model == null:
 		return
 	clock += delta
+	_update_face(airborne, delta)
 	if sit_mode != "":
 		_play_sit(delta)
 		return
@@ -510,6 +514,7 @@ func _pose_bones(frame: Array = [], planted := false) -> void:
 
 func _rebuild() -> void:
 	stop_emote()
+	_face = null
 	if model:
 		remove_child(model)
 		model.queue_free()
@@ -533,6 +538,21 @@ func _rebuild() -> void:
 	if skin_id == "furry":
 		_lower_arms(1.45)
 	_sk_base = model.transform
+	var face := Face.new()
+	if face.setup(model, skin_id):
+		_face = face
+	else:
+		face.free()
+
+# Step 16 - mood of the face from what the character is doing (emote, partner act, jump, skate / dragon).
+func _update_face(airborne: bool, delta: float) -> void:
+	if _face == null:
+		return
+	_air_time = _air_time + delta if airborne else 0.0
+	var mood := Face.mood_for(emote_id, act_type, _air_time)
+	if mood == "neutral" and (skating or seated or sit_mode != ""):
+		mood = "smile"
+	_face.set_mood(mood)
 
 func _fit() -> void:
 	var box := AABB()
