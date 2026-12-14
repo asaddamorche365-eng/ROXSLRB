@@ -5,7 +5,8 @@ extends RefCounted
 const PARTS := ["Torso", "Head", "ArmL", "ArmR", "LegL", "LegR"]
 # song file and volume
 const SONGS := {"boogie": ["emote_boogie.mp3", 0.36], "gambler": ["emote_gambler.mp3", 0.36],
-	"float": ["emote_gojo.mp3", 0.65], "oj": ["emote_oj.mp3", 0.36]}
+	"float": ["emote_gojo.mp3", 0.65], "oj": ["emote_oj.mp3", 0.36],
+	"company": ["emote_company.mp3", 0.36]}
 
 static var _data := {}
 
