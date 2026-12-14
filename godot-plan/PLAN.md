@@ -94,3 +94,7 @@ Files: godot/maps/boom_park/ (glb 15 MB + boom_park.gd + notes), tools/convert_b
 - [x] 13.3 Test: spawn, walking in from the Plaza, ramps/walls, skateboard in the park (board rack), load time/triangles
 - [ ] 13.4 Credits line in the Settings screen, [build], phone test (FPS, APK size)
 
+## Step 14 - one walkable world with all zones (user request)
+- [x] 14.1 Road network, winding river with bridges, grass + trees on all empty ground
+- [x] 14.2 Remaining web zones as chunks (Sakura, Couple Park, Carnival, Stadium, Campgrounds, Downtown, Suburbs, Hoops, Beach)
+- [x] 14.3 Stairs from the ground to the Sky Castle, walk tests, [build]

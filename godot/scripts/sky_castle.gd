@@ -251,7 +251,7 @@ func _island() -> void:
 	solids.add_child(deck_c)
 	var count := 40
 	var fence_r := (ISL_R - 0.5) * UNIT
-	for i in count:
+	for i in range(1, count):   # 14: piece 0 (south) is open, the stairs from the ground arrive there
 		var a := TAU * i / count
 		var box := BoxShape3D.new()
 		box.size = Vector3(TAU * fence_r / count + 0.5, 8.0, 0.6)

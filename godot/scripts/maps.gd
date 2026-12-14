@@ -21,10 +21,24 @@ const LIST := [
 	{"id": "villa", "radius": 34.0, "offset": Vector3(-43.5, 0.012, -59), "title": "Luxury Villa", "color": "#e8930c", "script": "res://scripts/villa.gd", "zone": 10},
 	{"id": "skate_plaza", "radius": 30.0, "offset": Vector3(-10.6, 0.006, -147), "title": "Skate Plaza", "color": "#14b8a6", "script": "res://scripts/skate_plaza.gd", "zone": 9},
 	{"id": "boom_park", "radius": 70.0, "offset": Vector3(-10.6, 0, -255), "title": "Boom Skate Park", "color": "#ef4444", "script": "res://maps/boom_park/boom_park.gd", "zone": 4},
+	# Step 14: the rest of the web zones, reached on foot (not in the pickers)
+	{"id": "sakura", "radius": 28.0, "offset": Vector3(62, 0, 6), "title": "Sakura Flower Park", "color": "#f472b6", "script": "res://scripts/zone.gd", "walk_only": true},
+	{"id": "couple", "radius": 25.0, "offset": Vector3(58, 0, -57), "title": "Couple Park", "color": "#f43f5e", "script": "res://scripts/zone.gd", "walk_only": true},
+	{"id": "carnival", "radius": 28.0, "offset": Vector3(140, 0, -30), "title": "Carnival & Ferris Wheel", "color": "#f59e0b", "script": "res://scripts/zone.gd", "walk_only": true},
+	{"id": "stadium", "radius": 32.0, "offset": Vector3(142, 0, -150), "title": "City Sports Stadium", "color": "#22c55e", "script": "res://scripts/zone.gd", "walk_only": true},
+	{"id": "campground", "radius": 32.0, "offset": Vector3(145, 0, -255), "title": "Pine Campgrounds", "color": "#166534", "script": "res://scripts/zone.gd", "walk_only": true},
+	{"id": "downtown", "radius": 44.0, "offset": Vector3(-140, 0, -160), "title": "Mega Downtown City", "color": "#3b82f6", "script": "res://scripts/zone.gd", "walk_only": true},
+	{"id": "suburbs", "radius": 30.0, "offset": Vector3(-135, 0, -35), "title": "Suburban Homes", "color": "#fb923c", "script": "res://scripts/zone.gd", "walk_only": true},
+	{"id": "hoops", "radius": 17.0, "offset": Vector3(45, 0, -148), "title": "Hoops Court", "color": "#c2703d", "script": "res://scripts/zone.gd", "walk_only": true},
+	{"id": "beach", "radius": 75.0, "offset": Vector3(0, 0, 112), "title": "Sunny Beach & Lighthouse", "color": "#eab308", "script": "res://scripts/zone.gd", "walk_only": true},
 ]
 
 static func visible_maps() -> Array:
 	return LIST.filter(func(e): return e.get("enabled", true))
+
+# maps offered in the lobby / teleport / Create Map lists (the others are reached on foot)
+static func picker_maps() -> Array:
+	return visible_maps().filter(func(e): return not e.get("walk_only", false))
 
 static func find(id: String) -> Dictionary:
 	for e in LIST:

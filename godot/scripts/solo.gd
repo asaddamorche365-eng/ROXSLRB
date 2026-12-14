@@ -5,6 +5,7 @@ extends "res://scripts/world.gd"
 const Maps := preload("res://scripts/maps.gd")
 const Streamer := preload("res://scripts/streamer.gd")
 const Roads := preload("res://scripts/roads.gd")
+const Landscape := preload("res://scripts/landscape.gd")
 
 var live_mode := Live.is_active() and not Live.room_info.is_empty()   # 9.3: opened by Join/Create Map
 var entry := _pick_entry()
@@ -36,9 +37,12 @@ func _build_map() -> void:
 	spawn = start.position + Maps.spawn_of(start.get_script())
 	add_child(streamer)
 	add_child(Roads.new())
+	var land := Landscape.new()
+	add_child(land)
+	land.setup(self, GROUND)
 
 # Just under the maps' own floors (their tops are at y = 0).
-const GROUND := Rect2(-150, -340, 260, 430)   # x, z
+const GROUND := Rect2(-200, -340, 400, 520)   # x, z
 # 13.2: Boom Park has a bowl that goes below y = 0, so the shared ground is open under it
 const BOWL := Rect2(-2.6, -241.0, 13.5, 6.5)
 

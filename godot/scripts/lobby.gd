@@ -483,7 +483,7 @@ func _open_solo_picker() -> void:
 	box.add_theme_constant_override("separation", 20)
 	panel.add_child(box)
 	box.add_child(_label("Solo Play - choose a map", 36))
-	for entry in Maps.visible_maps():
+	for entry in Maps.picker_maps():
 		var b := _button(str(entry["title"]), Color(str(entry["color"])), 32)
 		b.custom_minimum_size = Vector2(0, 72)
 		b.pressed.connect(func():

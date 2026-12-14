@@ -45,7 +45,7 @@ func _ready() -> void:
 	box.add_child(name_edit)
 
 	map_pick = _picker()
-	for e in Maps.visible_maps():
+	for e in Maps.picker_maps():
 		if int(e.get("zone", -1)) >= 0:
 			map_pick.add_item(str(e["title"]))
 			map_pick.set_item_metadata(map_pick.item_count - 1, int(e["zone"]))

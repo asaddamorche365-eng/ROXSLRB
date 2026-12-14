@@ -104,7 +104,7 @@ func _build_travel() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 14)
 	_travel_panel.add_child(col)
-	for e in Maps.visible_maps():
+	for e in Maps.picker_maps():
 		var b := _button(str(e["title"]), Color(str(e["color"])), Vector2(0, 76))
 		b.pressed.connect(func():
 			_set_menu(false)
