@@ -15,7 +15,8 @@ var player: CharacterBody3D
 var net_sync: Node
 var seat := -1              # my seat, -1 = standing
 var stand_at := Vector3.ZERO
-var lap_with := ""          # partner id while on a lap (top or bottom)
+var lap_with := ""          # partner id while on a lap (top or bottom) or resting on one (lie / pillow)
+const HEAD := 1.6           # metres from the feet to the head of a lying character
 var _lap_ok := 0.0
 
 # pos = hip point in metres, yaw = facing. kind: chair / stool / sofa / bench (only sofa + bench pair up)
@@ -146,6 +147,31 @@ func start_lap(id: String, top: bool) -> bool:
 		player.character.set_sit("lap_bottom")
 	return true
 
+# lie = my head goes on the partner's lap (body stretched away from them), else their head on mine
+func start_rest(id: String, lie: bool) -> bool:
+	var r := _remote(id)
+	var mine := _seat(seat) if seat >= 0 else null
+	if r == null or mine == null or _seat(r.seat) == null:
+		return false
+	lap_with = id
+	_lap_ok = Time.get_ticks_msec() / 1000.0
+	if lie:
+		var p := lie_pose(mine, _seat(r.seat))
+		player.character.set_sit("lie")
+		player.position = p[0]
+		player.character.rotation.y = p[1]
+	else:
+		player.character.set_sit("pillow")
+	return true
+
+# [feet position, yaw] of someone from seat `mine` resting their head on the lap at seat `other`
+static func lie_pose(mine: Node3D, other: Node3D) -> Array:
+	var d := other.global_position - mine.global_position
+	d = Vector3(d.x, 0, d.z).normalized()
+	var yaw := other.global_rotation.y
+	var lap := other.global_position + Vector3(sin(yaw), 0, cos(yaw)) * 0.3
+	return [lap - d * HEAD + Vector3(0, 0.28, 0), atan2(-d.x, -d.z)]
+
 func end_lap() -> void:
 	if lap_with == "":
 		return
@@ -169,7 +195,8 @@ func _process(_delta: float) -> void:
 	var mine: String = player.character.sit_mode
 	if partner and partner.seat >= 0:
 		var theirs: String = partner.character.sit_mode
-		if (mine == "lap_top" and theirs != "lap_top") or (mine == "lap_bottom" and theirs == "lap_top"):
+		if (mine == "lap_top" and theirs != "lap_top") or (mine == "lap_bottom" and theirs == "lap_top") \
+				or (mine == "lie" and theirs != "lie") or (mine == "pillow" and theirs == "lie"):
 			_lap_ok = now
 	if partner == null or now - _lap_ok > LAP_GRACE:
 		end_lap()

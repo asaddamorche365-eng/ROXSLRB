@@ -30,7 +30,7 @@ var skating := false: set = _set_skating   # 12.1 - standing on a skateboard (po
 var skate_speed := 0.0   # 12.3 - set by player.gd while skating: m/s along my facing (negative = rolling back)
 var skate_push := false  # 12.3 - the stick is pushing (player.gd): a foot goes down and kicks
 var skate_pitch := 0.0   # 12.3 - deck pitch (rad, skateboard.gd _tilt): the body tilts with the ramp
-var sit_mode := ""    # 9.5 - "" / "sit" / "lap_top" / "lap_bottom" (sitting.gd)
+var sit_mode := ""    # 9.5 - "" / "sit" / "lap_top" / "lap_bottom" / "lie" / "pillow" (sitting.gd)
 var sit_stool := false
 var head_yaw := 0.0   # 9.5 - head turned toward the partner while seated (rad)
 var emote_time := 0.0
@@ -328,6 +328,7 @@ func set_sit(mode: String) -> void:
 		return
 	stop_emote()
 	sit_mode = mode
+	rotation.x = -PI / 2.0 if mode == "lie" else 0.0   # lying on my back: feet at the origin, head along -yaw
 	if mode == "" and model:
 		model.rotation.x = 0.0
 		_reset_pose()
@@ -352,6 +353,17 @@ func _play_sit(delta: float) -> void:
 		arm_r = Quaternion(Vector3.RIGHT, -1.15) * Quaternion(Vector3.BACK, 0.1)
 		yaw = 0.35
 		pitch = -0.12
+	elif sit_mode == "lie":   # head on the partner's lap, one knee a bit up
+		leg_l = Quaternion(Vector3.RIGHT, -0.04)
+		leg_r = Quaternion(Vector3.RIGHT, -0.22 + sin(clock * 1.3) * 0.02)
+		arm_l = Quaternion(Vector3.RIGHT, -0.28)
+		arm_r = Quaternion(Vector3.RIGHT, -0.28)
+		yaw = 0.0
+		pitch = 0.18
+	elif sit_mode == "pillow":   # a head rests on my lap: one hand on their hair, looking down
+		arm_l = Quaternion(Vector3.RIGHT, -0.75 + sin(clock * 1.6) * 0.07)
+		arm_r = Quaternion(Vector3.RIGHT, -0.95)
+		pitch = 0.3
 	if act_type != "":
 		act_time += delta
 		var ms := act_time * 1000.0

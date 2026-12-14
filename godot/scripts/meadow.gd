@@ -14,6 +14,8 @@ const OAK_SCALE := 0.85
 const OAK_LIFT := 2.6           # crown bottom above the planter soil (m), so it clears heads on the rim
 const SEAT_R := 2.5             # courtyard wall: radius and top (model units)
 const SEAT_TOP := 1.57
+const RIM_R := 3.85             # top of the planter: sitting radius from the trunk and rim height (m)
+const RIM_TOP := 5.74
 const Sitting := preload("res://scripts/sitting.gd")
 const Grass := preload("res://scripts/grass.gd")
 const Foliage := preload("res://scripts/foliage.gd")
@@ -226,6 +228,13 @@ func _seats() -> void:
 			var a := deg_to_rad(deg + side)
 			var at := _place(Vector3(sin(a) * SEAT_R, SEAT_TOP, cos(a) * SEAT_R))
 			Sitting.add_seat(self, at + Vector3(0, 0.25 * UNIT, 0), a + PI, "bench")   # 9.5
+	# on top: pairs on the planter rim, legs over the edge, facing out
+	var middle := _place(PLANTER)
+	for deg in [0.0, 90.0, 180.0, 270.0]:
+		for side in [-7.5, 7.5]:
+			var a := deg_to_rad(deg + side)
+			var at := Vector3(middle.x + sin(a) * RIM_R, RIM_TOP + 0.25 * UNIT, middle.z + cos(a) * RIM_R)
+			Sitting.add_seat(self, at, a, "bench")
 
 func _head_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()

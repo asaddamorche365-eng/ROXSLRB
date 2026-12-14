@@ -88,7 +88,7 @@ func apply_state(st: Dictionary) -> void:
 	character.sit_stool = bool(st.get("st", false))
 	character.head_yaw = clampf(float(st.get("hy", 0.0)), -1.6, 1.6)
 	var sm := str(st.get("sm", ""))
-	character.set_sit(sm if sm in ["sit", "lap_top", "lap_bottom"] else "")
+	character.set_sit(sm if sm in ["sit", "lap_top", "lap_bottom", "lie", "pillow"] else "")
 	character.flying = bool(st.get("fl", false))   # 16.1
 	var ac := str(st.get("ac", ""))   # 9.4 partner act
 	if ac != character.act_type:

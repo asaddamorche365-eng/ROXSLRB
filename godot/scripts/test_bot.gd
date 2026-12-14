@@ -20,7 +20,7 @@ const SEND_EVERY := 0.08
 var player: CharacterBody3D
 var sitting: Node          # sitting.gd (my seat)
 var seat := -1             # the bot's seat, -1 = not sitting
-var seat_mode := ""        # "sit" / "lap_top" / "lap_bottom"
+var seat_mode := ""        # "sit" / "lap_top" / "lap_bottom" / "lie" / "pillow"
 var stool := false
 var riding := false
 var _snap := false         # no network smoothing: glued to the dragon / seat
@@ -145,6 +145,10 @@ func _stay_seated(delta: float) -> void:
 			yaw = mine.global_rotation.y
 			pos = mine.global_position + Vector3(sin(yaw), 0, cos(yaw)) * 1.36 * UNIT - Vector3(0, 1.35 * UNIT, 0)
 			ry = yaw + PI / 2.0
+	elif seat_mode == "lie" and sitting._seat(sitting.seat):
+		var p: Array = sitting.lie_pose(m, sitting._seat(sitting.seat))
+		pos = p[0]
+		ry = p[1]
 	else:
 		pos = m.global_position - Vector3(0, 1.9 * UNIT, 0)
 		ry = yaw
@@ -244,6 +248,17 @@ func _on_event(to_id: String, ev: Dictionary) -> void:
 					_start_act("shy", 0.0)
 				"kick":
 					_start_act("kick", 2.4)
+		"lieask":   # I want to rest my head on its lap: it says yes
+			await get_tree().create_timer(0.7).timeout
+			if not is_inside_tree() or seat < 0:
+				return
+			seat_mode = "pillow"
+			act = {}
+			Live.event_received.emit({"type": "lieyes", "from": ID})
+		"lieyes":   # I let the bot rest its head on my lap
+			if seat >= 0:
+				seat_mode = "lie"
+				_snap = true
 		"yes":   # I accepted the bot's request
 			if seat >= 0 and seat_mode == "sit":
 				seat_mode = "lap_top"
@@ -266,9 +281,13 @@ func _on_event(to_id: String, ev: Dictionary) -> void:
 				pan_hits = 0
 				_start_act("fall", 2.4)
 
+var _asks := 0
+
 func ask_me() -> void:
 	if act.is_empty():
-		Live.event_received.emit({"type": "ask", "from": ID})
+		_asks += 1   # seated next to me it takes turns: head on my lap, then a kiss
+		var type := "lieask" if seat >= 0 and seat_mode == "sit" and _asks % 2 == 1 else "ask"
+		Live.event_received.emit({"type": type, "from": ID})
 
 func _on_chat(text: String) -> void:
 	await get_tree().create_timer(0.9).timeout

@@ -2,6 +2,8 @@ extends Node
 # Step 9.4 / 9.5 - partner interactions in a live map, and the Sit / Stand up buttons (sitting.gd).
 # Seated (9.5): sitting next to someone on a sofa / bench gives "Lap kiss"; on "yes" the asker moves onto
 # the other's lap and both kiss. Then "Kiss again" or "Get down" / "Let down" (event "lapoff").
+# "Head on lap": the asker sends "lieask", on "lieyes" they lie down with their head on the other's lap
+# ("lie" / "pillow" poses), "lapoff" gets them up again.
 # No kick while seated. A standing player and a sitting one cannot ask each other.
 # Protocol (events go through Live.send_event, the server adds "from"; names as in the web game):
 #   ask   I ask the nearest player for a kiss          -> they see Accept / Not now / I'm shy / Kick
@@ -31,6 +33,8 @@ var toast_tween: Tween
 var near_id := ""
 var asked_id := ""
 var asked_until := 0.0
+var asked_kind := "kiss"   # "kiss" or "lie": what I asked for
+var ask_kind := "kiss"     # what I am being asked
 var ask_from := ""
 var ask_until := 0.0
 var act := {}
@@ -138,13 +142,19 @@ func _update_bar() -> void:
 		elif near_id != "":
 			ask = "ask:" + near_id
 	var seat_key := "stand" if seated else ("sit" if free_seat >= 0 else "")
-	var key := "-" if not act.is_empty() else "%s|%s|%s" % [seat_key, ask, sitting.lap_with]
+	var key := "-" if not act.is_empty() else "%s|%s|%s|%s|%s" % [seat_key, ask, sitting.lap_with, ask_kind, player.character.sit_mode]
 	if key == _bar_key:
 		return
 	_bar_key = key
 	for c in bar.get_children():
 		c.queue_free()
 	if key == "-":
+		return
+	var resting: bool = player.character.sit_mode in ["lie", "pillow"]
+	if ask.begins_with("answer:") and ask_kind == "lie":
+		bar.add_child(_label(_name_of(ask_from) + " wants to rest on your lap"))
+		bar.add_child(_button("Accept", Color("#27ae60"), _answer.bind("lieyes")))
+		bar.add_child(_button("Not now", Color("#3a4a6b"), _answer.bind("no")))
 		return
 	if ask.begins_with("answer:"):
 		bar.add_child(_label(_name_of(ask_from) + " wants a kiss"))
@@ -156,13 +166,17 @@ func _update_bar() -> void:
 		return
 	if ask.begins_with("wait:"):
 		bar.add_child(_label("Waiting for " + _name_of(asked_id) + "..."))
-	elif ask.begins_with("ask:"):
+	elif ask.begins_with("ask:") and not resting:
 		var text := "Kiss " + _name_of(near_id)
 		if seated:
 			text = "Kiss again" if sitting.lap_with != "" else "Lap kiss " + _name_of(near_id)
 		bar.add_child(_button(text, Color("#e5527f"), _ask))
+		if seated and sitting.lap_with == "":
+			bar.add_child(_button("Head on lap", Color("#8e5bd0"), _ask_lie))
 	if sitting.lap_with != "":
 		var down := "Get down" if player.character.sit_mode == "lap_top" else "Let down"
+		if resting:
+			down = "Get up" if player.character.sit_mode == "lie" else "Let up"
 		bar.add_child(_button(down, Color("#3a4a6b"), _leave_lap))
 	if seat_key == "sit":
 		bar.add_child(_button("Sit", Color("#2f7fd1"), _sit))
@@ -203,9 +217,19 @@ func _ask() -> void:
 	if near_id == "" or not act.is_empty() or asked_id != "":
 		return
 	Live.send_event(near_id, {"type": "ask"})
+	asked_kind = "kiss"
 	asked_id = near_id
 	asked_until = Time.get_ticks_msec() / 1000.0 + ASK_WAIT
 	_toast("Kiss request sent")
+
+func _ask_lie() -> void:
+	if near_id == "" or not act.is_empty() or asked_id != "":
+		return
+	Live.send_event(near_id, {"type": "lieask"})
+	asked_kind = "lie"
+	asked_id = near_id
+	asked_until = Time.get_ticks_msec() / 1000.0 + ASK_WAIT
+	_toast("Request sent")
 
 func _answer(type: String) -> void:
 	var from := ask_from
@@ -215,6 +239,8 @@ func _answer(type: String) -> void:
 	Live.send_event(from, {"type": type})
 	if sitting.sitting():
 		match type:
+			"lieyes":
+				sitting.start_rest(from, false)
 			"yes":
 				_seated_kiss(from, false)
 			"shy":
@@ -254,16 +280,33 @@ func _on_event(ev: Dictionary) -> void:
 			Live.send_event(from, {"type": "no"})
 			return
 		ask_from = from
+		ask_kind = "kiss"
 		ask_until = now + ASK_SHOW
 		_toast(_name_of(from) + " wants a kiss")
 		Fx.play("pop")
 		Fx.buzz(60)
 		return
-	# an answer only counts for a request I really sent
-	if not ["yes", "no", "shy", "kick"].has(type) or asked_id != from or now > asked_until:
+	if type == "lieask":
+		if not act.is_empty() or not sitting.sitting() or sitting.lap_with != "" or sitting.mate() != from:
+			Live.send_event(from, {"type": "no"})
+			return
+		ask_from = from
+		ask_kind = "lie"
+		ask_until = now + ASK_SHOW
+		_toast(_name_of(from) + " wants to rest on your lap")
+		Fx.play("pop")
+		Fx.buzz(60)
+		return
+	# an answer only counts for a request I really sent, of the same kind
+	if not ["yes", "lieyes", "no", "shy", "kick"].has(type) or asked_id != from or now > asked_until:
+		return
+	if type != "no" and (type == "lieyes") != (asked_kind == "lie"):
 		return
 	asked_id = ""
 	match type:
+		"lieyes":
+			if sitting.sitting() and sitting.lap_with == "":
+				sitting.start_rest(from, true)
 		"yes":
 			if sitting.sitting():
 				_seated_kiss(from, true)
