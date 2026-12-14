@@ -179,11 +179,10 @@ func _grass(g: Rect2) -> void:
 	_mask = img
 	_mask_rect = g
 	var tex := ImageTexture.create_from_image(img)
-	for small in [false, true]:
-		var grass: MultiMeshInstance3D = Grass.new()
-		add_child(grass)
-		grass.set("world", world)
-		grass.call("setup", g, tex, small)
+	var grass: Node3D = Grass.new()   # 14.1: fixed near grass (big + small blocks) over the whole world
+	add_child(grass)
+	grass.set("world", world)
+	grass.call("setup", g, tex, img)
 	FarGrass.build(self, g, img, 4242)   # whole-world grass on all the empty ground, built once
 
 func _process(_delta: float) -> void:

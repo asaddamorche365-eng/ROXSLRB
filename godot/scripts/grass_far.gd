@@ -21,7 +21,7 @@ void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
 	float near = step(abs(base.y - far_grass_hole.y), 14.0);
 	float d = distance(base.xz, far_grass_hole.xz);
-	float vis = mix(1.0, smoothstep(14.0, 19.0, d), near);
+	float vis = mix(1.0, smoothstep(14.0, 19.0, d), near) * (1.0 - smoothstep(170.0, 210.0, d));   // 14.1: fixed 210 m range
 	up = clamp(length(VERTEX.xz) / 1.0, 0.0, 1.0);
 	tint = INSTANCE_CUSTOM.x;
 	float h = VERTEX.y;
