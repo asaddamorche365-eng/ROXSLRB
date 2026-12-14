@@ -23,6 +23,7 @@ const ASK_SHOW := 10.0
 var player: CharacterBody3D
 var net_sync: Node
 var sitting: Node
+var pan: Node   # car/pan 1.4: someone hit me with a pan
 var free_seat := -1
 var bar: HBoxContainer
 var toast: Label
@@ -237,6 +238,10 @@ func _on_event(ev: Dictionary) -> void:
 	if from == "" or from == Live.my_id or not Live.players.has(from):
 		return
 	var now := Time.get_ticks_msec() / 1000.0
+	if type == "pan":
+		if pan:
+			pan.on_hit(from)
+		return
 	if type == "lapoff":
 		if sitting.lap_with == from:
 			sitting.end_lap()

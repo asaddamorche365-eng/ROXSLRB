@@ -4,7 +4,7 @@ extends RefCounted
 # offsets are blocky units. Timing/ideas follow worker/public/index.html (ACT_MS, actPose, fallMotion).
 # Character forward = +z, arm/leg rotation about x: negative = forward/up, head pitch positive = nods forward.
 
-const MS := {"kiss": 4800.0, "shy": 2400.0, "kick": 1500.0, "fall": 4600.0}
+const MS := {"kiss": 4800.0, "shy": 2400.0, "kick": 1500.0, "fall": 4600.0, "pan": 750.0}
 
 static func duration(type: String) -> float:
 	return float(MS.get(type, 2000.0)) / 1000.0
@@ -93,6 +93,14 @@ static func sample(type: String, t_ms: float) -> Dictionary:
 			arm_r = [_arm(-1.0, -0.9 * swing, 0.0, out + 0.55 * proud), Vector3.ZERO]
 			leg_r = [_q(Vector3.RIGHT, leg), Vector3.ZERO]
 			lift = 0.12 * key(t, [[430, 0.0], [580, 1.0], [800, 0.6], [1000, 0.0]])
+		"pan":
+			# car/pan 1.2: right arm up over the head, then smash down in front; body leans into it
+			var up := key(t, [[0, 0.0], [250, -2.9], [400, -0.45], [520, -0.9], [750, 0.0]])
+			var lean_p := key(t, [[0, 0.0], [250, -0.18], [400, 0.38], [560, 0.2], [750, 0.0]])
+			torso = [_q(Vector3.RIGHT, lean_p), Vector3.ZERO]
+			head = [_q(Vector3.RIGHT, -0.5 * lean_p), Vector3.ZERO]
+			arm_r = [_arm(-1.0, up), Vector3.ZERO]
+			arm_l = [_arm(1.0, -0.3 * lean_p, 0.0, 0.25 * lean_p), Vector3.ZERO]
 		"fall":
 			# hit, a back flip through the air, a bounce, dizzy on the ground, sits up, shakes the head, stands
 			var air := seg(t, 500.0, 1150.0)
