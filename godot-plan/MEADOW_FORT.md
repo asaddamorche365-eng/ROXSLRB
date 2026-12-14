@@ -12,3 +12,9 @@ sitting and everything else must keep working.
 To merge: `git merge origin/godot-meadow-island` on godot-rewrite, then commit with [build].
 Seats: 4 pairs on the courtyard wall (scripts/meadow.gd _seats). Old meadow_tree.* removed.
 Not checked: phone FPS, lap-sit with a second player, driving/dragon around the fort.
+
+## Ekhan theke continue (ja baki)
+Kaj shob commit kora ache; notun kore kichu banate hobe na. godot-rewrite (v0.9.19, day/night) already merged into this branch.
+- [ ] Oak material is UNSHADED (scripts/meadow.gd _tree), so it may glow at night with sky_cycle.gd. Dim it by time of day.
+- [ ] Run again after the day/night merge (stairs, seats, screenshot at night).
+- [ ] Merge into godot-rewrite, commit with [build], phone test (FPS, climb, sit, car near the stairs).
