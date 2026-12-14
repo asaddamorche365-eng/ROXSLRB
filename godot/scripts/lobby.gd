@@ -445,18 +445,24 @@ func _open_settings() -> void:
 		box.add_child(sw)
 
 	var update := _button("Check for updates  (v%s)" % str(ProjectSettings.get_setting("application/config/version", "?")), Color("#2b6f9e"), 30)
-	update.custom_minimum_size = Vector2(0, 60)
+	update.custom_minimum_size = Vector2(0, 54)
 	update.pressed.connect(func(): add_child(UpdatePage.new()))
 	box.add_child(update)
 
 	var out := _button("Log out", Color("#e5243b"), 30)
-	out.custom_minimum_size = Vector2(0, 60)
+	out.custom_minimum_size = Vector2(0, 54)
 	out.pressed.connect(_logout.bind(out))
 	box.add_child(out)
 	var close := _button("Close", Color("#3b4a6b"), 30)
-	close.custom_minimum_size = Vector2(0, 60)
+	close.custom_minimum_size = Vector2(0, 54)
 	close.pressed.connect(_close_settings)
 	box.add_child(close)
+
+	# 13.4: CC-BY 4.0 asks for the author to be named (full list: assets/CREDITS.txt)
+	var credit := _label("Boom Skate Park: \"boom karts skate park\" by amogusstrikesback2 (CC-BY 4.0)", 16)
+	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(credit)
 
 # Solo Play: choose the map (7.1 adds Sky Castle). The choice is remembered.
 func _open_solo_picker() -> void:
