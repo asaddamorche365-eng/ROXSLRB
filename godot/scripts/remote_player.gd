@@ -84,6 +84,7 @@ func apply_state(st: Dictionary) -> void:
 	character.head_yaw = clampf(float(st.get("hy", 0.0)), -1.6, 1.6)
 	var sm := str(st.get("sm", ""))
 	character.set_sit(sm if sm in ["sit", "lap_top", "lap_bottom"] else "")
+	character.flying = bool(st.get("fl", false))   # 16.1
 	var ac := str(st.get("ac", ""))   # 9.4 partner act
 	if ac != character.act_type:
 		if ac == "":
@@ -201,7 +202,9 @@ func _process(delta: float) -> void:
 				roll.update(character.skate_speed, not air)
 	var flat := Vector2(target.x - last_pos.x, target.z - last_pos.z).length() / maxf(delta, 0.0001)
 	last_pos = target
-	if character.emote_id == "":
+	if character.flying:   # 16.1 - fly pose follows the flying speed
+		character.animate(minf(flat / Character.FLY_SPEED, 1.0), true, delta)
+	elif character.emote_id == "":
 		character.animate(minf(flat / SPEED, 1.0), air, delta)
 	else:
 		character.animate(0.0, false, delta)

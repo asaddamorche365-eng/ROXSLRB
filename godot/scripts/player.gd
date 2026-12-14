@@ -16,6 +16,10 @@ const SKATE_ROLL := 0.9       # speed lost per second rolling free
 const SKATE_BRAKE := 9.0      # stick pulled back
 const SKATE_SLOPE := 0.8      # how much of gravity a slope adds
 const OLLIE_SPEED := JUMP_SPEED * 0.9
+# 16.1 - flying (m, s)
+const FLY_SPEED := Character.FLY_SPEED
+const FLY_CLIMB := 8.0        # up / down speed (JUMP button = up, DOWN button = down)
+const FLY_MAX_Y := 160.0      # ceiling
 
 var character: Node3D
 var move := Vector2.ZERO   # x = right, y = forward, length 0..1
@@ -23,6 +27,9 @@ var camera_yaw := 0.0
 var jump_held := false
 var locked := false   # 9.4 - partner act playing (social.gd): no walking / jumping
 var sitting := false  # 9.5 - on a seat or a lap (sitting.gd places me): no physics at all
+var flying := false      # 16.1 - FLY button / F key (toggle_fly); no gravity, stick = move, UP/DOWN = height
+var down_held := false   # 16.1 - DOWN button / Shift while flying
+var _fly_grace := 0.0
 var skate_speed := 0.0   # 12.2 - along my facing; negative = rolling backwards (down a ramp)
 var board_mode := 0      # 12.4 - skateboard for net_sync: 0 none, 1 carried, 2 riding (skateboard.gd sets it)
 var board_color := 0     # 12.4 - index in Skateboard.COLORS
@@ -44,7 +51,28 @@ func _ready() -> void:
 	character.look = Character.saved_look(user.get("avatar"))
 	character.set_skin(Character.saved_skin(str(Save.get_value("skin", ""))))
 
+# 16.1 - FLY button / F key. Returns the new state; refuses while sitting, skating, on the dragon or in an act.
+func toggle_fly() -> bool:
+	if flying:
+		_stop_fly()
+		return false
+	if sitting or locked or character.skating or character.seated:
+		return false
+	flying = true
+	character.flying = true
+	velocity.y = JUMP_SPEED   # lift off
+	_fly_grace = 0.5
+	Fx.play("jump")
+	Fx.buzz(20)
+	return true
+
+func _stop_fly() -> void:
+	flying = false
+	character.flying = false
+
 func _physics_process(delta: float) -> void:
+	if flying and (sitting or locked or character.skating or character.seated):
+		_stop_fly()
 	if sitting:
 		velocity = Vector3.ZERO
 		character.animate(0.0, false, delta)
@@ -56,6 +84,9 @@ func _physics_process(delta: float) -> void:
 	var direction := (forward * stick.y + right * stick.x).limit_length(1.0)
 	if character.skating:
 		_skate(direction, jumping, delta)
+		return
+	if flying:
+		_fly(direction, jumping, delta)
 		return
 	floor_snap_length = 0.1
 	velocity.x = direction.x * SPEED
@@ -75,6 +106,29 @@ func _physics_process(delta: float) -> void:
 		character.stop_emote()
 	var speed := Vector2(get_real_velocity().x, get_real_velocity().z).length() / SPEED
 	character.animate(minf(speed, 1.0), not is_on_floor(), delta)
+
+# 16.1 - free flight: the stick moves (camera-relative), JUMP/UP climbs, DOWN descends, no stick = hover.
+# Touching the ground (when not climbing) lands.
+func _fly(direction: Vector3, up: bool, delta: float) -> void:
+	floor_snap_length = 0.0
+	var target := direction * FLY_SPEED
+	var blend := 1.0 - exp(-delta * 5.0)
+	velocity.x = lerpf(velocity.x, target.x, blend)
+	velocity.z = lerpf(velocity.z, target.z, blend)
+	var climb := (FLY_CLIMB if up else 0.0) - (FLY_CLIMB if down_held else 0.0)
+	velocity.y = lerpf(velocity.y, climb, 1.0 - exp(-delta * 6.0))
+	if position.y >= FLY_MAX_Y and velocity.y > 0.0:
+		velocity.y = 0.0
+	if direction.length() > 0.1:
+		character.rotation.y = lerp_angle(character.rotation.y, atan2(direction.x, direction.z), minf(1.0, delta * TURN_RATE))
+	_fly_grace = maxf(0.0, _fly_grace - delta)
+	move_and_slide()
+	if is_on_floor() and _fly_grace <= 0.0 and not up:
+		_stop_fly()   # touched down
+		_air = 0.0
+		return
+	var real := get_real_velocity()
+	character.animate(minf(Vector2(real.x, real.z).length() / FLY_SPEED, 1.0), true, delta)
 
 # 12.2 - the stick steers and pushes, pulling it back brakes, slopes speed up / slow down, jump = ollie.
 func _skate(direction: Vector3, jumping: bool, delta: float) -> void:

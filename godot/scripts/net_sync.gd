@@ -55,6 +55,7 @@ func _physics_process(delta: float) -> void:
 		"st": ch.sit_stool,
 		"hy": snappedf(ch.head_yaw, 0.01),
 		"em": ch.emote_id,
+		"fl": ch.flying,   # 16.1 flying (superman pose + lean)
 		"ac": ch.act_type,   # 9.4 partner act (kiss/shy/kick/fall), so the others play the same pose
 	}
 	if player.board_mode > 0:   # 12.4 skateboard: 1 carried, 2 riding (+ speed, push, deck pitch)

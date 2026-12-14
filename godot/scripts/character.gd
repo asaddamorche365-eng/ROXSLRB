@@ -21,6 +21,9 @@ var pose := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 var walk_phase := 0.0
 var clock := 0.0
 var emote_id := ""
+const FLY_SPEED := 12.0   # 16.1 - m/s at full stick while flying (walking is 5.5); player.gd + remote_player.gd
+const FLY_HIPS := 0.95    # the body leans around the hips while flying
+var flying := false: set = set_flying   # 16.1 - flying (superman pose, leans into the speed); synced as state field "fl"
 var seated := false   # 7.4 - sitting astride the dragon
 var skating := false: set = _set_skating   # 12.1 - standing on a skateboard (pose = 12.3, _play_skate)
 var skate_speed := 0.0   # 12.3 - set by player.gd while skating: m/s along my facing (negative = rolling back)
@@ -103,7 +106,16 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	if skating and not seated:
 		_play_skate(delta, airborne)
 		return
-	if seated:
+	var lean := 0.0
+	if flying and not seated:
+		# 16.1 - hovering: arms loose, legs dangle; flying fast: arms stretched ahead, legs trail, body leans forward
+		var k := clampf(speed, 0.0, 1.0)
+		var flutter := sin(clock * 9.0) * 0.12 * k
+		want = {"arm_l": lerpf(-0.45 + sin(clock * 1.7) * 0.15, -2.9, k), "arm_r": lerpf(-0.45 - sin(clock * 1.7) * 0.15, -2.9, k),
+			"leg_l": lerpf(0.2 + sin(clock * 1.5) * 0.08, 0.35 + flutter, k), "leg_r": lerpf(0.2 - sin(clock * 1.5) * 0.08, 0.35 - flutter, k)}
+		lean = 1.1 * k
+		bob = sin(clock * 2.2) * 0.05
+	elif seated:
 		want = {"arm_l": -1.05, "arm_r": -1.05, "leg_l": -1.15, "leg_r": -1.15}
 	elif airborne:
 		want = {"arm_l": -2.5, "arm_r": -2.5, "leg_l": 0.3, "leg_r": -0.3}
@@ -120,6 +132,9 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 	for key in pose:
 		pose[key] = lerpf(pose[key], want[key], blend)
 	model.rotation.x = lerpf(model.rotation.x, 0.1 if speed > 0.7 and not airborne else 0.0, blend)
+	if flying and not seated:   # tilt the whole character around the hips (node rotation, so the yaw stays)
+		rotation.x = lerpf(rotation.x, lean, 1.0 - exp(-delta * 7.0))
+		position = Vector3(0, FLY_HIPS, 0) - basis * Vector3(0, FLY_HIPS, 0)
 	if skin_id == "default":
 		for pair in [["ArmL", "arm_l"], ["ArmR", "arm_r"], ["LegL", "leg_l"], ["LegR", "leg_r"]]:
 			(model.get_node(pair[0]) as Node3D).rotation.x = pose[pair[1]]
@@ -211,8 +226,18 @@ func _play_skate(delta: float, airborne: bool) -> void:
 	model.transform = Transform3D(pitch * inner * _sk_base.basis, pitch * at)
 
 # Step 5.3 - emotes. animate() plays them; moving or jumping stops them (player.gd).
+func set_flying(on: bool) -> void:
+	if on == flying:
+		return
+	flying = on
+	if on:
+		stop_emote()
+	elif act_type == "":   # back to standing: no lean
+		rotation.x = 0.0
+		position = Vector3.ZERO
+
 func start_emote(id: String) -> void:
-	if not Emotes.has(id) or act_type != "" or sit_mode != "":
+	if not Emotes.has(id) or act_type != "" or sit_mode != "" or flying:
 		return
 	stop_emote()
 	emote_id = id

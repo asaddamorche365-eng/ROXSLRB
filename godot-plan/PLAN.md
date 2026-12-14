@@ -102,3 +102,6 @@ Files: godot/maps/boom_park/ (glb 15 MB + boom_park.gd + notes), tools/convert_b
 
 ## Step 15 - open world clean-up (user request)
 - [x] 15.1 Create Map shows only "OPEN WORLD"; the cartoon Downtown city and the small Suburban houses are removed; all cartoon trees (world scatter, Sakura, Couple Park, Campgrounds) replaced by the textured swaying trees (trees.glb), many of them as MultiMeshes
+
+## Step 16 - Fly (user request)
+- [x] 16.1 Fly mode: Fly/Land button (top right, left of Emote) + F key; stick moves (12 m/s), UP (JUMP) climbs, DOWN descends, no stick = hover, touching the ground lands; superman pose that leans into the speed; others see it (state field "fl")

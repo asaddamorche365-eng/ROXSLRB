@@ -107,7 +107,7 @@ func _process(delta: float) -> void:
 	if _scan <= 0.0:
 		_scan = 0.2
 		near_id = ""
-		if Live.connected and act.is_empty() and not player.character.seated:
+		if Live.connected and act.is_empty() and not player.character.seated and not player.flying:
 			near_id = sitting.mate() if sitting.sitting() else _nearest()
 		free_seat = sitting.nearest_free() if act.is_empty() else -1
 	_face_mate(delta)

@@ -21,6 +21,7 @@ var fps: Label
 var players_label: Label   # 8.3: players in the live map
 var bubble: Label3D
 var map_menu: Control
+var fly_button: Button
 var net_sync: Node
 
 func _ready() -> void:
@@ -62,6 +63,20 @@ func _ready() -> void:
 	ui.add_child(emotes)
 	emotes.picked.connect(player.character.start_emote)
 	emotes.stopped.connect(player.character.stop_emote)
+	# 16.1 - FLY button (left of Emote) and F key
+	fly_button = Button.new()
+	fly_button.text = "Fly"
+	fly_button.focus_mode = Control.FOCUS_NONE
+	fly_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	fly_button.offset_left = -334
+	fly_button.offset_right = -184
+	fly_button.offset_top = 24
+	fly_button.offset_bottom = 92
+	fly_button.add_theme_font_size_override("font_size", 28)
+	_style_fly(false)
+	fly_button.pressed.connect(_toggle_fly)
+	ui.add_child(fly_button)
+	controls.fly_key.connect(_toggle_fly)
 	map_menu = MapMenu.new()
 	ui.add_child(map_menu)
 	map_menu.exit_requested.connect(func(): Loader.go("res://scenes/lobby.tscn"))
@@ -83,6 +98,28 @@ func _ready() -> void:
 	players_label.add_theme_font_size_override("font_size", 22)
 	players_label.visible = false
 	ui.add_child(players_label)
+
+# 16.1 - fly on / off
+func _toggle_fly() -> void:
+	if get_tree().paused:
+		return
+	player.toggle_fly()
+	controls.flying = player.flying
+	_style_fly(player.flying)
+
+func _style_fly(on: bool) -> void:
+	fly_button.text = "Land" if on else "Fly"
+	var c := Color("#e8930c") if on else Color("#2b6f9e")
+	for st in ["normal", "hover"]:
+		fly_button.add_theme_stylebox_override(st, _fly_box(c))
+	fly_button.add_theme_stylebox_override("pressed", _fly_box(c.darkened(0.25)))
+
+func _fly_box(c: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(18)
+	s.set_content_margin_all(8)
+	return s
 
 # 9.4 - a chat line from another player: log + speech bubble over their head
 func _on_live_chat(id: String, who: String, text: String) -> void:
@@ -109,6 +146,10 @@ func _process(_delta: float) -> void:
 func _physics_process(_delta: float) -> void:
 	player.move = controls.move
 	player.jump_held = controls.jump
+	player.down_held = controls.down
+	if controls.flying != player.flying:   # also when the player lands / is stopped by a seat, board, act
+		controls.flying = player.flying
+		_style_fly(player.flying)
 	player.camera_yaw = camera.yaw
 	if player.position.y < -10.0:
 		player.position = spawn
