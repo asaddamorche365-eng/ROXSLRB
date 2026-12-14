@@ -6,6 +6,8 @@ signal chat_sent(text: String)
 signal exit_requested
 signal teleport_requested(id: String)
 signal paused_changed(paused: bool)
+signal test_bot_toggled(on: bool)   # 17.1
+signal test_bot_ask               # 17.1
 
 const Maps := preload("res://scripts/maps.gd")
 const MAX_LINES := 5
@@ -13,6 +15,11 @@ const MAX_LEN := 200
 const SHOW_SECONDS := 10.0
 
 var _menu_panel: PanelContainer
+var _menu_col: VBoxContainer
+var _exit_button: Button
+var _bot_on := false
+var _bot_button: Button
+var _bot_ask_button: Button
 var _travel_panel: PanelContainer   # 11.3
 var _chat_bar: HBoxContainer
 var _input: LineEdit
@@ -70,6 +77,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	_menu_panel.add_child(col)
+	_menu_col = col
 	var title := Label.new()
 	title.text = "Paused"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -85,10 +93,32 @@ func _ready() -> void:
 	col.add_child(travel)
 	_build_travel()
 	var exit := _button("Exit to lobby", Color("#e5243b"), Vector2(0, 76))
+	_exit_button = exit
 	exit.pressed.connect(func():
 		_set_menu(false)
 		exit_requested.emit())
 	col.add_child(exit)
+
+# 17.1 - Solo Play only: "Test character" adds a fake second player (scripts/test_bot.gd)
+func add_test_buttons() -> void:
+	_bot_button = _button("Test character: Off", Color("#0e7490"), Vector2(0, 76))
+	_bot_button.pressed.connect(func():
+		_bot_on = not _bot_on
+		_bot_button.text = "Test character: " + ("On" if _bot_on else "Off")
+		_bot_ask_button.visible = _bot_on
+		test_bot_toggled.emit(_bot_on)
+		_set_menu(false))
+	_menu_col.add_child(_bot_button)
+	_menu_col.move_child(_bot_button, _exit_button.get_index())
+	_bot_ask_button = _button("Test character asks me", Color("#c2410c"), Vector2(0, 76))
+	_bot_ask_button.visible = false
+	_bot_ask_button.pressed.connect(func():
+		test_bot_ask.emit()
+		_set_menu(false))
+	_menu_col.add_child(_bot_ask_button)
+	_menu_col.move_child(_bot_ask_button, _exit_button.get_index())
+	_menu_panel.offset_top = -300
+	_menu_panel.offset_bottom = 300
 
 # 11.3 - one button per map
 func _build_travel() -> void:

@@ -105,3 +105,6 @@ Files: godot/maps/boom_park/ (glb 15 MB + boom_park.gd + notes), tools/convert_b
 
 ## Step 16 - Fly (user request)
 - [x] 16.1 Fly mode: Fly/Land button (top right, left of Emote) + F key; stick moves (12 m/s), UP (JUMP) climbs, DOWN descends, no stick = hover, touching the ground lands; superman pose that leans into the speed; others see it (state field "fl")
+
+## Step 17 - Test character (user request)
+- [x] 17.1 Solo Play: Menu > "Test character" adds a fake second player (follows me, flies when I fly, answers kiss requests yes/shy/kick, asks me when told to, answers chat) so partner acts, chat and fly pose can be tested on one phone [build]

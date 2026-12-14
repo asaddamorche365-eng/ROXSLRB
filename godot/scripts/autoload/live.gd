@@ -13,6 +13,9 @@ signal state_received(id: String, st: Dictionary)
 signal event_received(ev: Dictionary)          # ev has "from" = sender id
 signal chat_received(id: String, name: String, text: String)
 signal closed(code: int, reason: String)
+# 17.1 test character: in loopback nothing goes to a server, what I send goes to scripts/test_bot.gd
+signal bot_event(to_id: String, ev: Dictionary)
+signal bot_chat(text: String)
 
 const STATE_INTERVAL := 1.0 / 15.0
 const PING_EVERY := 20.0
@@ -24,6 +27,7 @@ var room_info: Dictionary = {}   # {id,name,zone,max,visibility,...} from the jo
 var my_id := ""
 var max_players := 0
 var players: Dictionary = {}  # id -> name (everyone in the map except me)
+var loopback := false        # 17.1 - Solo Play with the test character (fake player "bot")
 var connected := false       # true after "welcome"
 
 var _ws: WebSocketPeer
@@ -70,7 +74,29 @@ func connect_with_ticket(id: String, ticket: String) -> Dictionary:
 	set_process(true)
 	return {"ok": true, "error": ""}
 
+# 17.1 - pretend to be in a 2-player map with a fake player "bot"
+func start_loopback() -> void:
+	leave()
+	loopback = true
+	my_id = "me"
+	max_players = 2
+	players = {"bot": "Test Bot"}
+	connected = true
+	welcomed.emit(my_id, [])
+
+func stop_loopback() -> void:
+	if not loopback:
+		return
+	loopback = false
+	connected = false
+	my_id = ""
+	max_players = 0
+	players.clear()
+	player_left.emit("bot")
+
 func leave() -> void:
+	if loopback:
+		stop_loopback()
 	var was_active := _ws != null
 	if _ws:
 		_ws.close(1000, "bye")
@@ -156,7 +182,7 @@ func _send(msg: Dictionary) -> bool:
 
 # My state (position, rotation, animation, skin...). Call as often as you like; it is limited to 15/s.
 func send_state(st: Dictionary) -> bool:
-	if not connected or _since_state < STATE_INTERVAL:
+	if loopback or not connected or _since_state < STATE_INTERVAL:
 		return false
 	if not _send({"t": "s", "st": st}):
 		return false
@@ -164,6 +190,9 @@ func send_state(st: Dictionary) -> bool:
 	return true
 
 func send_event(to_id: String, ev: Dictionary) -> void:
+	if loopback:
+		bot_event.emit(to_id, ev)
+		return
 	if connected:
 		_send({"t": "e", "to": to_id, "ev": ev})
 
@@ -172,4 +201,7 @@ func send_chat(text: String) -> bool:
 	if not connected or text.strip_edges() == "" or now - _last_chat < 0.75:
 		return false
 	_last_chat = now
+	if loopback:
+		bot_chat.emit(text)
+		return true
 	return _send({"t": "c", "text": text.substr(0, 200)})

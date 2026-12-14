@@ -9,6 +9,7 @@ const Graphics := preload("res://scripts/graphics.gd")
 const MapMenu := preload("res://ui/map_menu.gd")
 const NetSync := preload("res://scripts/net_sync.gd")
 const Social := preload("res://scripts/social.gd")
+const TestBot := preload("res://scripts/test_bot.gd")
 const Sitting := preload("res://scripts/sitting.gd")
 const SIZE := 60.0
 
@@ -22,6 +23,7 @@ var players_label: Label   # 8.3: players in the live map
 var bubble: Label3D
 var map_menu: Control
 var fly_button: Button
+var test_bot: Node   # 17.1
 var net_sync: Node
 
 func _ready() -> void:
@@ -79,6 +81,12 @@ func _ready() -> void:
 	controls.fly_key.connect(_toggle_fly)
 	map_menu = MapMenu.new()
 	ui.add_child(map_menu)
+	if not Live.is_active():   # 17.1 Solo Play: a fake second player to test kiss / chat / fly
+		map_menu.add_test_buttons()
+		map_menu.test_bot_toggled.connect(_on_test_bot)
+		map_menu.test_bot_ask.connect(func():
+			if test_bot and is_instance_valid(test_bot):
+				test_bot.ask_me())
 	map_menu.exit_requested.connect(func(): Loader.go("res://scenes/lobby.tscn"))
 	map_menu.paused_changed.connect(func(open: bool):
 		if open:
@@ -98,6 +106,16 @@ func _ready() -> void:
 	players_label.add_theme_font_size_override("font_size", 22)
 	players_label.visible = false
 	ui.add_child(players_label)
+
+# 17.1 - Menu > Test character
+func _on_test_bot(on: bool) -> void:
+	if on:
+		test_bot = TestBot.new()
+		test_bot.player = player
+		add_child(test_bot)
+	elif test_bot and is_instance_valid(test_bot):
+		test_bot.queue_free()
+		test_bot = null
 
 # 16.1 - fly on / off
 func _toggle_fly() -> void:
