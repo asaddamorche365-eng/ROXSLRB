@@ -113,7 +113,7 @@ Files: godot/maps/boom_park/ (glb 15 MB + boom_park.gd + notes), tools/convert_b
 ## Step 14 - Fixed grass + big tree leaves (user spec 14 Dec; port of the web commits afc0628 43a6bb4 69c7b49 06d962f 3f1d413 with the user's own rules)
 Rules from the user: grass never moves with the character (fixed in the world); NO range that grows with the character's height (it makes the screen stutter going up/down); big and small grass are permanent, fixed, shown together; big grass is visible up to 210 m (fixed). Big tree: leaves like the small trees' leaves in 3 colours (pink / yellow / green); wind moves the leaves only, never the whole tree.
 - [x] 14.1 Near grass (big + small) = world-fixed prebuilt blocks instead of the follow-patch (grass.gd); far grass fades out at 210 m (grass_far.gd)
-- [ ] 14.2 Big oak: leaves in green / pink / yellow patches (like the small trees), height shading, nicer leaf look
-- [ ] 14.3 Big oak: wind moves the leaves only (shader), trunk and crown stay still
+- [x] 14.2 Big oak: leaves in green / pink / yellow patches (like the small trees), height shading, nicer leaf look
+- [x] 14.3 Big oak: wind moves the leaves only (shader), trunk and crown stay still
 - [ ] 14.4 Test (Xvfb screenshots, up high and low), [build], phone test
 

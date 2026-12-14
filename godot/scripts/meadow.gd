@@ -17,11 +17,12 @@ const SEAT_TOP := 1.57
 const Sitting := preload("res://scripts/sitting.gd")
 const Grass := preload("res://scripts/grass.gd")
 const Foliage := preload("res://scripts/foliage.gd")
+const OakLeaves := preload("res://scripts/oak_leaves.gd")
 const Roads := preload("res://scripts/roads.gd")
 const SPAWN := Vector3(6.0, 0, 15.0)   # in front of the stairs
 
 var flies: Array = []
-var oak_mat: StandardMaterial3D
+var oak_mat: ShaderMaterial
 var bark_mat: StandardMaterial3D
 var clock := 0.0
 var song: AudioStreamPlayer
@@ -143,12 +144,8 @@ func _tree() -> void:
 	tree.position = _place(PLANTER) - OAK_MIDDLE * OAK_SCALE + Vector3(0, OAK_LIFT, 0)
 	add_child(tree)
 	_trunk(_place(PLANTER))
-	oak_mat = StandardMaterial3D.new()   # the scan already has its light and shade baked in
+	oak_mat = OakLeaves.material()   # 14.2: green / pink / yellow leaf patches, 14.3: only the leaves move in the wind
 	var mat := oak_mat
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for m in tree.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).material_override = mat
 	Foliage.leaf_fall(self, Vector3(PLANTER.x, 0, PLANTER.z) * FORT_S, 6.0, 8.0, "green")   # 9.7
@@ -220,7 +217,7 @@ func _tree_light() -> void:
 	if sky == null or oak_mat == null:
 		return
 	var day := smoothstep(-0.28, 0.38, float(sky.elevation))
-	oak_mat.albedo_color = Color(0.2, 0.25, 0.4).lerp(Color.WHITE, day)
+	oak_mat.set_shader_parameter("day_tint", Color(0.2, 0.25, 0.4).lerp(Color.WHITE, day))
 
 # stone seats: pairs on the low wall round the courtyard, facing the middle
 func _seats() -> void:
