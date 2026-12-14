@@ -18,6 +18,7 @@ const Roads := preload("res://scripts/roads.gd")
 const SPAWN := Vector3(6.0, 0, 15.0)   # in front of the stairs
 
 var flies: Array = []
+var oak_mat: StandardMaterial3D
 var clock := 0.0
 var song: AudioStreamPlayer
 var song_volume := 0.0
@@ -39,6 +40,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	clock += delta
 	_tree_song(delta)
+	_tree_light()
 	for f in flies:
 		var node: Node3D = f["node"]
 		var a: float = f["phase"] + clock * f["speed"]
@@ -135,7 +137,8 @@ func _tree() -> void:
 	var tree := (load("res://assets/models/oak_tree.glb") as PackedScene).instantiate() as Node3D
 	tree.position = _place(PLANTER)
 	add_child(tree)
-	var mat := StandardMaterial3D.new()   # the scan already has its light and shade baked in
+	oak_mat = StandardMaterial3D.new()   # the scan already has its light and shade baked in
+	var mat := oak_mat
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
@@ -143,6 +146,15 @@ func _tree() -> void:
 	for m in tree.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).material_override = mat
 	Foliage.leaf_fall(self, Vector3(PLANTER.x, 0, PLANTER.z) * FORT_S, 6.0, 8.0, "green")   # 9.7
+
+# the oak is unshaded, so it follows the day / night sky by hand
+func _tree_light() -> void:
+	var world := get_parent()
+	var sky = world.get("sky_cycle") if world else null
+	if sky == null or oak_mat == null:
+		return
+	var day := smoothstep(-0.28, 0.38, float(sky.elevation))
+	oak_mat.albedo_color = Color(0.2, 0.25, 0.4).lerp(Color.WHITE, day)
 
 # stone seats: pairs on the low wall round the courtyard, facing the middle
 func _seats() -> void:
