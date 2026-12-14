@@ -1,12 +1,13 @@
 extends Node
-# Soft wind in the grass (user request). NOT always on: long quiet stretches, then now and then a
-# gentle gust that fades in, stays a little and fades out. Only on grass (Landscape.is_grass), and it
-# fades away when I walk off it. Very low volume; change WIND_DB to adjust.
+# Soft wind in the grass (user request): a quiet bed that stays under the music while I am on grass
+# or in the Meadow, plus a gentle gust now and then. Off the grass it drops to half. Change BED_DB /
+# GUST_DB to adjust.
 
 const SOUND := "res://assets/sounds/wind_grass.ogg"
-const WIND_DB := -16.0           # gain at the top of a gust (the clip itself is already quiet)
-const QUIET_MIN := 30.0          # seconds of silence between gusts
-const QUIET_MAX := 90.0
+const BED_DB := -12.0            # always-there level (the tree song is about 11 dB louder)
+const GUST_DB := -6.0            # level at the top of a gust
+const QUIET_MIN := 8.0           # seconds between gusts
+const QUIET_MAX := 25.0
 const GUST_MIN := 9.0            # length of one gust
 const GUST_MAX := 18.0
 
@@ -14,7 +15,7 @@ var player: Node3D
 var _voice: AudioStreamPlayer
 var _land: Node
 var _rng := RandomNumberGenerator.new()
-var _wait := 0.0                 # silence left before the next gust
+var _wait := 0.0                 # time left before the next gust
 var _gust := 0.0                 # gust length (0 = none running)
 var _age := 0.0
 var _grass := 0.0                # 0..1, smooth "I am on grass"
@@ -31,32 +32,32 @@ func _ready() -> void:
 	_voice.stream = s
 	_voice.volume_db = -80.0
 	add_child(_voice)
-	_wait = _rng.randf_range(4.0, 14.0)   # the first gust comes soon after you start
+	_wait = _rng.randf_range(4.0, 10.0)   # the first gust comes soon after you start
 
 func _on_grass() -> bool:
 	if player == null:
 		return false
 	if _land == null or not is_instance_valid(_land):
 		_land = get_tree().get_first_node_in_group("landscape")
-	return _land != null and _land.is_grass(Vector2(player.global_position.x, player.global_position.z))
+	var at := Vector2(player.global_position.x, player.global_position.z)
+	return at.length() < 36.0 or (_land != null and _land.is_grass(at))
 
 func _process(delta: float) -> void:
 	_grass = move_toward(_grass, 1.0 if _on_grass() else 0.0, delta / 2.5)
+	var env := 0.0
 	if _gust <= 0.0:
-		if _grass > 0.5:
-			_wait -= delta   # only count the silence down while standing on grass
-		if _wait <= 0.0 and _grass > 0.5:
+		_wait -= delta
+		if _wait <= 0.0:
 			_gust = _rng.randf_range(GUST_MIN, GUST_MAX)
 			_age = 0.0
-			_voice.volume_db = -80.0
-			_voice.play(_rng.randf() * maxf(0.0, _voice.stream.get_length() - 0.1))
-		return
-	_age += delta
-	if _age >= _gust:
-		_gust = 0.0
-		_wait = _rng.randf_range(QUIET_MIN, QUIET_MAX)
-		_voice.stop()
-		return
-	var u := _age / _gust
-	var env := pow(sin(PI * u), 2.0)   # in, hold a little, out
-	_voice.volume_db = linear_to_db(maxf(env * _grass, 0.0001)) + WIND_DB
+	else:
+		_age += delta
+		if _age >= _gust:
+			_gust = 0.0
+			_wait = _rng.randf_range(QUIET_MIN, QUIET_MAX)
+		else:
+			env = pow(sin(PI * _age / _gust), 2.0)   # in, hold a little, out
+	var level := lerpf(db_to_linear(BED_DB), db_to_linear(GUST_DB), env) * lerpf(0.5, 1.0, _grass)
+	_voice.volume_db = linear_to_db(level)
+	if player != null and not _voice.playing:
+		_voice.play()

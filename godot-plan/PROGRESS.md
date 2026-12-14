@@ -109,3 +109,4 @@ Current: STEP 7 COMPLETE (7.4 done). Step 8 COMPLETE. STEP 9 COMPLETE (9.5 done)
 - Build 0.9.19 requested by user: all maps always loaded + day/night sky, clouds, cloud/sun shadows (version bumped 0.9.18 -> 0.9.19, commit has [build]). Read ci-logs export.log (grep "SCRIPT ERROR") before saying it works; check FPS on a phone (SUN_SHADOWS in sky_cycle.gd, all 12 maps loaded at once).
 
 - 0.9.20: Meadow old tree replaced by the stone fort + big oak (see godot-plan/MEADOW_FORT.md). Phone test pending.
+- No build yet (user request): oak centred over the planter with a trunk (the crown middle in oak_tree.glb is at (-4.1,-7), not the origin), up to 30 more trees around the fort (15 on low graphics), wind bed on grass/Meadow under the music + gusts every 8-25 s, Meadow lawn now counts as grass. PC screenshots OK; sound level and FPS need a phone test.

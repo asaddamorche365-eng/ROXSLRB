@@ -9,6 +9,9 @@ const FORT_S := 2.4             # model units -> metres
 const FORT_BASE := 0.15         # model height that sits on the ground
 const FORT_R := 13.6            # keep flowers and grass tufts outside this (m)
 const PLANTER := Vector3(-2.43, 2.2, -2.44)   # soil of the round planter (model units)
+const OAK_MIDDLE := Vector3(-4.1, 0, -7.0)   # middle of the crown inside oak_tree.glb (it is NOT at the origin)
+const OAK_SCALE := 0.85
+const OAK_LIFT := 2.6           # crown bottom above the planter soil (m), so it clears heads on the rim
 const SEAT_R := 2.5             # courtyard wall: radius and top (model units)
 const SEAT_TOP := 1.57
 const Sitting := preload("res://scripts/sitting.gd")
@@ -19,6 +22,7 @@ const SPAWN := Vector3(6.0, 0, 15.0)   # in front of the stairs
 
 var flies: Array = []
 var oak_mat: StandardMaterial3D
+var bark_mat: StandardMaterial3D
 var clock := 0.0
 var song: AudioStreamPlayer
 var song_volume := 0.0
@@ -135,8 +139,10 @@ func _fort() -> void:
 
 func _tree() -> void:
 	var tree := (load("res://assets/models/oak_tree.glb") as PackedScene).instantiate() as Node3D
-	tree.position = _place(PLANTER)
+	tree.scale = Vector3.ONE * OAK_SCALE
+	tree.position = _place(PLANTER) - OAK_MIDDLE * OAK_SCALE + Vector3(0, OAK_LIFT, 0)
 	add_child(tree)
+	_trunk(_place(PLANTER))
 	oak_mat = StandardMaterial3D.new()   # the scan already has its light and shade baked in
 	var mat := oak_mat
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -146,6 +152,66 @@ func _tree() -> void:
 	for m in tree.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).material_override = mat
 	Foliage.leaf_fall(self, Vector3(PLANTER.x, 0, PLANTER.z) * FORT_S, 6.0, 8.0, "green")   # 9.7
+
+# the scan has no usable trunk, so the lifted crown gets one that stands in the middle of the planter
+func _trunk(foot: Vector3) -> void:
+	bark_mat = _material(Color("#4a3525"))
+	_limb(foot + Vector3(0, -0.2, 0), foot + Vector3(0, 6.0, 0), 0.75, 0.45)
+	for i in 5:
+		var a := TAU * i / 5.0 + 0.4
+		var from := foot + Vector3(0, 3.2 + 0.45 * i, 0)
+		_limb(from, from + Vector3(cos(a) * 3.2, 3.0, sin(a) * 3.2), 0.28, 0.08)
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.75
+	shape.height = 6.0
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.position = foot + Vector3(0, 3.0, 0)
+	var body := StaticBody3D.new()
+	body.add_child(collider)
+	add_child(body)
+
+func _limb(from: Vector3, to: Vector3, r0: float, r1: float) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = r0
+	mesh.top_radius = r1
+	mesh.height = from.distance_to(to)
+	mesh.radial_segments = 8
+	mesh.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = bark_mat
+	mi.transform = Transform3D(Basis(Quaternion(Vector3.UP, (to - from).normalized())), (from + to) / 2.0)
+	add_child(mi)
+
+# more trees all round the fort, in two rings; the way to the stairs, the car and the paths stay open
+func _grove(low: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var entries := []
+	var body := StaticBody3D.new()
+	add_child(body)
+	for ring in [[18.5, 12], [25.0, 18]]:
+		var count: int = int(ring[1]) / (2 if low else 1)
+		for i in count:
+			var a := TAU * (i + 0.5) / count + rng.randf_range(-0.12, 0.12)
+			var r: float = float(ring[0]) + rng.randf_range(-1.5, 1.5)
+			var at := Vector3(sin(a) * r, 0, cos(a) * r)
+			var height := rng.randf_range(5.0, 8.0)
+			var yaw := rng.randf() * TAU
+			var flat := Vector2(at.x, at.z)
+			if Roads.on_road(flat, 2.0) or flat.distance_to(Vector2(SPAWN.x, SPAWN.z)) < 7.0 \
+					or flat.distance_to(Vector2(11.5, 11.0)) < 5.0 or (at.z > 8.0 and absf(at.x - 4.0) < 5.0):
+				continue
+			entries.append([at, height, ["green", "green", "autumn", "green", "pink"][i % 5], yaw, i])
+			var shape := CylinderShape3D.new()
+			shape.radius = 0.4
+			shape.height = 4.0
+			var c := CollisionShape3D.new()
+			c.shape = shape
+			c.position = at + Vector3(0, 2.0, 0)
+			body.add_child(c)
+	Foliage.add_forest(self, global_position, entries.map(func(e): return [e[0] + global_position, e[1], e[2], e[3], e[4]]), 120.0)
 
 # the oak is unshaded, so it follows the day / night sky by hand
 func _tree_light() -> void:
@@ -208,6 +274,7 @@ func _plants() -> void:
 		c.position = at + Vector3(0, 2.0, 0)
 		body.add_child(c)
 		add_child(body)
+	_grove(low)
 	# flower stems + heads
 	var stems := MultiMesh.new()
 	stems.transform_format = MultiMesh.TRANSFORM_3D

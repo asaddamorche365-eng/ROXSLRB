@@ -189,6 +189,9 @@ func is_grass(p: Vector2) -> bool:
 	for r: Rect2 in OWN_LAWNS:
 		if r.has_point(p):
 			return true
+	# the Meadow draws its own grass (round the stone fort), so the world mask is black there
+	if p.length() > 13.6 and p.length() < 36.0 and not Roads.on_road(p, 0.0):
+		return true
 	if _mask == null or not _mask_rect.has_point(p):
 		return false
 	var q := (p - _mask_rect.position).floor()
