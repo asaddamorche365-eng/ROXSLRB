@@ -8,6 +8,7 @@ const Zone := preload("res://scripts/zone.gd")
 const Grass := preload("res://scripts/grass.gd")
 const Foliage := preload("res://scripts/foliage.gd")
 const Graphics := preload("res://scripts/graphics.gd")
+const FarGrass := preload("res://scripts/grass_far.gd")
 const HALF_WATER := 6.0
 const BRIDGES := [-90.0, -8.9, 100.0]
 # the older maps draw their own lawns (world rects), no second layer there
@@ -183,6 +184,12 @@ func _grass(g: Rect2) -> void:
 		add_child(grass)
 		grass.set("world", world)
 		grass.call("setup", g, tex, small)
+	FarGrass.build(self, g, img, 4242)   # whole-world grass on all the empty ground, built once
+
+func _process(_delta: float) -> void:
+	var pl := world.get("player") as Node3D if world else null
+	if pl:
+		FarGrass.set_hole(pl.global_position)
 
 # Footsteps: is this spot (world x, z) grass? The world grass mask plus the older maps' own lawns.
 func is_grass(p: Vector2) -> bool:

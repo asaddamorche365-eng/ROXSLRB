@@ -8,6 +8,7 @@ const Graphics := preload("res://scripts/graphics.gd")
 const UNIT := 1.8 / 5.25
 const MASK := 256
 const Roads := preload("res://scripts/roads.gd")
+const FarGrass := preload("res://scripts/grass_far.gd")
 
 const SHADER := """
 shader_type spatial;
@@ -96,6 +97,7 @@ static func add(map: Node3D, area: Rect2, allowed: Callable) -> void:
 		var g: MultiMeshInstance3D = load("res://scripts/grass.gd").new()
 		map.add_child(g)
 		g.call("setup", area, tex, small)
+	FarGrass.build(map, area, img, int(area.position.x * 31.0 + area.position.y * 17.0 + area.size.x))   # whole-lawn grass, built once
 
 func setup(area: Rect2, tex: Texture2D, small: bool) -> void:
 	lawn = area
