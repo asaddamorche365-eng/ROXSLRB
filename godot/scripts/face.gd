@@ -33,6 +33,11 @@ const EMOTE_MOOD := {
 # partner act -> mood
 const ACT_MOOD := {"kiss": "kiss", "shy": "shy", "kick": "angry", "fall": "dizzy"}
 
+# Classic head: simple texture swap (assets/avatar/faces). Moods not listed keep the normal face.
+const CLASSIC_FACE := {"happy": "happy", "calm": "happy", "shy": "shy", "kiss": "shy", "angry": "angry",
+	"smile": "smirk", "surprise": "grin"}
+static var _ctex := {}   # face name -> Texture2D
+
 const OFFSET := 0.006    # m in front of the face surface (layer 0)
 const LAYER := 0.004     # m per extra layer (line over lid, ...)
 const CLASSIC_R := 0.636 # radius of Classic's face patch (blocky.gd _face)
@@ -80,6 +85,8 @@ var _blink := -1.0         # seconds into a blink, -1 = not blinking
 var _next_blink := 2.5
 var _line_kind := "?"
 var _check := 0.0
+var _cbase := []           # Classic: normal face layers (blush, eyes, mouth)
+var _cexpr: MeshInstance3D # Classic: expression decal
 
 # ---- mood choice (called by Character) ------------------------------------------------------------
 static func mood_for(emote: String, act: String, air: float) -> String:
@@ -186,39 +193,34 @@ func setup(model: Node3D, id: String) -> bool:
 	_make_nodes(_mats[id])
 	return true
 
-# Classic: the same overlay on the code-built head (blocky.gd). Numbers measured from the face textures
-# (angle = -0.8 + 1.6 * px / 512 on a 0.636 radius, y = 0.5 - py / 512, head-local units).
+# Classic: no overlay shapes - the head already has the face layers + an expression decal (blocky.gd _face);
+# set_mood() only swaps the decal texture.
 func setup_classic(head: Node3D) -> bool:
 	if head == null:
 		return false
+	_cexpr = head.get_node_or_null("FaceExpr") as MeshInstance3D
+	if _cexpr == null:
+		return false
 	_classic = true
-	_k = 7.0
 	skin = "classic"
-	_inv = Transform3D.IDENTITY
-	_ex = 0.182
-	_ey = 0.051
-	_erx = 0.108
-	_ery = 0.141
-	_hw = 0.02
-	_mx = 0.0
-	_my = -0.271
-	_mw = 0.34
-	_prx = 0.19
-	_pry = 0.08
-	var tone := Color(0.88, 0.67, 0.49)
 	for c in head.get_children():
-		var mi := c as MeshInstance3D
-		if mi != null and mi.material_override is StandardMaterial3D:
-			tone = (mi.material_override as StandardMaterial3D).albedo_color
-			break
-	if not _meshes.has(skin):
-		_meshes[skin] = {}
+		if str(c.name).begins_with("FaceBase"):
+			_cbase.append(c)
 	head.add_child(self)
-	var mats := [_material(tone), _material(Color(0.04, 0.04, 0.04)), _material(Color(0.55, 0.1, 0.15))]
-	for m in mats:
-		(m as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_make_nodes(mats)
+	name = "Face"
+	set_mood("neutral")
 	return true
+
+func _classic_mood(mood: String) -> void:
+	var key := str(CLASSIC_FACE.get(mood, ""))
+	if key != "" and not _ctex.has(key):
+		_ctex[key] = load("res://assets/avatar/faces/face_%s.png" % key)
+	var tex: Texture2D = _ctex.get(key) if key != "" else null
+	if tex != null:
+		(_cexpr.material_override as StandardMaterial3D).albedo_texture = tex
+	_cexpr.visible = tex != null
+	for l in _cbase:
+		(l as MeshInstance3D).visible = tex == null
 
 func _make_nodes(mats: Array) -> void:
 	name = "Face"
@@ -450,6 +452,11 @@ func _build(shape: Array, ax: float, ay: float, sx: float, layer: int, pivot: Ve
 
 # ---- mood ----------------------------------------------------------------------------------------
 func set_mood(mood: String) -> void:
+	if _classic:
+		if mood != _mood and MOODS.has(mood):
+			_mood = mood
+			_classic_mood(mood)
+		return
 	if mood == _mood or not MOODS.has(mood) or _holder == null:
 		return
 	_mood = mood

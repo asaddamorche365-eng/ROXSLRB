@@ -127,7 +127,18 @@ static func _face(head: Node3D, look: Dictionary, female: bool) -> void:
 		mat.albedo_color = layers[i][1]
 		mat.albedo_texture = load("res://assets/avatar/%s.png" % layers[i][0])
 		var r := 0.636 + 0.0006 * i
-		_add(head, _lathe([Vector2(r, -0.5), Vector2(r, 0.5)], -0.8, 0.8, 24, true), Vector3.ZERO, mat)
+		var layer := _add(head, _lathe([Vector2(r, -0.5), Vector2(r, 0.5)], -0.8, 0.8, 24, true), Vector3.ZERO, mat)
+		layer.name = "FaceBase%d" % i
+	# Full-face expression decal (face.gd swaps its texture per mood and hides the base layers while it shows).
+	var xmat := StandardMaterial3D.new()
+	xmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	xmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	xmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	xmat.render_priority = layers.size()
+	var xr := 0.636 + 0.0006 * layers.size()
+	var expr := _add(head, _lathe([Vector2(xr, -0.5), Vector2(xr, 0.5)], -0.8, 0.8, 24, true), Vector3.ZERO, xmat)
+	expr.name = "FaceExpr"
+	expr.visible = false
 
 # Elbows, knees and ankles follow the shoulder / hip angle (same rules as web/limbs.js).
 # Call every frame after posing ArmL/ArmR/LegL/LegR.
