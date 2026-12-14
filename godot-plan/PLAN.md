@@ -108,3 +108,4 @@ Files: godot/maps/boom_park/ (glb 15 MB + boom_park.gd + notes), tools/convert_b
 
 ## Step 17 - Test character (user request)
 - [x] 17.1 Solo Play: Menu > "Test character" adds a fake second player (follows me, flies when I fly, answers kiss requests yes/shy/kick, asks me when told to, answers chat) so partner acts, chat and fly pose can be tested on one phone [build]
+- [x] 17.2 Solo Play = the same OPEN WORLD as online: no "choose a map" list any more, the tile goes straight in (starts at the Meadow, Menu > Teleport for the other places) [build]

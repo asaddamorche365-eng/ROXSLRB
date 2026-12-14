@@ -28,7 +28,6 @@ var toast: Label
 var toast_tween: Tween
 var polling := false
 var settings: Control
-var picker: Control
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -249,7 +248,7 @@ func _build_menu() -> Control:
 	var create := _tile("+ CREATE MAP", "Make a world & invite friends", "create", Color("#2fae62"))
 	create.size_flags_stretch_ratio = 1.6
 	big.add_child(create)
-	big.add_child(_tile("▶ SOLO PLAY", "Explore alone", "solo", Color("#ff4f8a")))
+	big.add_child(_tile("▶ SOLO PLAY", "Open world · alone", "solo", Color("#ff4f8a")))
 	return menu
 
 func _tile(title: String, sub: String, act: String, color: Color) -> Button:
@@ -318,7 +317,7 @@ func _action(act: String) -> void:
 		Loader.go("res://scenes/character_edit.tscn")
 		return
 	if act == "solo":
-		_open_solo_picker()
+		_start_solo()
 		return
 	if act == "settings":
 		_open_settings()
@@ -464,38 +463,11 @@ func _open_settings() -> void:
 	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(credit)
 
-# Solo Play: choose the map (7.1 adds Sky Castle). The choice is remembered.
-func _open_solo_picker() -> void:
-	if picker:
-		return
-	picker = ColorRect.new()
-	picker.color = Color(0, 0, 0, 0.55)
-	picker.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(picker)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	picker.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 0)
-	panel.add_theme_stylebox_override("panel", _box(Color("#112242"), 28, 32))
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 20)
-	panel.add_child(box)
-	box.add_child(_label("Solo Play - choose a map", 36))
-	for entry in Maps.picker_maps():
-		var b := _button(str(entry["title"]), Color(str(entry["color"])), 32)
-		b.custom_minimum_size = Vector2(0, 72)
-		b.pressed.connect(func():
-			Save.set_value("solo_map", str(entry["id"]))
-			Loader.go("res://scenes/solo.tscn"))
-		box.add_child(b)
-	var cancel := _button("Cancel", Color("#3b4a6b"), 30)
-	cancel.custom_minimum_size = Vector2(0, 76)
-	cancel.pressed.connect(func():
-		picker.queue_free()
-		picker = null)
-	box.add_child(cancel)
+# Solo Play = the same OPEN WORLD as online (17.2): all maps are one world, so there is nothing to pick.
+# It starts at the Meadow; the in-game Menu > Teleport goes to the other places.
+func _start_solo() -> void:
+	Save.set_value("solo_map", "meadow")
+	Loader.go("res://scenes/solo.tscn")
 
 func _close_settings() -> void:
 	settings.queue_free()
