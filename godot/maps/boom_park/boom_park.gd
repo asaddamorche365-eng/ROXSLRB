@@ -10,12 +10,18 @@ const OFFSET := Vector3(-300.0, 102.0, 0.0) * S   # park centre at 0,0 ; main lo
 const SPAWN := Vector3(-11.14, 1.8, 26.57)     # model (170, -84, 310), a little above the floor
 const RACK := Vector3(-10.0, 1.11, 29.5)      # board rack on the flat floor, south of the spawn
 const BOARD_RANGE := 80.0                     # a taken board returns to the rack beyond this
-# 13.3 - the raised north-east platform is hollow underneath: walls under its outer edge [from, to, height]
+# 13.3 / 10.3 - raised parts of the model are hollow underneath: walls under their outer edges [from, to, height]
 const SKIRTS := [
 	[Vector2(8.5, -26.0), Vector2(8.5, -51.3), 3.45], [Vector2(8.5, -51.3), Vector2(42.8, -51.3), 3.45],
 	[Vector2(42.8, -51.3), Vector2(42.8, -8.0), 3.45], [Vector2(42.8, -8.0), Vector2(58.3, 12.8), 3.45],
 	[Vector2(58.3, 12.8), Vector2(49.7, 15.5), 3.4], [Vector2(49.7, 15.5), Vector2(43.0, 17.7), 2.6],
 	[Vector2(43.0, 17.7), Vector2(34.7, 20.3), 1.95],
+	# north side of the middle hill (the ground behind it rises to 5 m and was open underneath)
+	[Vector2(-18.4, -25.3), Vector2(-12.6, -25.3), 2.75], [Vector2(-12.6, -25.3), Vector2(-6.6, -25.3), 3.1],
+	[Vector2(-6.6, -25.3), Vector2(-3.6, -25.3), 3.55], [Vector2(-3.6, -25.3), Vector2(-1.1, -25.3), 3.25],
+	[Vector2(-1.1, -25.3), Vector2(3.4, -25.3), 4.65], [Vector2(3.4, -25.3), Vector2(8.6, -25.3), 5.05],
+	# block under a west building ledge [.., width]
+	[Vector2(-46.2, -9.6), Vector2(-39.6, -9.6), 3.0, 5.0],
 ]
 const AREA := Rect2(-61.0, -69.0, 130.0, 138.0)   # x, z of the model, around this chunk's origin
 
@@ -90,7 +96,7 @@ func _build_skirts() -> void:
 	for part in SKIRTS:
 		var a: Vector2 = part[0]
 		var b: Vector2 = part[1]
-		var size := Vector3(0.4, part[2], a.distance_to(b))
+		var size := Vector3(part[3] if part.size() > 3 else 0.4, part[2], a.distance_to(b))
 		var mesh := BoxMesh.new()
 		mesh.size = size
 		var mi := MeshInstance3D.new()
