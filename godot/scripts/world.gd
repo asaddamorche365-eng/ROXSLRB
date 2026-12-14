@@ -60,6 +60,9 @@ func _ready() -> void:
 	add_child(social)
 	var pan := Pan.new()   # car/pan 1.1: frying pan in my hand
 	pan.player = player
+	pan.net_sync = net_sync
+	pan.social = social
+	social.pan = pan
 	add_child(pan)
 	pan_node_ref = pan
 	Live.chat_received.connect(_on_live_chat)   # 9.4

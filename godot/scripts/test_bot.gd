@@ -178,6 +178,10 @@ func _emit_state() -> void:
 
 # ---------- acts: both stand `gap` apart around the midpoint (same maths as social.gd, other side) ----------
 
+var pan_hits := 0
+var pan_need := 2
+var pan_last := -99.0
+
 func _start_act(type: String, gap: float) -> void:
 	if not act.is_empty() or riding:
 		return
@@ -240,6 +244,16 @@ func _on_event(to_id: String, ev: Dictionary) -> void:
 				_snap = true
 		"kick":  # I kicked the bot
 			_start_act("fall", 2.4)
+		"pan":   # car/pan 1.4: hit with a pan; 2-3 hits and the bot falls
+			var now := Time.get_ticks_msec() / 1000.0
+			if now - pan_last > 5.0:
+				pan_hits = 0
+				pan_need = 2 + randi() % 2
+			pan_last = now
+			pan_hits += 1
+			if pan_hits >= pan_need and act.is_empty():
+				pan_hits = 0
+				_start_act("fall", 2.4)
 
 func ask_me() -> void:
 	if act.is_empty():
