@@ -1,9 +1,9 @@
 extends RefCounted
 # Whole-map grass, built ONCE when the map loads (static, nothing follows the player): big tufts on a jittered
 # grid, in 48 m blocks (one draw call per block, culled by the camera frustum). It is what you see from above
-# (dragon) and in the distance. Close to the player the dense follow-grass (grass.gd) takes over: a shared
-# shader value "far_grass_hole" (player x, y, z) shrinks the far tufts inside ~15 m, but only on the same floor
-# level (|dy| < 14 m, like grass.gd's own cut-off), so the two layers never double up.
+# (dragon) and in the distance, up to a FIXED 210 m from the camera (engine culling + a smooth shrink over the
+# last 40 m). The dense near grass (grass.gd) is fixed in the world too; the two layers simply overlap. Nothing
+# here depends on where the player is or how high.
 # Use: FarGrass.build(parent, Rect2(x0, z0, w, d), mask_image, seed)   (white pixel = grass)
 
 const Graphics := preload("res://scripts/graphics.gd")
@@ -12,16 +12,13 @@ const BLOCK := 48.0
 const SHADER := """
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
-uniform vec4 far_grass_hole = vec4(0.0, -9999.0, 0.0, 0.0);
 uniform vec4 base_color : source_color = vec4(0.17, 0.29, 0.07, 1.0);
 uniform vec4 tip_color : source_color = vec4(0.44, 0.59, 0.19, 1.0);
 varying float up;
 varying float tint;
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
-	float near = step(abs(base.y - far_grass_hole.y), 14.0);
-	float d = distance(base.xz, far_grass_hole.xz);
-	float vis = mix(1.0, smoothstep(14.0, 19.0, d), near) * (1.0 - smoothstep(170.0, 210.0, d));   // 14.1: fixed 210 m range
+	float vis = 1.0 - smoothstep(170.0, 210.0, distance(base.xz, CAMERA_POSITION_WORLD.xz));   // 14.1: fixed 210 m range, nothing follows the player
 	up = clamp(length(VERTEX.xz) / 1.0, 0.0, 1.0);
 	tint = INSTANCE_CUSTOM.x;
 	float h = VERTEX.y;
@@ -62,11 +59,6 @@ static func ensure() -> void:
 			st.set_normal(Vector3.UP)
 			st.add_vertex(v)
 	_mesh = st.commit()
-
-# the player position, every frame (landscape.gd)
-static func set_hole(p: Vector3) -> void:
-	ensure()
-	_mat.set_shader_parameter("far_grass_hole", Vector4(p.x, p.y, p.z, 0.0))   # one material shared by every block
 
 static func build(parent: Node3D, rect: Rect2, mask: Image, seed_value: int) -> void:
 	ensure()
@@ -113,4 +105,5 @@ static func build(parent: Node3D, rect: Rect2, mask: Image, seed_value: int) -> 
 			inst.multimesh = mm
 			inst.material_override = _mat
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			inst.visibility_range_end = 210.0 + BLOCK * 0.71   # engine culling, fixed distance
 			parent.add_child(inst)

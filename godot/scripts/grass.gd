@@ -1,11 +1,12 @@
 extends Node3D
-# Web "tall meadow grass" (worker/public/index.html, grass()), the 14.1 way: NOTHING follows the player.
-# Big grass and small grass are tufts of 5 thin blades in fixed blocks over the lawn, all built once when
-# the map is built (the same few random tuft sets are shared by every block, so it costs no memory). Only
-# the blocks near the player are shown (switching a block on or off is free), and a tuft shrinks away over
-# the last metres of its layer's range, so nothing pops. The range is FIXED (never grows with height: that
-# made the screen stutter going up and down). From high up the whole-lawn far grass (grass_far.gd, up to 210 m)
-# is what you see. A mask image made from allowed(x, z) (metres) keeps tufts off floors, paths and soil.
+# Web "tall meadow grass" (worker/public/index.html, grass()), the 14.1 way: NOTHING follows the player and
+# NO script runs while playing. Big grass and small grass are tufts of 5 thin blades in fixed blocks over the
+# lawn, all built once when the map is built (the same few random tuft sets are shared by every block, so it
+# costs no memory). Like the buildings and trees they simply stay where they are: the engine itself skips what
+# is behind the camera (frustum culling) and what is beyond a FIXED distance (visibility_range_end), and a tuft
+# shrinks smoothly over the last quarter of that distance (measured from the camera in the shader), so nothing
+# pops. No block is ever switched on or off by a script, nothing depends on the player's height or position.
+# A mask image made from allowed(x, z) (metres) keeps tufts off floors, paths and soil.
 # Use: Grass.add(map, Rect2(x0, z0, w, d), func(x, z): return ...)
 
 const Graphics := preload("res://scripts/graphics.gd")
@@ -13,7 +14,6 @@ const UNIT := 1.8 / 5.25
 const MASK := 256
 const Roads := preload("res://scripts/roads.gd")
 const FarGrass := preload("res://scripts/grass_far.gd")
-const SAME_FLOOR := 14.0   # near grass only on my own floor level (m), like the far grass hole
 
 const SHADER := """
 shader_type spatial;
@@ -23,8 +23,7 @@ uniform vec4 tip_color : source_color = vec4(0.44, 0.59, 0.19, 1.0);
 uniform sampler2D mask : filter_nearest, repeat_disable;
 uniform vec4 area;       // the lawn (x, z, w, d) in map space
 uniform vec2 origin;     // where the map sits in the world (x, z)
-uniform vec2 center;     // the player (world x, z): only used to fade the tufts at the end of the range
-uniform vec2 fade;       // metres: tufts start to shrink / are gone
+uniform vec2 fade;       // metres from the camera: tufts start to shrink / are gone
 uniform float height_mul = 1.0;   // 1.0 = big grass, ~0.45 = small grass
 uniform float wind_amp = 1.0;
 varying float up;
@@ -35,7 +34,7 @@ void vertex() {
 	if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
 		keep = step(0.5, textureLod(mask, uv, 0.0).r);
 	}
-	float k = keep * (0.65 + INSTANCE_CUSTOM.z * 0.7) * (1.0 - smoothstep(fade.x, fade.y, distance(w, center)));
+	float k = keep * (0.65 + INSTANCE_CUSTOM.z * 0.7) * (1.0 - smoothstep(fade.x, fade.y, distance(w, CAMERA_POSITION_WORLD.xz)));
 	up = clamp(VERTEX.y / 0.34, 0.0, 1.0);
 	float h = VERTEX.y;
 	vec3 p = VERTEX * k;
@@ -88,15 +87,13 @@ static func ground_material() -> StandardMaterial3D:
 func _layers() -> Array:
 	var low := Graphics.is_low()
 	return [
-		{"name": "big", "block": 8.0, "density": 11.0 if low else 15.0, "range": 11.0 if low else 15.0, "height": 1.0, "base": "#2c4a12", "tip": "#76a030", "wind": 1.0, "seed": 41},
-		{"name": "small", "block": 6.0, "density": 18.0 if low else 27.0, "range": 7.0 if low else 9.0, "height": 0.45, "base": "#3a5f1a", "tip": "#93bd3e", "wind": 0.7, "seed": 77},
+		{"name": "big", "block": 8.0, "density": 11.0 if low else 15.0, "range": 26.0 if low else 40.0, "height": 1.0, "base": "#2c4a12", "tip": "#76a030", "wind": 1.0, "seed": 41},
+		{"name": "small", "block": 6.0, "density": 18.0 if low else 27.0, "range": 14.0 if low else 22.0, "height": 0.45, "base": "#3a5f1a", "tip": "#93bd3e", "wind": 0.7, "seed": 77},
 	]
 
-var world: Node
+var world: Node   # (set by landscape.gd, not used any more)
 var lawn := Rect2()
 var materials: Array = []     # one per layer
-var blocks: Array = []        # {node, x, z (map space, centre), layer, reach}
-var _last := Vector2(1e9, 1e9)
 var _tuft: ArrayMesh
 
 func setup(area: Rect2, tex: Texture2D, img: Image) -> void:
@@ -116,7 +113,8 @@ func setup(area: Rect2, tex: Texture2D, img: Image) -> void:
 		mat.set_shader_parameter("area", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
 		mat.set_shader_parameter("height_mul", float(L["height"]))
 		mat.set_shader_parameter("wind_amp", float(L["wind"]))
-		mat.set_shader_parameter("fade", Vector2(float(L["range"]) * 0.72, float(L["range"])))
+		mat.set_shader_parameter("fade", Vector2(float(L["range"]) * 0.75, float(L["range"])))
+		mat.set_shader_parameter("origin", Vector2(global_position.x, global_position.z))   # where the map sits (fixed)
 		materials.append(mat)
 		_build_layer(li, L, img)
 
@@ -166,9 +164,8 @@ func _build_layer(li: int, L: Dictionary, img: Image) -> void:
 			inst.material_override = materials[li]
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			inst.position = Vector3(x0, 0.0, z0)
-			inst.visible = false
+			inst.visibility_range_end = float(L["range"]) + block * 0.71   # engine culling, fixed distance
 			add_child(inst)
-			blocks.append({"node": inst, "x": x0 + block * 0.5, "z": z0 + block * 0.5, "reach": float(L["range"]) + block * 0.71})
 
 # is any mask pixel of this block white?
 func _has_grass(img: Image, w: int, h: int, x0: float, z0: float, block: float) -> bool:
@@ -212,31 +209,3 @@ func _tuft_mesh() -> ArrayMesh:
 			st.set_normal(Vector3.UP)
 			st.add_vertex(v * UNIT)
 	return st.commit()
-
-func _process(_delta: float) -> void:
-	if materials.is_empty():
-		return
-	if world == null:
-		world = get_parent().get_parent()   # map -> world (holds the player)
-	var player := world.get("player") as Node3D
-	if player == null:
-		return
-	var at := player.global_position
-	var map_pos := global_position
-	var center := Vector2(at.x, at.z)
-	for m in materials:
-		m.set_shader_parameter("origin", Vector2(map_pos.x, map_pos.z))
-		m.set_shader_parameter("center", center)
-	# switch blocks on / off only when I have moved a few metres (no rebuild, nothing is created here)
-	if center.distance_to(_last) < 2.0:
-		return
-	_last = center
-	var local := to_local(at)
-	var same_floor := absf(local.y) < SAME_FLOOR
-	for b in blocks:
-		var dx: float = b["x"] - local.x
-		var dz: float = b["z"] - local.z
-		var reach: float = b["reach"]
-		var on: bool = same_floor and dx * dx + dz * dz < reach * reach
-		if (b["node"] as Node3D).visible != on:
-			(b["node"] as Node3D).visible = on

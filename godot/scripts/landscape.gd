@@ -185,11 +185,6 @@ func _grass(g: Rect2) -> void:
 	grass.call("setup", g, tex, img)
 	FarGrass.build(self, g, img, 4242)   # whole-world grass on all the empty ground, built once
 
-func _process(_delta: float) -> void:
-	var pl := world.get("player") as Node3D if world else null
-	if pl:
-		FarGrass.set_hole(pl.global_position)
-
 # Footsteps: is this spot (world x, z) grass? The world grass mask plus the older maps' own lawns.
 func is_grass(p: Vector2) -> bool:
 	for r: Rect2 in OWN_LAWNS:
