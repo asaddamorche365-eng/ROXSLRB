@@ -4,10 +4,15 @@ extends Node
 
 const RATE := 22050
 const BUS_OF := {"sfx": "SFX", "music": "Music"}
+const STEP_DB := -26.0   # footsteps are very light (raise this if you want them louder)
+const STEP_COUNT := 8
 
 var streams := {}
 var voices: Array[AudioStreamPlayer] = []
 var next := 0
+var step_sounds := {"normal": [], "grass": []}   # step_<surface>_<n>.ogg
+var step_voice: AudioStreamPlayer
+var _last_step := -1
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # buttons of the pause menu click too
@@ -34,6 +39,15 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		voices.append(p)
+	for surface in step_sounds:
+		for n in range(1, STEP_COUNT + 1):
+			var st := load("res://assets/sounds/step_%s_%d.ogg" % [surface, n]) as AudioStream
+			if st:
+				step_sounds[surface].append(st)
+	step_voice = AudioStreamPlayer.new()
+	step_voice.bus = "SFX"
+	step_voice.volume_db = STEP_DB
+	add_child(step_voice)
 	get_tree().node_added.connect(_on_node_added)
 
 func enabled(key: String) -> bool:
@@ -49,6 +63,20 @@ func play(id: String) -> void:
 	next = (next + 1) % voices.size()
 	p.stream = streams[id]
 	p.play()
+
+# one footstep: a recorded clip for the surface (never the same one twice in a row), tiny pitch change
+func step(on_grass: bool) -> void:
+	var list: Array = step_sounds["grass" if on_grass else "normal"]
+	if list.is_empty():
+		play("step")   # files missing: the old generated tick
+		return
+	var i := randi() % list.size()
+	if i == _last_step:
+		i = (i + 1) % list.size()
+	_last_step = i
+	step_voice.stream = list[i]
+	step_voice.pitch_scale = randf_range(0.94, 1.06)
+	step_voice.play()
 
 func buzz(ms: int) -> void:
 	if enabled("haptics"):

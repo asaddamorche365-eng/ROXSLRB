@@ -37,6 +37,7 @@ var board_mode := 0      # 12.4 - skateboard for net_sync: 0 none, 1 carried, 2 
 var board_color := 0     # 12.4 - index in Skateboard.COLORS
 var _air := 0.0       # 10.2 - seconds off the floor
 var _walked := 0.0    # 10.2 - metres since the last footstep
+var _land: Node       # the world landscape (grass or not under my feet), looked up once
 
 func _ready() -> void:
 	var shape := CapsuleShape3D.new()
@@ -180,6 +181,11 @@ func _skate(direction: Vector3, jumping: bool, delta: float) -> void:
 	character.skate_push = pushing and grounded
 	character.animate(0.0, not is_on_floor(), delta)
 
+func _on_grass() -> bool:
+	if _land == null or not is_instance_valid(_land):
+		_land = get_tree().get_first_node_in_group("landscape")
+	return _land != null and _land.is_grass(Vector2(global_position.x, global_position.z))
+
 # 10.2 - footsteps and the landing thud (short hops off stair edges stay quiet)
 func _feet(delta: float) -> void:
 	if not is_on_floor():
@@ -192,4 +198,4 @@ func _feet(delta: float) -> void:
 	_walked += Vector2(get_real_velocity().x, get_real_velocity().z).length() * delta
 	if _walked > 1.8 and not character.skating:
 		_walked = 0.0
-		Fx.play("step")
+		Fx.step(_on_grass())

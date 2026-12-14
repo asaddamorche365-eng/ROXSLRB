@@ -15,6 +15,8 @@ const OWN_LAWNS := [Rect2(-76, -90, 65, 65), Rect2(-36, -167, 51, 44), Rect2(-2.
 const BOOM := Rect2(-73, -327, 134, 144)
 
 var world: Node
+var _mask: Image          # white = world grass (see _grass)
+var _mask_rect := Rect2()
 
 static func river_z(x: float) -> float:
 	return -102.0 + 9.0 * sin(x / 28.0)
@@ -24,6 +26,7 @@ static func on_river(p: Vector2, margin := 0.0) -> bool:
 
 func setup(game: Node, ground: Rect2) -> void:
 	world = game
+	add_to_group("landscape")
 	_river(ground)
 	_bridges()
 	_sky_stairs()
@@ -172,9 +175,21 @@ func _grass(g: Rect2) -> void:
 			var p := g.position + Vector2(x + 0.5, y + 0.5)
 			if p.length() < 36.0 or Roads.on_road(p, 0.5):
 				img.set_pixel(x, y, Color.BLACK)
+	_mask = img
+	_mask_rect = g
 	var tex := ImageTexture.create_from_image(img)
 	for small in [false, true]:
 		var grass: MultiMeshInstance3D = Grass.new()
 		add_child(grass)
 		grass.set("world", world)
 		grass.call("setup", g, tex, small)
+
+# Footsteps: is this spot (world x, z) grass? The world grass mask plus the older maps' own lawns.
+func is_grass(p: Vector2) -> bool:
+	for r: Rect2 in OWN_LAWNS:
+		if r.has_point(p):
+			return true
+	if _mask == null or not _mask_rect.has_point(p):
+		return false
+	var q := (p - _mask_rect.position).floor()
+	return _mask.get_pixel(int(q.x), int(q.y)).r > 0.5
