@@ -37,6 +37,7 @@ var snapped := false
 var riding := false
 var clock := 0.0
 var wing_until := 0.0
+var frozen := false                      # parked on the ground: nothing moves at all (no animation, no wing bob)
 var saddle_pos := Vector3.ZERO
 
 var world: Node
@@ -233,9 +234,9 @@ func _aim(b: int, c: int, dir_pivot: Vector3, to_skel: Basis) -> void:
 	skel.set_bone_pose_rotation(b, pr.inverse() * new_g)
 
 # standing / walking: the wings lie folded along the back
-func _fold() -> void:
+func _fold(still := false) -> void:
 	var to_skel := (pivot.global_transform.basis.orthonormalized().inverse() * skel.global_transform.basis).orthonormalized().inverse()
-	var bob := sin(clock * 1.3) * 0.03
+	var bob := 0.0 if still else sin(clock * 1.3) * 0.03
 	for w in wings:
 		var k: float = w["side"]
 		_aim(w["u"], w["f"], Vector3(k * 0.3, 0.22 + bob, -0.93), to_skel)
@@ -245,6 +246,16 @@ func _fold() -> void:
 		for e in w["extra"]:
 			_aim(e[0], e[1], Vector3(k * (0.14 + 0.05 * i), 0.12 - 0.12 * i + bob, -1.0), to_skel)
 			i += 1
+
+# 10.4: standing pose - neck up, head level (pivot space: +Z forward, +Y up). Parent bones first.
+func _raise_neck() -> void:
+	var to_skel := (pivot.global_transform.basis.orthonormalized().inverse() * skel.global_transform.basis).orthonormalized().inverse()
+	var chain := [["Bip01_Neck_", "Bip01_Neck1_", Vector3(0.0, 0.55, 1.0)], ["Bip01_Neck1_", "Bip01_Head_", Vector3(0.0, 0.45, 1.0)], ["Bip01_Head_", "Bip01_HeadNub", Vector3(0.0, -0.12, 1.0)]]
+	for c in chain:
+		var b := _bone(c[0])
+		var k := _bone(c[1])
+		if b >= 0 and k >= 0:
+			_aim(b, k, c[2], to_skel)
 
 # ---------------------------------------------------------------- riding
 
@@ -369,21 +380,37 @@ func _process(delta: float) -> void:
 	else:
 		pitch *= 1.0 - minf(1.0, delta * 4.0)
 		roll *= 1.0 - minf(1.0, delta * 4.0)
+	# 10.4: parked on the ground and not ridden = a fixed standing pose, nothing moves (no flapping,
+	# no breathing bob, no skeleton updates). Riding / moving / flying unfreezes it again.
+	var parked := not riding and speed < 0.02 * UNIT and y <= f + 0.05 * UNIT and f > -500.0
+	if parked and frozen:
+		_ui()
+		_sound(delta)
+		return
+	if not parked:
+		frozen = false
 	_place()
 	var airn := y > f + 1.2 * UNIT
 	if anim:
-		anim.advance(delta * ts)
+		if not parked:
+			anim.advance(delta * ts)
+	if parked:
+		skel.reset_bone_poses()   # the skeleton's own rest pose = a straight standing body (the flight animation has the head bowed)
 	if not airn:
-		_fold()
+		_fold(parked)
+		if parked:
+			_raise_neck()
 		# pin the lowest toe to the ground (the animation moves the body up and down, the feet stay planted)
 		var lo := 1.0e9
 		for b in toes:
 			lo = minf(lo, (skel.global_transform * skel.get_bone_global_pose(b).origin).y)
 		if vy < 0.5 * UNIT and lo < 1.0e8 and f > -500.0:
 			var e := f - (lo - global_position.y)
-			y += e * minf(1.0, delta * 8.0) if snapped else e
+			y += e * minf(1.0, delta * 8.0) if snapped and not parked else e
 			snapped = true
 			pivot.position.y = y
+	if parked:
+		frozen = true
 	if saddle >= 0:
 		saddle_pos = skel.global_transform * skel.get_bone_global_pose(saddle).origin
 	if riding:

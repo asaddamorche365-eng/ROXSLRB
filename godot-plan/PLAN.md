@@ -66,6 +66,7 @@ Legend: [ ] todo, [x] done
 - [x] 9.6 (requested by user) Web-quality grass + trees with wind on all maps (grass.gd, foliage.gd, trees.glb)
 - [x] 9.7 (requested by user) Small + big grass over the whole map, stronger wind on both, some trees shed leaves, trees no longer look raised (soil mound + trunk sunk in)
 
+- [x] 9.8 (requested by user) Dragon stands perfectly still when parked: fixed standing pose, no wing flapping / bob / animation (dragon.gd frozen state)
 ## Step 10 - Polish + release
 - [x] 10.1 Performance pass on low-end phone (FPS, memory, load time) - texture memory + load time done, FPS needs the phone (stats line in the world HUD)
 - [x] 10.2 Sound/music, loading screen, haptics
