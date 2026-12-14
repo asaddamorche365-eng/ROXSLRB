@@ -88,7 +88,10 @@ func teleport(id: String) -> void:
 func _ready() -> void:
 	super._ready()
 	map_menu.teleport_requested.connect(teleport)
-	var ui := get_child(get_child_count() - 1)
+	var ui: Node = null   # the HUD layer (other nodes, e.g. a test bot, may be added after it)
+	for c in get_children():
+		if c is CanvasLayer:
+			ui = c
 	var title := Label.new()
 	title.text = map_title
 	title.add_theme_font_size_override("font_size", 26)
