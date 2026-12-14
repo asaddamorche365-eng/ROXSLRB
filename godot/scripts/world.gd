@@ -10,6 +10,7 @@ const MapMenu := preload("res://ui/map_menu.gd")
 const NetSync := preload("res://scripts/net_sync.gd")
 const Social := preload("res://scripts/social.gd")
 const Pan := preload("res://scripts/pan.gd")
+const Wind := preload("res://scripts/wind.gd")
 const Car := preload("res://scripts/car.gd")
 const TestBot := preload("res://scripts/test_bot.gd")
 const Sitting := preload("res://scripts/sitting.gd")
@@ -67,6 +68,9 @@ func _ready() -> void:
 	social.pan = pan
 	add_child(pan)
 	pan_node_ref = pan
+	var wind := Wind.new()   # soft wind gusts over grass, not always
+	wind.player = player
+	add_child(wind)
 	Live.chat_received.connect(_on_live_chat)   # 9.4
 
 	var ui := CanvasLayer.new()
