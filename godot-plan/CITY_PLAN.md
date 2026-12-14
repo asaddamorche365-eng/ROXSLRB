@@ -10,7 +10,7 @@ Legend: [ ] todo, [x] done
 
 ## Step 1 - Study
 - [x] 1.1 Read maps.gd, roads.gd, landscape.gd, solo.gd, car.gd, skateboard.gd; write facts (world size, offsets, road format, collision) into CITY_PROGRESS.md
-- [ ] 1.2 Inspect the uploaded snow_usmc.rbxl (city reference?) and decide what can be reused
+- [x] 1.2 Inspect the uploaded snow_usmc.rbxl (city reference?) and decide what can be reused
 
 ## Step 2 - Vehicles: cycle
 - [ ] 2.1 cycle.gd (model in code, ride/get off button, speed, steer)
