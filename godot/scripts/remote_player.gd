@@ -71,6 +71,11 @@ func apply_state(st: Dictionary) -> void:
 		last_pos = p
 		have_pos = true
 	latest = p
+	if bool(st.get("snap", false)):   # 17.3 test character glued to my dragon / seat: no smoothing
+		snaps.clear()
+		position = p
+		last_pos = p
+		character.rotation.y = float(st.get("ry", 0.0))
 	if not near:
 		position = p   # no _process while far; social / sitting still read the position
 		last_pos = p

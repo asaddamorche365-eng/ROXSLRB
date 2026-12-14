@@ -90,7 +90,7 @@ func _ground() -> void:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.position.y = -0.5
-	instance.material_override = _material(Color("#426b24"))
+	instance.material_override = Grass.ground_material()
 	body.add_child(instance)
 	add_child(body)
 

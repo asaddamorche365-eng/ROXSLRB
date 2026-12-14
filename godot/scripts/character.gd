@@ -308,9 +308,9 @@ func _play_act(delta: float) -> void:
 	var a := Acts.sample(act_type, minf(ms, Acts.duration(act_type) * 1000.0))
 	model.rotation.x = 0.0
 	if skin_id != "default":
-		_pose_bones(a["frame"])
+		_pose_bones(a["frame"], true)
 	else:
-		_apply_frame(a["frame"])
+		_apply_frame(a["frame"], true)
 	rotation.x = a["flip"]
 	position.y = a["lift"]
 	_set_dizzy(a["dizzy"])
@@ -352,13 +352,14 @@ func _play_sit(delta: float) -> void:
 		act_time += delta
 		var ms := act_time * 1000.0
 		if act_type == "kiss":
-			lean = Acts.seg(ms, 700.0, 1500.0) * (1.0 - Acts.seg(ms, 3500.0, 4300.0))
+			lean = Acts.key(ms, [[700, 0.0], [1600, 1.0], [2250, 0.8], [2900, 1.1], [3600, 0.95], [4300, 0.0]])
 			_kiss_hearts(ms)
 		elif act_type == "shy":
 			var hands := Acts.seg(ms, 100.0, 600.0) * (1.0 - Acts.seg(ms, 1900.0, 2300.0))
-			arm_l = arm_l.slerp(Quaternion(Vector3.UP, 0.7) * Quaternion(Vector3.RIGHT, -2.1), hands)
-			arm_r = arm_r.slerp(Quaternion(Vector3.UP, -0.7) * Quaternion(Vector3.RIGHT, -2.1), hands)
-			pitch += 0.4 * hands
+			arm_l = arm_l.slerp(Quaternion(Vector3.UP, 0.62) * Quaternion(Vector3.RIGHT, -1.7), hands)
+			arm_r = arm_r.slerp(Quaternion(Vector3.UP, -0.62) * Quaternion(Vector3.RIGHT, -1.7), hands)
+			pitch += 0.42 * hands
+			yaw += (0.35 + sin(ms / 150.0) * 0.18) * hands
 	var side := 0.0      # side-by-side kiss: lean toward the partner
 	if sit_mode == "sit" and absf(head_yaw) > 0.05:
 		side = signf(head_yaw) * lean
@@ -369,8 +370,8 @@ func _play_sit(delta: float) -> void:
 		yaw += 0.15 * lean
 		pitch -= 0.1 * lean
 	var frame := [
-		[Quaternion(Vector3.BACK, -0.2 * side), Vector3.ZERO],
-		[Quaternion(Vector3.UP, yaw) * Quaternion(Vector3.RIGHT, pitch), Vector3(0.45 * side, 0, 0)],
+		[Quaternion(Vector3.BACK, -0.24 * side), Vector3.ZERO],
+		[Quaternion(Vector3.UP, yaw) * Quaternion(Vector3.RIGHT, pitch) * Quaternion(Vector3.BACK, 0.22 * lean), Vector3(0.45 * side, 0, 0)],
 		[arm_l, Vector3.ZERO], [arm_r, Vector3.ZERO], [leg_l, Vector3.ZERO], [leg_r, Vector3.ZERO]]
 	model.rotation.x = 0.0
 	if skin_id != "default":
@@ -431,11 +432,15 @@ func _set_dizzy(on: bool) -> void:
 		add_child(_dizzy)
 	_dizzy.rotation = Vector3(-rotation.x, _dizzy.rotation.y + 0.18, 0.0)   # stay level while the body lies down
 
-func _apply_frame(frame: Array) -> void:
+# planted (partner acts): the torso bends at the hips and the legs do not turn with it
+func _apply_frame(frame: Array, planted := false) -> void:
 	# every part turns with the torso, the head around the neck (same maths as the web game)
 	var torso_turn: Quaternion = frame[0][0]
 	var torso_move: Vector3 = frame[0][1]
 	var origin: Vector3 = rest["Torso"]
+	if planted:
+		var hip := Vector3(0, (rest["LegL"] as Vector3).y - origin.y, 0)
+		torso_move += hip - torso_turn * hip
 	var torso := model.get_node("Torso") as Node3D
 	torso.position = origin + torso_move
 	torso.quaternion = torso_turn
@@ -446,10 +451,13 @@ func _apply_frame(frame: Array) -> void:
 		var node := model.get_node(Emotes.PARTS[n]) as Node3D
 		node.position = torso_turn * (turn * (at - joint) + joint + frame[n][1] - origin) + origin + torso_move
 		node.quaternion = torso_turn * turn
+		if planted and n >= 4:   # legs
+			node.position = at + frame[n][1]
+			node.quaternion = turn
 
 # The .glb skins face the same way; their "L" bones are on +x (our "r" side).
 # Bones: hips > spine > head/armL/armR, hips > legL/legR. Emotes drive the hips (Torso) and head too.
-func _pose_bones(frame: Array = []) -> void:
+func _pose_bones(frame: Array = [], planted := false) -> void:
 	var down := 1.45 if skin_id == "furry" else 0.0
 	# emote offsets are in blocky units; bone positions are in model units (before model.scale)
 	var unit := (HEIGHT / Blocky.UNITS_TALL) / maxf(model.scale.x, 0.0001)
@@ -487,8 +495,13 @@ func _pose_bones(frame: Array = []) -> void:
 				var rest_pose := skeleton.get_bone_rest(bone)
 				var base := rest_pose.basis.get_rotation_quaternion()
 				var turn: Quaternion = Quaternion(Vector3.RIGHT, pose[item[1]]) if frame.is_empty() else frame[item[2]][0]
-				skeleton.set_bone_pose_rotation(bone, base * turn * Quaternion(Vector3.BACK, item[3]))
+				var posed := base * turn * Quaternion(Vector3.BACK, item[3])
 				var move := Vector3.ZERO if frame.is_empty() else (frame[item[2]][1] as Vector3) * unit
+				if planted and item[2] >= 4:   # undo the hips, the feet stay
+					var back: Quaternion = (frame[0][0] as Quaternion).inverse()
+					posed = back * posed
+					move -= back * ((frame[0][1] as Vector3) * unit)
+				skeleton.set_bone_pose_rotation(bone, posed)
 				skeleton.set_bone_pose_position(bone, rest_pose.origin + move)
 		var tail := skeleton.find_bone("tail")
 		if tail >= 0:

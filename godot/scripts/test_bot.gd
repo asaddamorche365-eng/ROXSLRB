@@ -6,16 +6,24 @@ extends Node
 #   - I ask for a kiss -> it answers yes, shy, kick, yes, shy, kick... (like the bot of the web game)
 #   - Menu > "Test character asks me" -> it asks me (Accept / Not now / I'm shy / Kick!)
 #   - it answers my chat lines ("you said: ...")
+#   - 17.3: rides behind me on the dragon; sits next to me when I sit (kiss / shy / lap kiss work seated)
 
 const Acts := preload("res://scripts/acts.gd")
 const Character := preload("res://scripts/character.gd")
 const ID := "bot"
+const UNIT := 1.8 / 5.25
 const WALK := 5.5
 const SIDE := 2.2          # metres to my right
 const FOLLOW_AT := 1.8     # start walking when I am this far from my spot
 const SEND_EVERY := 0.08
 
 var player: CharacterBody3D
+var sitting: Node          # sitting.gd (my seat)
+var seat := -1             # the bot's seat, -1 = not sitting
+var seat_mode := ""        # "sit" / "lap_top" / "lap_bottom"
+var stool := false
+var riding := false
+var _snap := false         # no network smoothing: glued to the dragon / seat
 var pos := Vector3.ZERO
 var ry := 0.0
 var y_smooth := 0.0
@@ -26,6 +34,7 @@ var _turn := 0
 var _moving := false
 
 func _ready() -> void:
+	process_priority = 100   # after dragon.gd has moved me, so the bot does not trail behind
 	Live.start_loopback()
 	Live.bot_event.connect(_on_event)
 	Live.bot_chat.connect(_on_chat)
@@ -48,9 +57,93 @@ func _ground() -> float:
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	return float(hit["position"].y) if not hit.is_empty() else player.position.y
 
-func _physics_process(delta: float) -> void:
-	if player == null:
+# on the dragon: glued behind me, every frame
+func _process(delta: float) -> void:
+	if player == null or not player.on_dragon:
 		return
+	riding = true
+	seat = -1
+	seat_mode = ""
+	act = {}
+	var body: Basis = player.character.global_basis.orthonormalized()
+	var hips := Vector3(0, 0.9, 0)
+	pos = player.position + hips + body * Vector3(0, 0.05, -0.75) - hips
+	ry = player.character.rotation.y
+	y_smooth = pos.y
+	_snap = true
+	_emit_state()
+
+func _physics_process(delta: float) -> void:
+	if player == null or player.on_dragon:
+		return
+	if riding:
+		riding = false
+		y_smooth = pos.y
+		_snap = false
+	if sitting and sitting.sitting():
+		_stay_seated(delta)
+	else:
+		if seat >= 0:   # I stood up: the bot gets up too
+			seat = -1
+			seat_mode = ""
+			act = {}
+			pos = player.position + Vector3(1.2, 0, 0)
+			y_smooth = _ground()
+		_follow(delta)
+	_send += delta
+	if _send >= SEND_EVERY:
+		_send = 0.0
+		_emit_state()
+	_snap = false
+
+# a free seat next to mine (sofa / bench), else the nearest other one within reach
+func _find_seat() -> Node3D:
+	var mine: Node3D = sitting._seat(sitting.seat)
+	if mine == null:
+		return null
+	var best: Node3D = null
+	var best_d := 5.0
+	for m in sitting._seats():
+		if m == mine:
+			continue
+		var d: float = mine.global_position.distance_to(m.global_position)
+		if sitting.neighbours(mine, m):
+			d -= 10.0
+		if d < best_d:
+			best_d = d
+			best = m
+	return best
+
+func _stay_seated(delta: float) -> void:
+	var m: Node3D = sitting._seat(seat) if seat >= 0 else null
+	if m == null:
+		m = _find_seat()
+		if m == null:
+			_follow(delta)   # no free seat here: waits beside me
+			return
+		seat = m.get_meta("id")
+		seat_mode = "sit"
+		act = {}
+		_snap = true
+	flying = false
+	stool = str(m.get_meta("kind")) == "stool"
+	var yaw := m.global_rotation.y
+	if seat_mode == "lap_top":
+		var mine: Node3D = sitting._seat(sitting.seat)
+		if mine:
+			yaw = mine.global_rotation.y
+			pos = mine.global_position + Vector3(sin(yaw), 0, cos(yaw)) * 1.36 * UNIT - Vector3(0, 1.35 * UNIT, 0)
+			ry = yaw + PI / 2.0
+	else:
+		pos = m.global_position - Vector3(0, 1.9 * UNIT, 0)
+		ry = yaw
+	y_smooth = pos.y
+	if not act.is_empty():
+		act["t"] += delta
+		if act["t"] >= Acts.duration(act["type"]):
+			act = {}
+
+func _follow(delta: float) -> void:
 	if act.is_empty():
 		flying = player.flying
 		var to_me := Vector3(player.position.x - pos.x, 0, player.position.z - pos.z)
@@ -72,25 +165,24 @@ func _physics_process(delta: float) -> void:
 		pos.y = y_smooth
 	else:
 		_run_act(delta)
-	_send += delta
-	if _send >= SEND_EVERY:
-		_send = 0.0
-		_emit_state()
 
 var _was_moving := false
 
 func _emit_state() -> void:
 	var st := {
 		"v": 2, "x": pos.x, "y": pos.y, "z": pos.z, "ry": ry,
-		"air": flying, "sd": false, "sm": "", "si": -1, "st": false, "hy": 0.0, "em": "",
-		"fl": flying and act.is_empty(), "ac": str(act.get("type", "")), "sk": "girl",
+		"air": flying and not riding and seat < 0, "sd": riding, "sm": seat_mode, "si": seat, "st": stool, "hy": 0.0, "em": "",
+		"fl": flying and act.is_empty() and not riding and seat < 0, "ac": str(act.get("type", "")), "sk": "girl", "snap": _snap,
 	}
 	Live.state_received.emit(ID, st)
 
 # ---------- acts: both stand `gap` apart around the midpoint (same maths as social.gd, other side) ----------
 
 func _start_act(type: String, gap: float) -> void:
-	if not act.is_empty():
+	if not act.is_empty() or riding:
+		return
+	if seat >= 0:   # seated: the body stays on the seat, only the pose plays
+		act = {"type": type, "t": 0.0}
 		return
 	var me := player.position
 	var d := Vector3(pos.x - me.x, 0, pos.z - me.z)   # from me to the bot
@@ -124,18 +216,28 @@ func _on_event(to_id: String, ev: Dictionary) -> void:
 			await get_tree().create_timer(0.7).timeout
 			if not is_inside_tree():
 				return
-			var reply: String = ["yes", "shy", "kick"][_turn % 3]
+			var replies := ["yes", "shy"] if seat >= 0 else ["yes", "shy", "kick"]
+			var reply: String = replies[_turn % replies.size()]
 			_turn += 1
 			Live.event_received.emit({"type": reply, "from": ID})
 			match reply:
 				"yes":
+					if seat >= 0 and seat_mode == "sit":
+						seat_mode = "lap_bottom"   # I asked, so I am the one on the lap
 					_start_act("kiss", 0.85)
 				"shy":
 					_start_act("shy", 0.0)
 				"kick":
 					_start_act("kick", 2.4)
 		"yes":   # I accepted the bot's request
+			if seat >= 0 and seat_mode == "sit":
+				seat_mode = "lap_top"
+				_snap = true
 			_start_act("kiss", 0.85)
+		"lapoff":
+			if seat >= 0:
+				seat_mode = "sit"
+				_snap = true
 		"kick":  # I kicked the bot
 			_start_act("fall", 2.4)
 

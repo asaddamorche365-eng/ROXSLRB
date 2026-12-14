@@ -27,6 +27,7 @@ var camera_yaw := 0.0
 var jump_held := false
 var locked := false   # 9.4 - partner act playing (social.gd): no walking / jumping
 var sitting := false  # 9.5 - on a seat or a lap (sitting.gd places me): no physics at all
+var on_dragon := false   # dragon.gd: UP / DOWN buttons
 var flying := false      # 16.1 - FLY button / F key (toggle_fly); no gravity, stick = move, UP/DOWN = height
 var down_held := false   # 16.1 - DOWN button / Shift while flying
 var _fly_grace := 0.0

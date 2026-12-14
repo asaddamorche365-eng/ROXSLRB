@@ -50,6 +50,33 @@ void fragment() {
 }
 """
 
+static var _ground: StandardMaterial3D
+
+# The one textured grass ground used by the world and every lawn, so no map shows as a
+# different coloured square. World triplanar: the tiles continue across meshes.
+static func ground_material() -> StandardMaterial3D:
+	if _ground:
+		return _ground
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var img := Image.create_empty(128, 128, false, Image.FORMAT_RGB8)
+	img.fill(Color("#4a7a2a"))
+	var tones := [Color("#3d6a20"), Color("#5a8c30"), Color("#355c1c"), Color("#659a37"), Color("#528429")]
+	for i in 1800:
+		var x := rng.randi() % 128
+		var y := rng.randi() % 128
+		var c: Color = tones[rng.randi() % tones.size()]
+		img.set_pixel(x, y, c)
+		img.set_pixel(x, (y + 1) % 128, c)
+	img.generate_mipmaps()
+	_ground = StandardMaterial3D.new()
+	_ground.albedo_texture = ImageTexture.create_from_image(img)
+	_ground.roughness = 1.0
+	_ground.uv1_triplanar = true
+	_ground.uv1_world_triplanar = true
+	_ground.uv1_scale = Vector3.ONE / (7.0 * UNIT)
+	return _ground
+
 var material: ShaderMaterial
 var world: Node
 var lawn := Rect2()

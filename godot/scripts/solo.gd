@@ -5,6 +5,7 @@ extends "res://scripts/world.gd"
 const Maps := preload("res://scripts/maps.gd")
 const Streamer := preload("res://scripts/streamer.gd")
 const Roads := preload("res://scripts/roads.gd")
+const Grass := preload("res://scripts/grass.gd")
 const Landscape := preload("res://scripts/landscape.gd")
 
 var live_mode := Live.is_active() and not Live.room_info.is_empty()   # 9.3: opened by Join/Create Map
@@ -54,7 +55,7 @@ func _shared_ground() -> void:
 			Rect2(g.position.x, h.position.y, h.position.x - g.position.x, h.size.y),
 			Rect2(h.end.x, h.position.y, g.end.x - h.end.x, h.size.y)]:
 		var c := r.get_center()
-		_block(Vector3(r.size.x, 1, r.size.y), Vector3(c.x, -0.53, c.y), Color("#426b24"))
+		_block(Vector3(r.size.x, 1, r.size.y), Vector3(c.x, -0.53, c.y), Color("#426b24"), Grass.ground_material())
 	var mid := g.get_center()
 	for side in [-1, 1]:   # invisible walls round the whole world only
 		_block(Vector3(1, 90, g.size.y), Vector3(mid.x + side * (g.size.x + 1) / 2.0, 45, mid.y), Color.TRANSPARENT)

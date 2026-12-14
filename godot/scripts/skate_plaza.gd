@@ -63,7 +63,7 @@ func _materials() -> void:
 	steel.roughness = 0.4
 	mats["steel"] = steel
 	mats["lamp"] = _plain(Color("#fef9c3"), true)
-	mats["grass"] = _tex_mat(_grass_tex(), 7.0)
+	mats["grass"] = Grass.ground_material()
 
 # Floor texture of the slab: concrete with joints, teal + orange ring, white stripes, yellow bars.
 func _floor_tex() -> ImageTexture:

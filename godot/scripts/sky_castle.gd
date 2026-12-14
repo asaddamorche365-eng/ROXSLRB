@@ -38,7 +38,8 @@ func _ready() -> void:
 
 # 11.2: never free the castle while I am on its dragon
 func busy() -> bool:
-	return dragon != null and dragon.riding
+	# 11.5: also while it is parked away from the island, or it would be lost with the chunk
+	return dragon != null and (dragon.riding or Vector2(dragon.x, dragon.z).length() > 40.0 or dragon.y < -2.0)
 
 func _process(delta: float) -> void:
 	_kit_process(delta)

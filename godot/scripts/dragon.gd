@@ -13,7 +13,8 @@ const TOES := ["Bip01_L_Toe0Nub", "Bip01_L_Toe1Nub", "Bip01_L_Toe2Nub", "Bip01_R
 const HIP_HEIGHT := 0.9                  # character feet to hips (m)
 const RIDE_RANGE := 8.0                  # m from the dragon centre to the Ride button
 const CAM_MUL := 26.0 / 17.0             # camera pulls back while riding
-const FLY_RANGE := 40.0                  # 11.5: m from the island centre; the dragon stays in the Sky Castle chunk
+const WORLD := Rect2(-194, -334, 388, 508)   # where it may go (solo.gd GROUND, 6 m inside the walls)
+const CEILING := 160.0                   # world height (m), same as the Fly button
 
 var island_r := 74.0                     # set by sky_castle.gd
 var wall_half := 34.0
@@ -182,22 +183,30 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- helpers
 
+# chunk-space height of what is under the dragon: the island deck, else the world below it
 func _floor_at(px: float, pz: float) -> float:
-	return 0.0 if Vector2(px, pz).length() < (island_r + 2.0) * UNIT else -1000.0
+	if y > -2.0 and Vector2(px, pz).length() < (island_r + 2.0) * UNIT:
+		return 0.0
+	var hit := _ray(Vector3(px, y + 1.5, pz), Vector3(px, y - 400.0, pz))
+	return to_local(hit["position"]).y if not hit.is_empty() else -1000.0
 
 func _place() -> void:
 	pivot.position = Vector3(x, y, z)
 	pivot.rotation = Vector3(0.0, yaw, 0.0)
 
 func _blocked_ray(from: Vector3, to: Vector3) -> bool:
+	return not _ray(from, to).is_empty()
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(to_global(from), to_global(to))
 	if world and world.get("player"):
 		q.exclude = [(world.get("player") as CollisionObject3D).get_rid()]
-	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return get_world_3d().direct_space_state.intersect_ray(q)
 
 # walking: the rim and anything solid (walls, keep, trees) in the way
 func _ground_blocked(nx: float, nz: float) -> bool:
-	if Vector2(nx, nz).length() > (island_r - 7.0) * UNIT:
+	var rim := (island_r - 7.0) * UNIT   # walking on the island: do not step off the edge
+	if absf(y) < 2.0 and Vector2(x, z).length() < rim and Vector2(nx, nz).length() > rim:
 		return true
 	var dir := Vector2(nx - x, nz - z)
 	if dir.length() < 0.0001:
@@ -213,7 +222,7 @@ func _ground_blocked(nx: float, nz: float) -> bool:
 
 # flying below roof height: only the castle wall square is solid (circle inside the yard, never cross the walls)
 func _fly_blocked(nx: float, nz: float) -> bool:
-	if y >= 32.0 * UNIT:
+	if y >= 32.0 * UNIT or y < -4.0:
 		return false
 	var edge := (wall_half + 3.0) * UNIT
 	var inside_new := absf(nx) < edge and absf(nz) < edge
@@ -283,22 +292,25 @@ func _toggle_ride() -> void:
 		wing_until = clock + 2.5
 		player.character.stop_emote()
 		player.character.seated = true
+		player.on_dragon = true
 		player.set_physics_process(false)
 		player.velocity = Vector3.ZERO
 		world.get("camera").set("dist_mul", CAM_MUL)
-		_say("Dragon! Joystick = move, hold JUMP = fly up, let go = glide down")
+		_say("Dragon! Joystick = move, UP = fly higher, DOWN = dive")
 	elif not _air():
 		riding = false
 		speed = 0.0
 		vy = 0.0
 		player.character.seated = false
+		player.on_dragon = false
 		player.character.rotation = Vector3(0.0, player.character.rotation.y, 0.0)
 		player.set_physics_process(true)
 		world.get("camera").set("dist_mul", 1.0)
-		var spot := Vector3(x + cos(yaw) * 4.0, 0.2, z - sin(yaw) * 4.0)
+		var spot := Vector3(x + cos(yaw) * 4.0, y + 0.2, z - sin(yaw) * 4.0)
 		for pr in [[4.0, 0.0], [4.0, PI], [5.0, 0.7], [5.0, -0.7], [5.0, 2.4], [5.0, -2.4], [6.0, 1.5], [6.0, -1.5]]:
-			var c := Vector3(x + cos(yaw + pr[1]) * pr[0], 0.3, z - sin(yaw + pr[1]) * pr[0])
-			if Vector2(c.x, c.z).length() < (island_r - 4.0) * UNIT and not _blocked_ray(Vector3(x, 1.0, z), c + Vector3(0, 0.7, 0)):
+			var c := Vector3(x + cos(yaw + pr[1]) * pr[0], y + 0.3, z - sin(yaw + pr[1]) * pr[0])
+			var on_island := absf(y) > 2.0 or Vector2(c.x, c.z).length() < (island_r - 4.0) * UNIT
+			if on_island and not _blocked_ray(Vector3(x, y + 1.0, z), c + Vector3(0, 0.7, 0)):
 				spot = c
 				break
 		player.position = to_global(spot)
@@ -332,7 +344,9 @@ func _process(delta: float) -> void:
 		var air0 := _air()
 		var top := (30.0 if air0 else 15.0) * UNIT * mag
 		speed += (top - speed) * minf(1.0, delta * (1.6 if air0 else 2.2))
-		var next := Vector2(x + sin(yaw) * speed * delta, z + cos(yaw) * speed * delta).limit_length(FLY_RANGE)
+		var home := (get_parent() as Node3D).position
+		var next := Vector2(x + sin(yaw) * speed * delta, z + cos(yaw) * speed * delta)
+		next = next.clamp(WORLD.position - Vector2(home.x, home.z), WORLD.end - Vector2(home.x, home.z))
 		var nx := next.x
 		var nz := next.y
 		var blocked: Callable = _fly_blocked if air0 else _ground_blocked
@@ -349,12 +363,12 @@ func _process(delta: float) -> void:
 		var up := 0.0
 		if controls.get("jump") or Input.is_physical_key_pressed(KEY_SPACE):
 			up = 1.0
-		elif Input.is_physical_key_pressed(KEY_SHIFT):
+		elif controls.get("down") or Input.is_physical_key_pressed(KEY_SHIFT):
 			up = -1.0
 		var want_vy := up * 16.0 * UNIT if up != 0.0 else (-5.0 * UNIT if y > f + 0.3 * UNIT else 0.0)
 		vy += (want_vy - vy) * minf(1.0, delta * 2.5)
 		if vy > 0.2 * UNIT or y > f + 0.05 * UNIT:
-			y = minf(f + 260.0 * UNIT, y + vy * delta)
+			y = minf(CEILING - home.y, y + vy * delta)
 			if y <= f:
 				y = f
 				vy = 0.0

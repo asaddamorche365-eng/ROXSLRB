@@ -92,3 +92,6 @@ Current: STEP 7 COMPLETE (7.4 done). Step 8 COMPLETE. STEP 9 COMPLETE (9.5 done)
 - User writes Banglish, wants short replies, step-by-step with verification.
 
 - Godot 4.3 binary for local checks: curl -L https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip (works in the sandbox).
+
+- 17.3 (no build yet): one textured grass ground for world + lawns (Grass.ground_material); dragon flies over the whole world with UP/DOWN buttons; test bot rides behind me and sits / lap-kisses with me; new kiss / shy / kick / fall animations (torso bends at hips, feet stay).
+  Checked under Xvfb: acts, sitting together, lap kiss, riding + flying. NOT verified: dragon landing away from the island (in one run it stopped ~0.8 m above ground, so "Get off" stayed disabled), ground colour close-up at the villa lawn edge.

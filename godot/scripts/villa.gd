@@ -49,7 +49,7 @@ func _materials() -> void:
 	mats["tile"] = _tex_mat(_pattern(64, 2, 2, Color("#9a9288"), Vector2(30, 40) / 360.0, Vector2(0.02, 0.07), Vector2(0.9, 0.97), 22), 7.0)
 	mats["stone"] = _tex_mat(_pattern(128, 8, 4, Color("#4a463f"), Vector2(28, 36) / 360.0, Vector2(0.05, 0.12), Vector2(0.45, 0.62), 23), 6.0)
 	mats["deck"] = _tex_mat(_pattern(64, 6, 1, Color("#3d2b1a"), Vector2(26, 32) / 360.0, Vector2(0.2, 0.3), Vector2(0.5, 0.62), 24), 6.0)
-	mats["grass"] = _tex_mat(_grass_tex(), 7.0)
+	mats["grass"] = Grass.ground_material()
 	mats["books"] = _tex_mat(_books_tex(), 6.0)
 	var named := {"cream": "#f0e8da", "plasterIn": "#f4ede0", "wood": "#9a6a3c", "woodDark": "#5b3a1f", "woodLight": "#c99a62",
 		"black": "#22262c", "white": "#f7f5f0", "fabric": "#6b7f94", "fabric2": "#b86b4b", "cushion": "#e8d9b5", "leather": "#5a3b2a",

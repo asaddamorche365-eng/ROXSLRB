@@ -23,6 +23,7 @@ var players_label: Label   # 8.3: players in the live map
 var bubble: Label3D
 var map_menu: Control
 var fly_button: Button
+var _fly_styled := false
 var test_bot: Node   # 17.1
 var net_sync: Node
 
@@ -45,6 +46,7 @@ func _ready() -> void:
 	net_sync.player = player
 	add_child(net_sync)
 	var sitting := Sitting.new()   # 9.5: seats and laps
+	sitting.name = "Sitting"
 	sitting.player = player
 	sitting.net_sync = net_sync
 	add_child(sitting)
@@ -112,6 +114,7 @@ func _on_test_bot(on: bool) -> void:
 	if on:
 		test_bot = TestBot.new()
 		test_bot.player = player
+		test_bot.sitting = get_node("Sitting")
 		add_child(test_bot)
 	elif test_bot and is_instance_valid(test_bot):
 		test_bot.queue_free()
@@ -122,8 +125,6 @@ func _toggle_fly() -> void:
 	if get_tree().paused:
 		return
 	player.toggle_fly()
-	controls.flying = player.flying
-	_style_fly(player.flying)
 
 func _style_fly(on: bool) -> void:
 	fly_button.text = "Land" if on else "Fly"
@@ -165,8 +166,9 @@ func _physics_process(_delta: float) -> void:
 	player.move = controls.move
 	player.jump_held = controls.jump
 	player.down_held = controls.down
-	if controls.flying != player.flying:   # also when the player lands / is stopped by a seat, board, act
-		controls.flying = player.flying
+	controls.flying = player.flying or player.on_dragon   # UP / DOWN buttons
+	if _fly_styled != player.flying:   # also when the player lands / is stopped by a seat, board, act
+		_fly_styled = player.flying
 		_style_fly(player.flying)
 	player.camera_yaw = camera.yaw
 	if player.position.y < -10.0:
@@ -205,7 +207,7 @@ func _build_sky() -> void:
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	add_child(sun)
 
-func _block(size: Vector3, at: Vector3, color: Color) -> void:
+func _block(size: Vector3, at: Vector3, color: Color, material: Material = null) -> void:
 	var body := StaticBody3D.new()
 	body.position = at
 	var box := BoxShape3D.new()
@@ -220,7 +222,7 @@ func _block(size: Vector3, at: Vector3, color: Color) -> void:
 		mat.albedo_color = color
 		var instance := MeshInstance3D.new()
 		instance.mesh = mesh
-		instance.material_override = mat
+		instance.material_override = material if material else mat
 		body.add_child(instance)
 	add_child(body)
 
