@@ -12,12 +12,12 @@ Test method: Godot 4.3 under Xvfb (see tests notes in PROGRESS.md, `-s` script, 
 ## Steps
 
 ### 1. Pan (hit the partner)
-- [ ] 1.1 Import frying_pan.glb: fit to ~0.45 m, find the grip end, put it in the right hand (Classic ArmR node / bone skins hand bone). Show/hide with a "Pan" button (like Skate button).
-- [ ] 1.2 Swing animation: arm up then down, 0.4 s, cooldown 0.6 s. Gentle, no repeating leg stomp.
-- [ ] 1.3 Partner target: nearest other character within 1.6 m in front. In Solo add a dummy partner (idle blocky character) so it can be tested.
-- [ ] 1.4 Hit count per target: 2-3 hits (random threshold 2..3, hits reset after 5 s without a hit). Small knock-back + flash on each hit.
-- [ ] 1.5 Fall: at the threshold the target falls (rotate model flat, no input) for ~3 s, then stands up. Hit while down does nothing.
-- [ ] 1.6 Run the whole thing in Xvfb test, screenshots.
+- [x] 1.1 Import frying_pan.glb: fit to ~0.45 m, find the grip end, put it in the right hand (Classic ArmR node / bone skins hand bone). Show/hide with a "Pan" button (like Skate button).
+- [x] 1.2 Swing animation: arm up then down, 0.4 s, cooldown 0.6 s. Gentle, no repeating leg stomp.
+- [x] 1.3 Partner target: nearest other character within 1.6 m in front. In Solo add a dummy partner (idle blocky character) so it can be tested.
+- [x] 1.4 Hit count per target: 2-3 hits (random threshold 2..3, hits reset after 5 s without a hit). Small knock-back + flash on each hit.
+- [x] 1.5 Fall: at the threshold the target falls (rotate model flat, no input) for ~3 s, then stands up. Hit while down does nothing.
+- [x] 1.6 Run the whole thing in Xvfb test, screenshots.
 
 ### 2. Car (drive, partner can ride)
 - [ ] 2.1 Import car_pantera.glb: scale to ~4.3 m long, find wheel nodes, check facing (raw x is long axis), bake into one scene scripts/car.gd. Check texture size, shrink if > 2048.
