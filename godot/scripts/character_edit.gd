@@ -4,6 +4,7 @@ extends Control
 
 const Character := preload("res://scripts/character.gd")
 const Hair := preload("res://scripts/hair.gd")
+const Dress := preload("res://scripts/dress.gd")
 const LOBBY := "res://scenes/lobby.tscn"
 const SKIN_COLORS := [0xf5cba7, 0xe0ac7c, 0xc68642, 0x8d5524]
 const OUTFIT_COLORS := [0x27242f, 0x7a2334, 0x26406e, 0x6b3f8f]
@@ -125,6 +126,7 @@ func _build_panel() -> Control:
 	_swatches(rows, "Hair colour", "", "hair_color", Hair.COLORS)
 	_swatches(rows, "Skin", "", "skin_color", SKIN_COLORS)
 	_swatches(rows, "Outfit", "", "outfit_color", OUTFIT_COLORS)
+	_dresses(rows)
 	_slider(rows, "Height", "body", "height", 0.9, 1.1)
 	_slider(rows, "Waist", "body", "waist", 0.85, 1.1)
 	_slider(rows, "Hips", "body", "hips", 0.9, 1.3)
@@ -157,6 +159,18 @@ func _row(parent: Control, title: String, content: Control) -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(content)
 	parent.add_child(row)
+
+func _dresses(parent: Control) -> void:
+	var box := HFlowContainer.new()
+	var names := ["None"]
+	for d in Dress.LIST:
+		names.append(d["name"])
+	for i in names.size():
+		var b := _button(names[i], Color("#2f80ed"))
+		b.pressed.connect(_set_value.bind("", "dress", i))
+		box.add_child(b)
+		marks.append(func(): b.modulate.a = 1.0 if look["dress"] == i else 0.45)
+	_row(parent, "Dress", box)
 
 # group = "" for a top-level field of look, else "body" / "makeup"
 func _swatches(parent: Control, title: String, group: String, key: String, palette: Array) -> void:
@@ -211,6 +225,7 @@ func _save() -> void:
 	save_button.disabled = false
 	if r["ok"] and typeof(r["data"]) == TYPE_DICTIONARY:
 		user["avatar"] = r["data"]["avatar"]
+		user["avatar"]["dress"] = look["dress"]   # an older server drops this field: keep it on the phone
 		Save.set_value("user", user)
 		Save.set_value("skin", "default")
 		Loader.go(LOBBY)

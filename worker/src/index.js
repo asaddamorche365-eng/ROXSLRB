@@ -147,6 +147,7 @@ function sanitizeAvatar(a) {
     makeup: { lip: num(mk.lip, 0, 0xffffff, 0), shadow: num(mk.shadow, 0, 0xffffff, 0), blush: num(mk.blush, 0, 2, 1) },
     skinColor: num(a.skinColor, 0, 0xffffff, 0xe0ac7c),
     outfitColor: num(a.outfitColor, 0, 0xffffff, 0x27242f),
+    dress: Math.round(num(a.dress, 0, 32, 0)),
   };
 }
 

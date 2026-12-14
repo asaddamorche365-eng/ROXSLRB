@@ -3,6 +3,7 @@ extends RefCounted
 # feet at y=0, about 5.25 tall, facing +Z. Arm / leg pivots are named for animation (4.3, 5.2).
 
 const Hair := preload("res://scripts/hair.gd")
+const Dress := preload("res://scripts/dress.gd")
 const UNITS_TALL := 5.25
 static var _cache := {}   # parsed limb data and built hair, so sliders can rebuild quickly
 
@@ -15,6 +16,9 @@ static func build(look: Dictionary) -> Node3D:
 	var outfit := Hair.color(int(look.get("outfit_color", 0x27242f)))
 	var cloth := _mat(outfit)
 	var pants := _mat(outfit.darkened(0.25))
+	var dress := Dress.info(int(look.get("dress", 0)))
+	if not dress.is_empty():
+		pants = _mat(Hair.color(int(dress["pants"])))
 	var shoe := _mat(Hair.color(0x0d0c10))
 	var root := Node3D.new()
 	var body: Dictionary = look.get("body", {})
@@ -24,19 +28,26 @@ static func build(look: Dictionary) -> Node3D:
 	var leg_x := clampf(0.48 * hips, 0.43, 0.62)
 
 	var torso := _pivot(root, "Torso", Vector3(0, 2.82, 0))
-	_box(torso, Vector3(torso_w, 1.85, 0.95), Vector3.ZERO, cloth)
-	if 1.9 * hips > torso_w + 0.08:
-		_box(torso, Vector3(1.9 * hips, 0.75, 1.0), Vector3(0, -0.78, 0), cloth)
-	var print_mesh := QuadMesh.new()
-	print_mesh.size = Vector2(torso_w, 1.85)
-	var print_mat := _mat(Color.WHITE)
-	print_mat.albedo_texture = load("res://assets/avatar/torso_%s.png" % ("f" if female else "m"))
-	print_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_add(torso, print_mesh, Vector3(0, 0, 0.48), print_mat)
+	if dress.is_empty():
+		_box(torso, Vector3(torso_w, 1.85, 0.95), Vector3.ZERO, cloth)
+		if 1.9 * hips > torso_w + 0.08:
+			_box(torso, Vector3(1.9 * hips, 0.75, 1.0), Vector3(0, -0.78, 0), cloth)
+		var print_mesh := QuadMesh.new()
+		print_mesh.size = Vector2(torso_w, 1.85)
+		var print_mat := _mat(Color.WHITE)
+		print_mat.albedo_texture = load("res://assets/avatar/torso_%s.png" % ("f" if female else "m"))
+		print_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_add(torso, print_mesh, Vector3(0, 0, 0.48), print_mat)
+	else:   # skin underneath, the shirt around it (its transparent parts show the skin)
+		_box(torso, Vector3(torso_w, 1.85, 0.95), Vector3.ZERO, skin)
+		_add(torso, Dress.torso_mesh(Vector3(torso_w + 0.012, 1.862, 0.962)), Vector3.ZERO, Dress.material(dress))
+		if 1.9 * hips > torso_w + 0.08:   # hips below the shirt
+			_box(torso, Vector3(1.9 * hips, 0.3, 1.0), Vector3(0, -1.08, 0), pants)
 
 	# hip block and belt, closing the gap between the shirt and the rounded thighs
 	_box(torso, Vector3(minf(torso_w, leg_x * 2.0 + 0.9) - 0.02, 0.5, 0.93), Vector3(0, -0.95, 0), pants)
-	_box(torso, Vector3(torso_w + 0.02, 0.12, 0.97), Vector3(0, -0.7, 0), shoe)
+	if dress.is_empty():   # belt
+		_box(torso, Vector3(torso_w + 0.02, 0.12, 0.97), Vector3(0, -0.7, 0), shoe)
 
 	if not _cache.has("limbs"):
 		_cache["limbs"] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/avatar/limbs.json"))
@@ -50,6 +61,8 @@ static func build(look: Dictionary) -> Node3D:
 		_limb(elbow, limbs["aL"], sx, cloth)
 		var wrist := _pivot(elbow, "Wrist", Vector3(0, j["wrist"], 0))
 		_limb(wrist, limbs["aH"], sx, skin)
+		if not dress.is_empty():
+			_dress_arm(arm, elbow, wrist, dress, sx < 0)
 
 		var leg := _pivot(root, "Leg" + side, Vector3(sx * leg_x, 1.9, 0))
 		_limb(leg, limbs["lU"], sx, pants)
@@ -80,6 +93,20 @@ static func build(look: Dictionary) -> Node3D:
 		built.free()
 	_add(head, _cache[key][0], Vector3.ZERO, _cache[key][1])
 	return root
+
+# Swap the arm materials for the shirt sleeve. -x is the character's right arm.
+static func _dress_arm(arm: Node3D, elbow: Node3D, wrist: Node3D, dress: Dictionary, right: bool) -> void:
+	var parts := [[arm.get_child(0), Vector3.ZERO], [elbow.get_child(0), elbow.position],
+		[wrist.get_child(0), elbow.position + wrist.position]]
+	var box := AABB()
+	for i in parts.size():
+		var a: AABB = (parts[i][0] as MeshInstance3D).mesh.get_aabb()
+		a.position += parts[i][1]
+		box = a if i == 0 else box.merge(a)
+	for i in (3 if dress["gloves"] else 2):
+		var m := parts[i][0] as MeshInstance3D
+		m.mesh = Dress.wrap_arm(m.mesh as ArrayMesh, parts[i][1], box, right)
+		m.material_override = Dress.material(dress)
 
 # Face = stacked transparent layers on a curved patch in front of the head.
 static func _face(head: Node3D, look: Dictionary, female: bool) -> void:

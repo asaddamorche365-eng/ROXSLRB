@@ -48,7 +48,7 @@ var _sk_yaw := 0.0
 var _sk_base := Transform3D.IDENTITY   # model transform before skating
 var music: AudioStreamPlayer
 var rest := {}   # rest positions of the "Classic" parts
-var look := {}   # gender, hair, hair_color, skin_color, outfit_color, body, makeup
+var look := {}   # gender, hair, hair_color, skin_color, outfit_color, dress, body, makeup
 
 # The chosen skin is kept on the phone (the server avatar has no skin field).
 static func saved_skin(stored: String) -> String:
@@ -65,6 +65,7 @@ static func saved_look(avatar: Variant) -> Dictionary:
 		"hair_color": int(a.get("hairColor", 0)),
 		"skin_color": int(a.get("skinColor", 0xe0ac7c)),
 		"outfit_color": int(a.get("outfitColor", 0x27242f)),
+		"dress": int(a.get("dress", 0)),
 		"body": {"height": float(body.get("height", 1.0)), "waist": float(body.get("waist", 1.0)), "hips": float(body.get("hips", 1.0))},
 		"makeup": {"lip": int(makeup.get("lip", 0)), "shadow": int(makeup.get("shadow", 0)), "blush": float(makeup.get("blush", 1.0))},
 	}
@@ -72,7 +73,7 @@ static func saved_look(avatar: Variant) -> Dictionary:
 # Body for PUT /api/me/avatar.
 static func to_avatar(name: String, l: Dictionary) -> Dictionary:
 	return {"name": name, "gender": l["gender"], "hair": l["hair"], "hairColor": l["hair_color"],
-		"skinColor": l["skin_color"], "outfitColor": l["outfit_color"], "body": l["body"], "makeup": l["makeup"]}
+		"skinColor": l["skin_color"], "outfitColor": l["outfit_color"], "dress": l["dress"], "body": l["body"], "makeup": l["makeup"]}
 
 func set_skin(id: String) -> void:
 	if not SKINS.has(id) or id == skin_id:
