@@ -35,6 +35,7 @@ var pitch := 0.0
 var roll := 0.0
 var dyaw := 0.0
 var snapped := false
+var lift := 0.0          # drawn height above y that keeps the toes on the ground (y itself = the floor when landed)
 var riding := false
 var clock := 0.0
 var wing_until := 0.0
@@ -191,7 +192,7 @@ func _floor_at(px: float, pz: float) -> float:
 	return to_local(hit["position"]).y if not hit.is_empty() else -1000.0
 
 func _place() -> void:
-	pivot.position = Vector3(x, y, z)
+	pivot.position = Vector3(x, y + lift, z)
 	pivot.rotation = Vector3(0.0, yaw, 0.0)
 
 func _blocked_ray(from: Vector3, to: Vector3) -> bool:
@@ -403,8 +404,10 @@ func _process(delta: float) -> void:
 		return
 	if not parked:
 		frozen = false
-	_place()
 	var airn := y > f + 1.2 * UNIT
+	if airn:
+		lift = lerpf(lift, 0.0, minf(1.0, delta * 4.0))
+	_place()
 	if anim:
 		if not parked:
 			anim.advance(delta * ts)
@@ -420,9 +423,9 @@ func _process(delta: float) -> void:
 			lo = minf(lo, (skel.global_transform * skel.get_bone_global_pose(b).origin).y)
 		if vy < 0.5 * UNIT and lo < 1.0e8 and f > -500.0:
 			var e := f - (lo - global_position.y)
-			y += e * minf(1.0, delta * 8.0) if snapped and not parked else e
+			lift += e * minf(1.0, delta * 8.0) if snapped and not parked else e
 			snapped = true
-			pivot.position.y = y
+			pivot.position.y = y + lift
 	if parked:
 		frozen = true
 	if saddle >= 0:
