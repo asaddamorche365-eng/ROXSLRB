@@ -7,11 +7,9 @@ Test method: Godot 4.3 under Xvfb (see tests notes in PROGRESS.md, `-s` script, 
 ## Files already in this branch
 - godot/assets/models/car_pantera.glb  (car, De Tomaso Pantera, 0.8 MB, raw size 800 x 166 x 500 units, 15 materials)
 - godot/assets/models/frying_pan.glb   (pan, 5 MB, raw size 365 x 219 x 35 units, 9 textures - shrink textures if phone is slow)
-- Uncommitted skate edits from before are committed here as WIP (character.gd, player.gd, world.gd). UNTESTED.
+- Skate was finished in another session (merged from godot-rewrite).
 
 ## Steps
-### 0. Skate WIP
-- [ ] 0.1 Test skate (Skate button, board, gentle single push, no leg pumping). Fix or revert.
 
 ### 1. Pan (hit the partner)
 - [ ] 1.1 Import frying_pan.glb: fit to ~0.45 m, find the grip end, put it in the right hand (Classic ArmR node / bone skins hand bone). Show/hide with a "Pan" button (like Skate button).
