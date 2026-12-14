@@ -291,6 +291,8 @@ func _seated_kiss(id: String, i_asked: bool) -> void:
 func _start_pair(type: String, id: String, gap: float) -> void:
 	_start_act(type, id, gap)
 
+var quiet_fall := false   # pan knock-down: pan.gd already played the clang, skip the thud
+
 func _start_act(type: String, id: String, gap: float) -> void:
 	var r := _remote(id)
 	if r == null or not act.is_empty():
@@ -299,7 +301,8 @@ func _start_act(type: String, id: String, gap: float) -> void:
 		Fx.play("pop")
 		Fx.buzz(60)
 	elif type == "fall" or type == "kick":
-		Fx.play("hit")
+		if not (quiet_fall and type == "fall"):
+			Fx.play("hit")
 		Fx.buzz(250 if type == "fall" else 60)
 	if sitting.sitting():
 		act = {"type": type, "t": 0.0, "with": id, "seated": true}

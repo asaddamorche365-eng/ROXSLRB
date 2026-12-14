@@ -6,6 +6,7 @@ const RATE := 22050
 const BUS_OF := {"sfx": "SFX", "music": "Music"}
 const STEP_DB := -26.0   # footsteps are very light (raise this if you want them louder)
 const STEP_COUNT := 8
+const FILES := {"pan_hit": ["res://assets/sounds/pan_hit.ogg", -6.0]}   # recorded clip + volume (dB)
 
 var streams := {}
 var voices: Array[AudioStreamPlayer] = []
@@ -34,6 +35,10 @@ func _ready() -> void:
 		"push": _make(0.09, 160.0, 90.0, 0.95, 0.3),         # 12.4 - foot scrapes the ground
 		"roll": _make_roll(),                                # 12.4 - wheels, loops (skate_sound.gd)
 	}
+	for id in FILES:
+		var clip := load(FILES[id][0]) as AudioStream
+		if clip:
+			streams[id] = clip
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
@@ -59,9 +64,12 @@ func set_enabled(key: String, on: bool) -> void:
 		AudioServer.set_bus_mute(AudioServer.get_bus_index(BUS_OF[key]), not on)
 
 func play(id: String) -> void:
+	if not streams.has(id):
+		return
 	var p := voices[next]
 	next = (next + 1) % voices.size()
 	p.stream = streams[id]
+	p.volume_db = FILES[id][1] if FILES.has(id) else 0.0
 	p.play()
 
 # one footstep: a recorded clip for the surface (never the same one twice in a row), tiny pitch change

@@ -194,6 +194,7 @@ func swing() -> void:
 	await get_tree().create_timer(0.36).timeout   # the smash lands
 	if target != "" and Live.players.has(target):
 		Live.send_event(target, {"type": "pan"})
+		Fx.play("pan_hit")   # one clang when the pan lands (the other player hears their own when it hits them)
 		Fx.buzz(40)
 	await get_tree().create_timer(0.42).timeout
 	if player.character.act_type == "pan":
@@ -211,10 +212,13 @@ func on_hit(from: String) -> void:
 	if not social.act.is_empty():
 		return   # already down
 	hits += 1
+	Fx.play("pan_hit")
 	Fx.buzz(60)
 	if hits >= hits_need:
 		hits = 0
 		social._toast(social._name_of(from) + " knocked you down with a pan!")
+		social.quiet_fall = true   # only the pan clang, not the extra thud
 		social._start_pair("fall", from, social.KICK_GAP)
+		social.quiet_fall = false
 	else:
 		social._toast(social._name_of(from) + " hit you with a pan!")
