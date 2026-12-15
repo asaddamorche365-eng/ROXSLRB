@@ -17,6 +17,7 @@ func _ready() -> void:
 	Save.set_value("solo_map", "meadow"); Save.set_value("graphics", prof)
 	var w: Node = load("res://scenes/solo.tscn").instantiate(); add_child(w)
 	for i in 40: await get_tree().process_frame
+	if w.get("sky_cycle") != null: w.sky_cycle.override_time = 0.5
 	var cam := Camera3D.new(); cam.fov = 65; cam.far = 900; w.add_child(cam); cam.make_current()
 	var B := Vector3(-250, 0, -1100)
 	await go(w, cam, "centre", B + Vector3(-120, 2, 120), B + Vector3(-120, 45, 190), B + Vector3(-120, 0, 90))

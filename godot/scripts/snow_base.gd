@@ -8,7 +8,7 @@ const SPAWN := Vector3(0.0, 1.0, 262.0)   # on the snow just south of the base
 const DIR := "res://assets/snow_base/"
 const Graphics := preload("res://scripts/graphics.gd")
 const Foliage := preload("res://scripts/foliage.gd")
-const SNOW := Color("#e8eff7")
+const SNOW := Color("#d9e2ec")
 const SLAB := Rect2(-500.0, -340.0, 1000.0, 640.0)   # x, z of the snow ground slab
 const PER_FRAME := 40                    # colliders created per frame
 const EVERY := 0.3
@@ -133,7 +133,7 @@ func _build_cell(key: String) -> void:
 			trees.append([Vector3(f[o], f[o + 1], f[o + 2]), maxf(f[o + 3], 3.0), "green", float(i) * 2.4, 1])   # shape 1 = the lighter tree (1.9k tris)
 		var parts := key.split("_")
 		var origin := Vector3((float(parts[0]) + 0.5) * cell_m, 0.0, (float(parts[1]) + 0.5) * cell_m)
-		Foliage.add_forest(cell, origin, trees, load_r + 60.0)
+		Foliage.add_forest(cell, origin, trees, 80.0 if Graphics.is_low() else 130.0)
 
 # colliders: kind, 3x4 rotation + origin (row major), size
 func _run_jobs() -> void:
