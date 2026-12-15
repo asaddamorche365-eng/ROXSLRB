@@ -9,3 +9,4 @@ Base model (head, hair, arms) by modernwarshipfan2009 - https://sketchfab.com/3d
 "boom karts skate park" by amogusstrikesback2 (CC-BY-4.0) - https://sketchfab.com/3d-models/boom-karts-skate-park-e114aad26a424d4685460be6099ec695
 "Fort island in the park" by FelixMatveev - https://sketchfab.com/3d-models/fort-island-in-the-park-a4342553bd974846a0b963bf5517218c (CC-BY-4.0, water and ground removed)
 "Turkey Oak Tree - Laser Scan / Point Cloud" by PhilHudson - https://sketchfab.com/3d-models/turkey-oak-tree-laser-scan-point-cloud-525551479aa24147a68e94d7df6fa234 (CC-BY-4.0, converted to leaf cards)
+"snow_usmc" Roblox place (the Snow Base, converted to simple shapes by tools/snow_base) - supplied by the game owner; author / licence not stated, check before a public release
