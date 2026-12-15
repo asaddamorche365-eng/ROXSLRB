@@ -130,7 +130,7 @@ func _build_cell(key: String) -> void:
 		var trees := []
 		for i in ntree:
 			var o := off + i * 4
-			trees.append([Vector3(f[o], f[o + 1], f[o + 2]), maxf(f[o + 3], 3.0), "green", float(i) * 2.4, i])
+			trees.append([Vector3(f[o], f[o + 1], f[o + 2]), maxf(f[o + 3], 3.0), "green", float(i) * 2.4, 1])   # shape 1 = the lighter tree (1.9k tris)
 		var parts := key.split("_")
 		var origin := Vector3((float(parts[0]) + 0.5) * cell_m, 0.0, (float(parts[1]) + 0.5) * cell_m)
 		Foliage.add_forest(cell, origin, trees, load_r + 60.0)
@@ -140,7 +140,7 @@ func _run_jobs() -> void:
 	var left := PER_FRAME
 	while left > 0 and not _jobs.is_empty():
 		var job: Array = _jobs[0]
-		var body: StaticBody3D = job[0]
+		var body = job[0]   # untyped: the cell may already be freed
 		if not is_instance_valid(body) or not body.is_inside_tree():
 			_jobs.pop_front()
 			continue

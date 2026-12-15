@@ -38,6 +38,15 @@ def main(src, out):
     cx = np.floor(pos[:, 0] / CELL).astype(int)
     cz = np.floor(pos[:, 2] / CELL).astype(int)
     tpos = np.stack([(T[:, 0] - X0) * S, (T[:, 1] - Y0) * S, (T[:, 2] - Z0) * S, T[:, 3] * S], axis=1) if len(T) else np.zeros((0, 4))
+    # trees: thin out crowds (min 7 m apart), height 8..16 m (the real ones are up to 33 m)
+    kept, seen = [], set()
+    for t in tpos:
+        k = (int(t[0] // 7), int(t[2] // 7))
+        if k in seen:
+            continue
+        seen.add(k)
+        kept.append([t[0], t[1], t[2], min(max(t[3], 8.0), 16.0)])
+    tpos = np.array(kept) if kept else np.zeros((0, 4))
     tcx = np.floor(tpos[:, 0] / CELL).astype(int)
     tcz = np.floor(tpos[:, 2] / CELL).astype(int)
 
