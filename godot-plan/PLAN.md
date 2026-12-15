@@ -2,12 +2,15 @@
 
 Goal: real native Android game (not WebView). Same Cloudflare server (worker/) is reused as backend. Old web game stays on `main` untouched.
 
-Rules
-- Work ONLY on branch `godot-rewrite`. Never touch `main`.
-- Do ONE sub-task at a time (e.g. 1.1). After each sub-task: commit, push, tick it below, add a line to PROGRESS.md.
-- If limit may end mid-work: stop at the last finished sub-task and push. Never leave work unpushed.
+Rules (for every AI that works on this branch - read first)
+- Work ONLY on branch `godot-rewrite`. Never touch `main`. Never print or store the GitHub token (use it only for the clone/push command).
+- Do ONE small sub-task at a time (e.g. 19.2). If a sub-task is big, split it in PLAN.md first. A sub-task = about 30-60 minutes of work.
+- Order after each sub-task: (1) COMMIT + PUSH FIRST, even before testing, so the work is safe if the AI limit ends; (2) tick it in PLAN.md and add one line to PROGRESS.md (can be in the same commit); (3) THEN test (godot --headless --import, Xvfb screenshots, ci-logs); (4) if the test finds a bug, fix it in a NEW commit and push again. Never keep finished work unpushed while testing.
+- If the limit may end mid-work: commit + push what exists and write in PROGRESS.md "stopped in the middle of X, next: ..." so the next AI continues from there.
+- EVERY file of the work goes into this branch (scripts, tools, converted data, notes) - the chat is lost when the limit ends. Exception: big files that are not ours (e.g. someone's Roblox .rbxl) are NOT committed (the repo is public); commit the converter + a compact export instead.
 - Native project goes in `godot/`. Old web code (web/, worker/public) is the reference to copy behaviour from.
-- Keep each step testable: end of every step = a working APK from GitHub Actions the user can install.
+- Keep each step testable: end of every step = a working APK from GitHub Actions the user can install ([build] in the commit message only when the change is user-visible).
+- Reply to the user in short Banglish.
 
 Legend: [ ] todo, [x] done
 
@@ -123,3 +126,21 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 - [x] 18.3 Character picks the mood from emote / partner act / jump / skate / dragon (character.gd _update_face)
 - [x] 18.4 Classic gets the same face reactions (face.gd setup_classic, user request)
 - [ ] 18.5 Phone check (needs a [build]; not run in Godot yet)
+
+## Step 19 - Snow USMC base ("city") from the user's Roblox place (user request; details + decisions in godot-plan/CITY_PLAN.md)
+- [x] 19.1 tools/snow_base/export.js: read the .rbxl, keep the base parts (50,374 parts + 410 tree crowns) -> tools/snow_base/parts.json.gz (the .rbxl itself is NOT in the repo)
+- [ ] 19.2 tools/snow_base/convert.py: bin the parts into 80 m cells -> godot/assets/snow_base/cell_X_Z.bin (MultiMesh buffers per shape + collider list + tree list) + index.json
+- [ ] 19.3 scripts/snow_base.gd: streams the cells near the player (MultiMesh per shape, vertex colours, colliders), snow ground slab, trees via Foliage.add_forest; placed north of Boom Park
+- [ ] 19.4 Road from the open world (avenue x=-90) to the base entrance; keep grass/trees off the base area; Teleport menu entry "Snow Base"
+- [ ] 19.5 Test (Xvfb screenshots, draw calls / tris per cell on low + high), [build], phone test
+
+## Step 20 - open ending (user request: after all the maps there is no wall, the world just continues)
+- [ ] 20.1 Remove the hard edge walls / invisible borders; ground and roads continue far past the last zone, fog hides the end
+- [ ] 20.2 Far safety limit (e.g. 2.5 km) that turns the player back softly, never a visible wall
+- [ ] 20.3 Test + [build]
+
+## Step 21 - vehicles on the roads: car, bicycle (skateboard exists in Step 12) (user request)
+- [ ] 21.1 Bicycle: ride / get off button, steer, speed, pose, others see it (like the skateboard)
+- [ ] 21.2 Car: drivable body (simple arcade physics), ride / get off, steering stick, others see it
+- [ ] 21.3 Car + bicycle parked at the Meadow start and at the Snow Base entrance (like the skateboard racks)
+- [ ] 21.4 Roads: all three (car, bicycle, skateboard) work on every road; test + [build]
