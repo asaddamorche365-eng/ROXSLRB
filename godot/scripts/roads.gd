@@ -15,6 +15,8 @@ const PATHS := [
 	[Vector2(100.0, 48.0), Vector2(100.0, -285.0)],
 	[Vector2(-90.0, -118.0), Vector2(100.0, -118.0)],
 	[Vector2(-90.0, -180.0), Vector2(100.0, -180.0)],
+	# Step 19.4: the long road north from Boom Park to the Snow Base (ground: solo.gd CORRIDOR)
+	[Vector2(-90.0, -300.0), Vector2(-90.0, -815.0), Vector2(-250.0, -836.0)],
 	# ways into the zones
 	[Vector2(6.0, 11.0), Vector2(0.0, 26.0), Vector2(0.0, 104.0)],
 	[Vector2(62.0, 48.0), Vector2(62.0, 27.0)],

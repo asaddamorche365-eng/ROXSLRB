@@ -131,7 +131,7 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 - [x] 19.1 tools/snow_base/export.js: read the .rbxl, keep the base parts (50,374 parts + 410 tree crowns) -> tools/snow_base/parts.json.gz (the .rbxl itself is NOT in the repo)
 - [x] 19.2 tools/snow_base/convert.py: bin the parts into 80 m cells -> godot/assets/snow_base/cell_X_Z.bin (MultiMesh buffers per shape + collider list + tree list) + index.json
 - [x] 19.3 scripts/snow_base.gd: streams the cells near the player (MultiMesh per shape, vertex colours, colliders), snow ground slab, trees via Foliage.add_forest; placed north of Boom Park
-- [ ] 19.4 Road from the open world (avenue x=-90) to the base entrance; keep grass/trees off the base area; Teleport menu entry "Snow Base"
+- [x] 19.4 Road from the open world (avenue x=-90) to the base entrance; keep grass/trees off the base area; Teleport menu entry "Snow Base"
 - [ ] 19.5 Test (Xvfb screenshots, draw calls / tris per cell on low + high), [build], phone test
 
 ## Step 20 - open ending (user request: after all the maps there is no wall, the world just continues)

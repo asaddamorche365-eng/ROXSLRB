@@ -29,7 +29,7 @@ const LIST := [
 	{"id": "campground", "radius": 32.0, "offset": Vector3(145, 0, -255), "title": "Pine Campgrounds", "color": "#166534", "script": "res://scripts/zone.gd", "walk_only": true},
 	{"id": "hoops", "radius": 17.0, "offset": Vector3(45, 0, -148), "title": "Hoops Court", "color": "#c2703d", "script": "res://scripts/zone.gd", "walk_only": true},
 	# Step 19: the Snow USMC base (Roblox place), far north of Boom Park, streams its own 80 m cells
-	{"id": "snow_base", "radius": 520.0, "offset": Vector3(-250, 0, -1100), "title": "Snow Base", "color": "#94a3b8", "script": "res://scripts/snow_base.gd", "walk_only": true},
+	{"id": "snow_base", "radius": 520.0, "offset": Vector3(-250, 0, -1100), "title": "Snow Base", "color": "#94a3b8", "script": "res://scripts/snow_base.gd"},
 	{"id": "beach", "radius": 75.0, "offset": Vector3(0, 0, 112), "title": "Sunny Beach & Lighthouse", "color": "#eab308", "script": "res://scripts/zone.gd", "walk_only": true},
 ]
 

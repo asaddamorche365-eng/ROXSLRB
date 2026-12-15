@@ -7,6 +7,7 @@ const Streamer := preload("res://scripts/streamer.gd")
 const Roads := preload("res://scripts/roads.gd")
 const Grass := preload("res://scripts/grass.gd")
 const Landscape := preload("res://scripts/landscape.gd")
+const SnowBase := preload("res://scripts/snow_base.gd")
 
 var live_mode := Live.is_active() and not Live.room_info.is_empty()   # 9.3: opened by Join/Create Map
 var entry := _pick_entry()
@@ -46,6 +47,7 @@ func _build_map() -> void:
 const GROUND := Rect2(-200, -340, 400, 520)   # x, z
 # 13.2: Boom Park has a bowl that goes below y = 0, so the shared ground is open under it
 const BOWL := Rect2(-2.6, -241.0, 13.5, 6.5)
+const CORRIDOR := Rect2(-160, -800, 140, 460)   # 19.4: green ground north of the world (z -340..-800) up to the Snow Base
 
 func _shared_ground() -> void:
 	var g := GROUND
@@ -56,10 +58,43 @@ func _shared_ground() -> void:
 			Rect2(h.end.x, h.position.y, g.end.x - h.end.x, h.size.y)]:
 		var c := r.get_center()
 		_block(Vector3(r.size.x, 1, r.size.y), Vector3(c.x, -0.53, c.y), Color("#426b24"), Grass.ground_material())
-	var mid := g.get_center()
-	for side in [-1, 1]:   # invisible walls round the whole world only
-		_block(Vector3(1, 90, g.size.y), Vector3(mid.x + side * (g.size.x + 1) / 2.0, 45, mid.y), Color.TRANSPARENT)
-		_block(Vector3(g.size.x, 90, 1), Vector3(mid.x, 45, mid.y + side * (g.size.y + 1) / 2.0), Color.TRANSPARENT)
+	# 19.4: ground between Boom Park and the Snow Base (the base brings its own snow slab)
+	var cc := CORRIDOR.get_center()
+	_block(Vector3(CORRIDOR.size.x, 1, CORRIDOR.size.y), Vector3(cc.x, -0.53, cc.y), Color("#426b24"), Grass.ground_material())
+	var sb := Maps.find("snow_base")
+	var so := Maps.offset_of(sb)
+	_walls([g, CORRIDOR, Rect2(so.x + SnowBase.SLAB.position.x, so.z + SnowBase.SLAB.position.y, SnowBase.SLAB.size.x, SnowBase.SLAB.size.y)])
+
+# Invisible walls round the outside of the walkable rects only (edges that touch another rect are open).
+# Step 20 replaces this with an open ending.
+func _walls(rects: Array) -> void:
+	for r: Rect2 in rects:
+		for e in [[0, r.position.y, r.position.x, r.end.x, -1.0], [0, r.end.y, r.position.x, r.end.x, 1.0],
+				[1, r.position.x, r.position.y, r.end.y, -1.0], [1, r.end.x, r.position.y, r.end.y, 1.0]]:
+			var spans := [[e[2], e[3]]]
+			for o: Rect2 in rects:
+				if o == r:
+					continue
+				var lo := o.position.x if e[0] == 0 else o.position.y
+				var hi := o.end.x if e[0] == 0 else o.end.y
+				var line := (o.end.y if e[4] < 0.0 else o.position.y) if e[0] == 0 else (o.end.x if e[4] < 0.0 else o.position.x)
+				if is_equal_approx(line, e[1]):
+					var cut := []
+					for sp in spans:
+						if sp[0] < lo:
+							cut.append([sp[0], minf(sp[1], lo)])
+						if sp[1] > hi:
+							cut.append([maxf(sp[0], hi), sp[1]])
+					spans = cut
+			for sp in spans:
+				var len: float = sp[1] - sp[0]
+				if len < 0.1:
+					continue
+				var mid: float = (sp[0] + sp[1]) / 2.0
+				if e[0] == 0:
+					_block(Vector3(len, 90, 1), Vector3(mid, 45, e[1] + e[4] * 0.5), Color.TRANSPARENT)
+				else:
+					_block(Vector3(1, 90, len), Vector3(e[1] + e[4] * 0.5, 45, mid), Color.TRANSPARENT)
 
 # 11.5 / 13.2 - steeper floors only inside a skate map (ramps are up to about 56 degrees). One place
 # decides, so two loaded maps cannot overwrite each other.
