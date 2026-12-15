@@ -129,7 +129,7 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 
 ## Step 19 - Snow USMC base ("city") from the user's Roblox place (user request; details + decisions in godot-plan/CITY_PLAN.md)
 - [x] 19.1 tools/snow_base/export.js: read the .rbxl, keep the base parts (50,374 parts + 410 tree crowns) -> tools/snow_base/parts.json.gz (the .rbxl itself is NOT in the repo)
-- [ ] 19.2 tools/snow_base/convert.py: bin the parts into 80 m cells -> godot/assets/snow_base/cell_X_Z.bin (MultiMesh buffers per shape + collider list + tree list) + index.json
+- [x] 19.2 tools/snow_base/convert.py: bin the parts into 80 m cells -> godot/assets/snow_base/cell_X_Z.bin (MultiMesh buffers per shape + collider list + tree list) + index.json
 - [ ] 19.3 scripts/snow_base.gd: streams the cells near the player (MultiMesh per shape, vertex colours, colliders), snow ground slab, trees via Foliage.add_forest; placed north of Boom Park
 - [ ] 19.4 Road from the open world (avenue x=-90) to the base entrance; keep grass/trees off the base area; Teleport menu entry "Snow Base"
 - [ ] 19.5 Test (Xvfb screenshots, draw calls / tris per cell on low + high), [build], phone test
