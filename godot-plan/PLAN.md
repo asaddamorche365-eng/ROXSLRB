@@ -138,7 +138,7 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 - [x] 20.1 No walls round the maps: green far ground (x +-2.5 km, z -3 km .. the beach), a sea south of the beach, thin fog, roads that run on to the horizon (Roads.FAR_PATHS); invisible walls only at the very edge of the far ground
 - [x] 20.2 Soft far limit: near the far edge the player is gently pushed back, never a visible wall
 - [x] 20.3 Wilderness: trees stream in round the player on the far ground (wilderness.gd, deterministic per cell), so the open land is not empty
-- [ ] 20.4 Test + [build]
+- [x] 20.4 Test + [build] (phone test by the user is still open)
 
 ## Step 21 - vehicles on the roads: car, bicycle (skateboard exists in Step 12) (user request)
 - [ ] 21.1 Bicycle: ride / get off button, steer, speed, pose, others see it (like the skateboard)
