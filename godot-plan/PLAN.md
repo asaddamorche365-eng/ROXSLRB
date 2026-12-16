@@ -12,7 +12,7 @@ Rules (for every AI that works on this branch - read first)
 - Keep each step testable: end of every step = a working APK from GitHub Actions the user can install ([build] in the commit message only when the change is user-visible).
 - Reply to the user in short Banglish.
 
-Legend: [ ] todo, [x] done
+Legend: [~] = waits for the user's phone / decision, SKIP it and take the next [ ].  [ ] todo, [x] done
 
 ## Step 1 - Godot skeleton + APK build + in-app update
 - [x] 1.1 Create `godot/` project (Godot 4.x, mobile renderer, landscape, package com.roxslob.game), one scene with a rotating 3D cube
@@ -73,8 +73,8 @@ Legend: [ ] todo, [x] done
 ## Step 10 - Polish + release
 - [x] 10.1 Performance pass on low-end phone (FPS, memory, load time) - texture memory + load time done, FPS needs the phone (stats line in the world HUD)
 - [x] 10.2 Sound/music, loading screen, haptics
-- [ ] 10.3 Bug fixes from user testing
-- [ ] 10.4 Final signed release, merge decision with user
+- [~] 10.3 Bug fixes from user testing
+- [~] 10.4 Final signed release, merge decision with user
 
 ## Step 11 - One open world (requested by user: all maps in ONE world, not separate)
 Same idea as the web version (web/plaza_villa.js places Plaza/Villa at offsets, TELEPORT_ZONES). Players walk or teleport between Meadow, Sky Castle, Villa, Skate Plaza in the same world and see each other everywhere.
@@ -96,7 +96,7 @@ Files: godot/maps/boom_park/ (glb 15 MB + boom_park.gd + notes), tools/convert_b
 - [x] 13.1 Bring the files in (no merge), import in Godot, texture compression so a phone can carry it
 - [x] 13.2 Open-world chunk: maps.gd entry (offset north of the Skate Plaza, radius, zone 4), shared ground/walls extended, no own boundary walls, floor angle only inside the park, road from the Plaza
 - [x] 13.3 Test: spawn, walking in from the Plaza, ramps/walls, skateboard in the park (board rack), load time/triangles
-- [ ] 13.4 Credits line in the Settings screen, [build], phone test (FPS, APK size)
+- [~] 13.4 Credits line in the Settings screen, [build], phone test (FPS, APK size)
 
 ## Step 14 - one walkable world with all zones (user request)
 - [x] 14.1 Road network, winding river with bridges, grass + trees on all empty ground
@@ -118,14 +118,14 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 - [x] 14.1 Near grass (big + small) = world-fixed prebuilt blocks instead of the follow-patch (grass.gd); far grass fades out at 210 m (grass_far.gd)
 - [x] 14.2 Big oak: leaves in green / pink / yellow patches (like the small trees), height shading, nicer leaf look
 - [x] 14.3 Big oak: wind moves the leaves only (shader), trunk and crown stay still
-- [ ] 14.4 Test (Xvfb screenshots, up high and low), [build], phone test
+- [~] 14.4 Test (Xvfb screenshots, up high and low), [build], phone test
 
 ## Step 18 - face expressions for the .glb skins (user request)
 - [x] 18.1 Bake face depth grid + eye/mouth positions from the boy / girl / furry .glb (tools/face/bake.py -> assets/avatar/face_depth.json)
 - [x] 18.2 scripts/face.gd: eyelid blink, closed / happy / x eyes, brows, mouth shapes on the head bone
 - [x] 18.3 Character picks the mood from emote / partner act / jump / skate / dragon (character.gd _update_face)
 - [x] 18.4 Classic gets the same face reactions (face.gd setup_classic, user request)
-- [ ] 18.5 Phone check (needs a [build]; not run in Godot yet)
+- [~] 18.5 Phone check (needs a [build]; not run in Godot yet)
 
 ## Step 19 - Snow USMC base ("city") from the user's Roblox place (user request; details + decisions in godot-plan/CITY_PLAN.md)
 - [x] 19.1 tools/snow_base/export.js: read the .rbxl, keep the base parts (50,374 parts + 410 tree crowns) -> tools/snow_base/parts.json.gz (the .rbxl itself is NOT in the repo)
