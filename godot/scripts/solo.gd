@@ -8,6 +8,7 @@ const Roads := preload("res://scripts/roads.gd")
 const Grass := preload("res://scripts/grass.gd")
 const Landscape := preload("res://scripts/landscape.gd")
 const SnowBase := preload("res://scripts/snow_base.gd")
+const Wilderness := preload("res://scripts/wilderness.gd")
 
 var live_mode := Live.is_active() and not Live.room_info.is_empty()   # 9.3: opened by Join/Create Map
 var entry := _pick_entry()
@@ -42,6 +43,9 @@ func _build_map() -> void:
 	var land := Landscape.new()
 	add_child(land)
 	land.setup(self, GROUND)
+	var wild := Wilderness.new()   # 20.3: trees on the open land round the maps
+	add_child(wild)
+	wild.setup(self, FAR, [GROUND.grow(10.0), CORRIDOR.grow(6.0), _slab_rect().grow(12.0)])
 
 # Just under the maps' own floors (their tops are at y = 0).
 const GROUND := Rect2(-200, -340, 400, 520)   # x, z
@@ -62,9 +66,7 @@ func _shared_ground() -> void:
 	# 19.4: ground between Boom Park and the Snow Base (the base brings its own snow slab)
 	var cc := CORRIDOR.get_center()
 	_block(Vector3(CORRIDOR.size.x, 1, CORRIDOR.size.y), Vector3(cc.x, -0.53, cc.y), Color("#426b24"), Grass.ground_material())
-	var sb := Maps.find("snow_base")
-	var so := Maps.offset_of(sb)
-	var slab := Rect2(so.x + SnowBase.SLAB.position.x, so.z + SnowBase.SLAB.position.y, SnowBase.SLAB.size.x, SnowBase.SLAB.size.y)
+	var slab := _slab_rect()
 	# 20.1: open ending - green ground carries on all round the maps to the far edge, a sea to the south
 	var pieces := [FAR]
 	for hole: Rect2 in [g, CORRIDOR, slab]:
@@ -86,6 +88,11 @@ func _shared_ground() -> void:
 	sea.position = Vector3(0, -0.06, FAR.end.y + 1500.0)
 	add_child(sea)
 	_walls([FAR])   # only the very edge of the far ground (the south edge is the shore, the others are 2.5 km away in fog)
+
+# the Snow Base ground slab in world coordinates
+func _slab_rect() -> Rect2:
+	var so := Maps.offset_of(Maps.find("snow_base"))
+	return Rect2(so.x + SnowBase.SLAB.position.x, so.z + SnowBase.SLAB.position.y, SnowBase.SLAB.size.x, SnowBase.SLAB.size.y)
 
 # r minus h = up to four rects
 static func _minus(r: Rect2, h: Rect2) -> Array:
