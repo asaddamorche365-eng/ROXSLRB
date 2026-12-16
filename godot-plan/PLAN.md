@@ -136,7 +136,7 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 
 ## Step 20 - open ending (user request: after all the maps there is no wall, the world just continues)
 - [x] 20.1 No walls round the maps: green far ground (x +-2.5 km, z -3 km .. the beach), a sea south of the beach, thin fog, roads that run on to the horizon (Roads.FAR_PATHS); invisible walls only at the very edge of the far ground
-- [ ] 20.2 Soft far limit: near the far edge the player is gently pushed back, never a visible wall
+- [x] 20.2 Soft far limit: near the far edge the player is gently pushed back, never a visible wall
 - [ ] 20.3 Wilderness: trees stream in round the player on the far ground (wilderness.gd, deterministic per cell), so the open land is not empty
 - [ ] 20.4 Test + [build]
 

@@ -80,8 +80,8 @@ func _shared_ground() -> void:
 	plane.size = Vector2(FAR.size.x + 4000.0, 3000.0)
 	sea.mesh = plane
 	var sea_mat := StandardMaterial3D.new()
-	sea_mat.albedo_color = Color("#2f8fd0")
-	sea_mat.roughness = 0.35
+	sea_mat.albedo_color = Color("#2478b8")
+	sea_mat.roughness = 1.0
 	sea.material_override = sea_mat
 	sea.position = Vector3(0, -0.06, FAR.end.y + 1500.0)
 	add_child(sea)
@@ -141,6 +141,23 @@ func _physics_process(delta: float) -> void:
 		if chunk.has_method("is_steep") and chunk.is_steep(player.global_position):
 			steep = true
 	player.floor_max_angle = deg_to_rad(56.0 if steep else 45.0)
+	_soft_limit(delta)
+
+# 20.2 - the far edge is never a visible wall: in the last 150 m the player is carried gently back inland
+# (up to 10 m/s at the edge, more than walking speed). The south is the sea, handled by the shore wall.
+const SOFT_MARGIN := 150.0
+
+func _soft_limit(delta: float) -> void:
+	var pp := player.global_position
+	var push := Vector3.ZERO
+	if pp.x < FAR.position.x + SOFT_MARGIN:
+		push.x = (FAR.position.x + SOFT_MARGIN - pp.x) / SOFT_MARGIN
+	elif pp.x > FAR.end.x - SOFT_MARGIN:
+		push.x = -(pp.x - (FAR.end.x - SOFT_MARGIN)) / SOFT_MARGIN
+	if pp.z < FAR.position.y + SOFT_MARGIN:
+		push.z = (FAR.position.y + SOFT_MARGIN - pp.z) / SOFT_MARGIN
+	if push != Vector3.ZERO:
+		player.global_position += push.limit_length(1.0) * 10.0 * delta
 
 # 11.3 - jump to a map from the pause menu
 func teleport(id: String) -> void:
