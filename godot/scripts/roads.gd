@@ -26,12 +26,19 @@ const PATHS := [
 	[Vector2(100.0, -255.0), Vector2(132.0, -255.0)],
 	[Vector2(45.0, -180.0), Vector2(45.0, -164.0)],
 ]
+# Step 20.1: roads that carry on past the last zone to the edge of the far ground (no lamps)
+const FAR_PATHS := [
+	[Vector2(172.0, 48.0), Vector2(2450.0, 48.0)],
+	[Vector2(-172.0, 48.0), Vector2(-2450.0, 48.0)],
+	[Vector2(-250.0, -1440.0), Vector2(-250.0, -2950.0)],
+	[Vector2(100.0, -285.0), Vector2(100.0, -2950.0)],
+]
 const RAMP_FOOT := -179.0
 const RAMP_TOP := -186.8      # just over the park edge
 const RAMP_HEIGHT := 1.1
 
 static func on_road(p: Vector2, margin := 0.3) -> bool:
-	for path in PATHS:
+	for path in PATHS + FAR_PATHS:
 		for i in path.size() - 1:
 			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, path[i], path[i + 1])) < WIDTH / 2.0 + margin:
 				return true
@@ -41,7 +48,7 @@ func _ready() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color("#a89c86")
 	mat.roughness = 1.0
-	for path in PATHS:
+	for path in PATHS + FAR_PATHS:
 		for i in path.size():
 			_disc(path[i], mat)   # round joints and ends
 			if i + 1 < path.size():

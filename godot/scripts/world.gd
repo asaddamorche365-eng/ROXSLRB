@@ -225,6 +225,10 @@ func _build_sky() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color.WHITE
 	env.ambient_light_energy = 0.5
+	env.fog_enabled = true          # 20.1: thin haze that melts the far end of the ground into the sky
+	env.fog_density = 0.0004
+	env.fog_sky_affect = 0.0
+	env.fog_light_color = Color("#cdeeff")   # sky_cycle keeps it equal to the horizon colour
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)

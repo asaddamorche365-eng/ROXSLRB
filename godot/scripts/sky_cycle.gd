@@ -125,6 +125,7 @@ func _apply(time: float) -> void:
 	var dark := lerpf(1.0, 0.12, night) * lerpf(0.75, 1.0, day + night)
 	sky_mat.ground_bottom_color = ground_bottom * dark
 	var env := world_env.environment
+	env.fog_light_color = hor
 	env.ambient_light_color = Color.WHITE.lerp(Color("#7f95d6"), night).lerp(Color("#ffd9c0"), dusk * 0.6)
 	env.ambient_light_energy = lerpf(0.5, 0.3, night)
 

@@ -135,9 +135,10 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 - [x] 19.5 Test (Xvfb screenshots, draw calls / tris per cell on low + high), [build] (phone test by the user is still open)
 
 ## Step 20 - open ending (user request: after all the maps there is no wall, the world just continues)
-- [ ] 20.1 Remove the hard edge walls / invisible borders; ground and roads continue far past the last zone, fog hides the end
-- [ ] 20.2 Far safety limit (e.g. 2.5 km) that turns the player back softly, never a visible wall
-- [ ] 20.3 Test + [build]
+- [x] 20.1 No walls round the maps: green far ground (x +-2.5 km, z -3 km .. the beach), a sea south of the beach, thin fog, roads that run on to the horizon (Roads.FAR_PATHS); invisible walls only at the very edge of the far ground
+- [ ] 20.2 Soft far limit: near the far edge the player is gently pushed back, never a visible wall
+- [ ] 20.3 Wilderness: trees stream in round the player on the far ground (wilderness.gd, deterministic per cell), so the open land is not empty
+- [ ] 20.4 Test + [build]
 
 ## Step 21 - vehicles on the roads: car, bicycle (skateboard exists in Step 12) (user request)
 - [ ] 21.1 Bicycle: ride / get off button, steer, speed, pose, others see it (like the skateboard)

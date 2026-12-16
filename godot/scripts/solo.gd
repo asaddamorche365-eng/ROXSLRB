@@ -47,6 +47,7 @@ func _build_map() -> void:
 const GROUND := Rect2(-200, -340, 400, 520)   # x, z
 # 13.2: Boom Park has a bowl that goes below y = 0, so the shared ground is open under it
 const BOWL := Rect2(-2.6, -241.0, 13.5, 6.5)
+const FAR := Rect2(-2500, -3000, 5000, 3180)     # 20.1: the far ground, x -2500..2500, z -3000..180 (south = the sea)
 const CORRIDOR := Rect2(-160, -800, 140, 460)   # 19.4: green ground north of the world (z -340..-800) up to the Snow Base
 
 func _shared_ground() -> void:
@@ -63,7 +64,42 @@ func _shared_ground() -> void:
 	_block(Vector3(CORRIDOR.size.x, 1, CORRIDOR.size.y), Vector3(cc.x, -0.53, cc.y), Color("#426b24"), Grass.ground_material())
 	var sb := Maps.find("snow_base")
 	var so := Maps.offset_of(sb)
-	_walls([g, CORRIDOR, Rect2(so.x + SnowBase.SLAB.position.x, so.z + SnowBase.SLAB.position.y, SnowBase.SLAB.size.x, SnowBase.SLAB.size.y)])
+	var slab := Rect2(so.x + SnowBase.SLAB.position.x, so.z + SnowBase.SLAB.position.y, SnowBase.SLAB.size.x, SnowBase.SLAB.size.y)
+	# 20.1: open ending - green ground carries on all round the maps to the far edge, a sea to the south
+	var pieces := [FAR]
+	for hole: Rect2 in [g, CORRIDOR, slab]:
+		var next := []
+		for r: Rect2 in pieces:
+			next.append_array(_minus(r, hole))
+		pieces = next
+	for r: Rect2 in pieces:
+		var c2 := r.get_center()
+		_block(Vector3(r.size.x, 1, r.size.y), Vector3(c2.x, -0.53, c2.y), Color("#426b24"), Grass.ground_material())
+	var sea := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(FAR.size.x + 4000.0, 3000.0)
+	sea.mesh = plane
+	var sea_mat := StandardMaterial3D.new()
+	sea_mat.albedo_color = Color("#2f8fd0")
+	sea_mat.roughness = 0.35
+	sea.material_override = sea_mat
+	sea.position = Vector3(0, -0.06, FAR.end.y + 1500.0)
+	add_child(sea)
+	_walls([FAR])   # only the very edge of the far ground (the south edge is the shore, the others are 2.5 km away in fog)
+
+# r minus h = up to four rects
+static func _minus(r: Rect2, h: Rect2) -> Array:
+	if not r.intersects(h):
+		return [r]
+	var i := r.intersection(h)
+	var out := []
+	for q in [Rect2(r.position.x, r.position.y, r.size.x, i.position.y - r.position.y),
+			Rect2(r.position.x, i.end.y, r.size.x, r.end.y - i.end.y),
+			Rect2(r.position.x, i.position.y, i.position.x - r.position.x, i.size.y),
+			Rect2(i.end.x, i.position.y, r.end.x - i.end.x, i.size.y)]:
+		if q.size.x > 0.01 and q.size.y > 0.01:
+			out.append(q)
+	return out
 
 # Invisible walls round the outside of the walkable rects only (edges that touch another rect are open).
 # Step 20 replaces this with an open ending.
