@@ -145,3 +145,6 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 - [x] 21.2 Others see the bicycle and the car: net_sync sends the vehicle (kind + colour + speed), remote_player shows the model under the rider
 - [x] 21.3 Cars and bicycles parked at the Meadow start and at the Snow Base entrance (more than one, different colours); wider road strips (car width)
 - [ ] 21.4 Roads: car, bicycle and skateboard all work on every road (far roads included); test + [build]
+
+## Step 22 - open world performance (found while testing Step 21)
+- [ ] 22.1 Measure on the phone (HUD shows dc / tris) and cut: zone chunks and their meshes get a visibility range / are hidden when far, so the whole world is not drawn when seen from a distance (the Xvfb harness showed 900-1650 draw calls / 1.0-1.3M tris looking across the Meadow start with every zone loaded)
