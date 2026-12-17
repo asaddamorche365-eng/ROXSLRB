@@ -32,6 +32,7 @@ var map_menu: Control
 var fly_button: Button
 var pan_node_ref: Node
 var car: CharacterBody3D
+var ui_layer: CanvasLayer
 var bike: CharacterBody3D
 var _fly_styled := false
 var test_bot: Node   # 17.1
@@ -79,6 +80,7 @@ func _ready() -> void:
 	Live.chat_received.connect(_on_live_chat)   # 9.4
 
 	var ui := CanvasLayer.new()
+	ui_layer = ui   # 21.3: vehicles.gd needs it for the Ride buttons
 	add_child(ui)
 	controls = TouchControls.new()
 	ui.add_child(controls)

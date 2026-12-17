@@ -190,11 +190,8 @@ func _process(_delta: float) -> void:
 		if player == null:
 			return
 	if board:
-		var plaza := get_parent() as Node3D
-		var p := plaza.to_local(player.global_position)
-		if Vector2(p.x, p.z).length() > radius:
-			put_back()   # 11.5: skateboards stay in the plaza
-		elif riding:
+		# 21.4: the board goes with me anywhere (roads, lawns, the Snow Base); "Put back" still works at the rack
+		if riding:
 			if player.sitting or player.locked or player.character.seated:
 				_get_off()
 			else:

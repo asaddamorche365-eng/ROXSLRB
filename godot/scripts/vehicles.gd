@@ -8,7 +8,7 @@ const Bike := preload("res://scripts/bike.gd")
 static func spawn(world: Node, parent: Node3D, list: Array) -> void:
 	var player = world.get("player")
 	var camera = world.get("camera")
-	var ui = world.get("ui")
+	var ui = world.get("ui_layer")
 	if player == null or camera == null or ui == null:
 		return
 	for item in list:
