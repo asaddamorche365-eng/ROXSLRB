@@ -140,8 +140,8 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 - [x] 20.3 Wilderness: trees stream in round the player on the far ground (wilderness.gd, deterministic per cell), so the open land is not empty
 - [x] 20.4 Test + [build] (phone test by the user is still open)
 
-## Step 21 - vehicles on the roads: car, bicycle (skateboard exists in Step 12) (user request)
-- [ ] 21.1 Bicycle: ride / get off button, steer, speed, pose, others see it (like the skateboard)
-- [ ] 21.2 Car: drivable body (simple arcade physics), ride / get off, steering stick, others see it
-- [ ] 21.3 Car + bicycle parked at the Meadow start and at the Snow Base entrance (like the skateboard racks)
-- [ ] 21.4 Roads: all three (car, bicycle, skateboard) work on every road; test + [build]
+## Step 21 - vehicles on the roads: bicycle + car (skateboard exists in Step 12; a drivable car, scripts/car.gd, already exists from godot-plan/CAR_PAN_PLAN.md: local only, one car near the Meadow spawn, no sound)
+- [x] 21.1 Bicycle (local): scripts/bike.gd like car.gd - procedural model, Ride / Get off button + E, stick = gas + steer, legs pedal (character sit mode "bike"), one bike near the Meadow spawn
+- [ ] 21.2 Others see the bicycle and the car: net_sync sends the vehicle (kind + colour + speed), remote_player shows the model under the rider
+- [ ] 21.3 Cars and bicycles parked at the Meadow start and at the Snow Base entrance (more than one, different colours); wider road strips (car width)
+- [ ] 21.4 Roads: car, bicycle and skateboard all work on every road (far roads included); test + [build]

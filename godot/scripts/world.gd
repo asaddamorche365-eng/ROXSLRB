@@ -13,6 +13,7 @@ const Social := preload("res://scripts/social.gd")
 const Pan := preload("res://scripts/pan.gd")
 const Wind := preload("res://scripts/wind.gd")
 const Car := preload("res://scripts/car.gd")
+const Bike := preload("res://scripts/bike.gd")
 const TestBot := preload("res://scripts/test_bot.gd")
 const Sitting := preload("res://scripts/sitting.gd")
 const SIZE := 60.0
@@ -30,6 +31,7 @@ var map_menu: Control
 var fly_button: Button
 var pan_node_ref: Node
 var car: CharacterBody3D
+var bike: CharacterBody3D
 var _fly_styled := false
 var test_bot: Node   # 17.1
 var net_sync: Node
@@ -105,6 +107,14 @@ func _ready() -> void:
 	car.position = spawn + Vector3(5.5, 1.0, -4.0)
 	add_child(car)
 	car.make_button(ui)
+	bike = Bike.new()   # 21.1: a bicycle next to the car
+	bike.player = player
+	bike.camera = camera
+	bike.position = spawn + Vector3(3.2, 0.5, -7.0)
+	bike.rotation.y = 0.6
+	bike.heading = 0.6
+	add_child(bike)
+	bike.make_button(ui)
 	controls.fly_key.connect(_toggle_fly)
 	map_menu = MapMenu.new()
 	ui.add_child(map_menu)

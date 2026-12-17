@@ -32,6 +32,8 @@ var skate_push := false  # 12.3 - the stick is pushing (player.gd): a foot goes 
 var skate_pitch := 0.0   # 12.3 - deck pitch (rad, skateboard.gd _tilt): the body tilts with the ramp
 var sit_mode := ""    # 9.5 - "" / "sit" / "lap_top" / "lap_bottom" / "lie" / "pillow" (sitting.gd)
 var sit_stool := false
+var bike_phase := 0.0   # 21.1 - pedal angle (bike.gd), bike_speed = m/s (legs only pedal when moving)
+var bike_speed := 0.0
 var head_yaw := 0.0   # 9.5 - head turned toward the partner while seated (rad)
 var emote_time := 0.0
 var act_type := ""    # 9.4 - partner act (kiss/shy/kick/fall) playing; stays set until stop_act()
@@ -361,6 +363,12 @@ func _play_sit(delta: float) -> void:
 		arm_r = Quaternion(Vector3.RIGHT, -0.28)
 		yaw = 0.0
 		pitch = 0.18
+	elif sit_mode == "bike":   # 21.1 pedalling: thighs forward, arms down to the handlebar
+		var pedal := clampf(bike_speed / 3.0, 0.0, 1.0)
+		leg_l = Quaternion(Vector3.RIGHT, -0.55 + sin(bike_phase) * 0.5 * pedal)
+		leg_r = Quaternion(Vector3.RIGHT, -0.55 - sin(bike_phase) * 0.5 * pedal)
+		arm_l = Quaternion(Vector3.RIGHT, -0.8)
+		arm_r = Quaternion(Vector3.RIGHT, -0.8)
 	elif sit_mode == "pillow":   # a head rests on my lap: one hand on their hair, looking down
 		arm_l = Quaternion(Vector3.RIGHT, -0.75 + sin(clock * 1.6) * 0.07)
 		arm_r = Quaternion(Vector3.RIGHT, -0.95)
