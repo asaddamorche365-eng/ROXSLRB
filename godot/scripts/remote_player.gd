@@ -12,6 +12,8 @@ const TELEPORT := 8.0          # a jump bigger than this (metres) is a teleport,
 const MUSIC_RANGE := 30.0
 const Skateboard := preload("res://scripts/skateboard.gd")
 const SkateSound := preload("res://scripts/skate_sound.gd")
+const Car := preload("res://scripts/car.gd")
+const Bike := preload("res://scripts/bike.gd")
 
 var id := ""
 var display_name := ""
@@ -28,6 +30,10 @@ var look_json := ""
 var skin := ""
 var viewer: Node3D             # the local player (for emote music volume)
 var board: Node3D              # 12.4 skateboard (carried or ridden)
+var vehicle: Node3D            # 21.2 the car / bicycle under a rider
+var vehicle_kind := 0          # 0 none, 1 car, 2 bicycle
+var vehicle_color := 0
+var vehicle_speed := 0.0
 var board_mode := 0            # 0 none, 1 carried, 2 riding
 var board_color := -1
 var board_pitch := 0.0
@@ -88,7 +94,7 @@ func apply_state(st: Dictionary) -> void:
 	character.sit_stool = bool(st.get("st", false))
 	character.head_yaw = clampf(float(st.get("hy", 0.0)), -1.6, 1.6)
 	var sm := str(st.get("sm", ""))
-	character.set_sit(sm if sm in ["sit", "lap_top", "lap_bottom", "lie", "pillow"] else "")
+	character.set_sit(sm if sm in ["sit", "lap_top", "lap_bottom", "lie", "pillow", "bike"] else "")
 	character.flying = bool(st.get("fl", false))   # 16.1
 	var ac := str(st.get("ac", ""))   # 9.4 partner act
 	if ac != character.act_type:
@@ -97,12 +103,34 @@ func apply_state(st: Dictionary) -> void:
 		else:
 			character.start_act(ac)
 	_apply_board(st)
+	_apply_vehicle(st)
 	var em := str(st.get("em", ""))
 	if ac == "" and em != character.emote_id:
 		if em == "":
 			character.stop_emote()
 		else:
 			character.start_emote(em)
+
+# 21.2 - vh (0 none / 1 car / 2 bicycle), vc (bike colour), vs (speed m/s), vp (pedal angle)
+func _apply_vehicle(st: Dictionary) -> void:
+	var kind := int(st.get("vh", 0))
+	var color := clampi(int(st.get("vc", 0)), 0, Bike.COLORS.size() - 1)
+	vehicle_speed = float(st.get("vs", 0.0))
+	if kind == 2:
+		character.bike_phase = float(st.get("vp", 0.0))
+		character.bike_speed = absf(vehicle_speed)
+	if kind != vehicle_kind or (kind == 2 and color != vehicle_color):
+		if vehicle:
+			vehicle.queue_free()
+			vehicle = null
+		vehicle_kind = kind
+		vehicle_color = color
+		if kind == 1:
+			vehicle = Car.make_visual()
+		elif kind == 2:
+			vehicle = Bike.make_model(Color(Bike.COLORS[color]))
+		if vehicle:
+			add_child(vehicle)
 
 # 12.4 - skateboard: bd (0/1/2), bc (colour), bs (speed m/s), bp (pushing), bt (deck pitch)
 func _apply_board(st: Dictionary) -> void:
@@ -196,6 +224,15 @@ func _process(delta: float) -> void:
 		ry = lerp_angle(float(a["ry"]), float(b["ry"]), k)
 	position = target
 	character.rotation.y = ry
+	if vehicle:   # 21.2 the rider sits where the local player sits: seat offset turned by the heading
+		var seat_at: Vector3 = Car.DRIVER_SEAT if vehicle_kind == 1 else Bike.SEAT
+		vehicle.position = -(Basis(Vector3.UP, ry) * seat_at)
+		vehicle.rotation.y = ry
+		if vehicle_kind == 2:
+			var spin := vehicle_speed / Bike.WHEEL_R * delta
+			(vehicle.get_node("WheelR") as Node3D).rotation.x += spin
+			(vehicle.get_node("Fork/WheelF") as Node3D).rotation.x += spin
+			(vehicle.get_node("Crank") as Node3D).rotation.x = character.bike_phase
 	if board:
 		if board_mode == 1:
 			Skateboard.place_carried(board, ry)

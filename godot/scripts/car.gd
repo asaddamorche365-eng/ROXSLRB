@@ -61,6 +61,22 @@ func _ready() -> void:
 	add_child(cs)
 	floor_snap_length = 0.3
 
+# 21.2 - the body only (no wheels spinning, no physics) for other players' cars; origin = ground contact, front = +Z
+static func make_visual() -> Node3D:
+	var root := Node3D.new()
+	var inst := (load(SCENE) as PackedScene).instantiate() as Node3D
+	var holder := Node3D.new()
+	root.add_child(holder)
+	holder.add_child(inst)
+	var k := LENGTH / RAW_LENGTH
+	var rot := Basis(Vector3.UP, PI / 2.0)
+	holder.basis = rot.scaled(Vector3.ONE * k)
+	holder.position = -(rot * Vector3(-2.4, -71.84, 0.0)) * k
+	for m in inst.find_children("*", "MeshInstance3D", true, false):
+		if "#44" in (m as MeshInstance3D).name:
+			(m as MeshInstance3D).visible = false
+	return root
+
 func make_button(ui: Node) -> void:
 	button = Button.new()
 	button.text = "Drive"

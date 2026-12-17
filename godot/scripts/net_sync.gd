@@ -65,6 +65,14 @@ func _physics_process(delta: float) -> void:
 			st["bs"] = snappedf(player.skate_speed, 0.1)
 			st["bp"] = ch.skate_push
 			st["bt"] = snappedf(ch.skate_pitch, 0.01)
+	if player.in_car != null:   # 21.2 car / bicycle: vh 1 = car, 2 = bicycle (+ colour, speed, pedal angle)
+		st["vh"] = 1
+		st["vs"] = snappedf(float(player.in_car.get("speed")), 0.1)
+	elif player.on_bike != null:
+		st["vh"] = 2
+		st["vc"] = player.on_bike.color_index
+		st["vs"] = snappedf(player.on_bike.speed, 0.1)
+		st["vp"] = snappedf(ch.bike_phase, 0.1)
 	var with_look := _since_look >= LOOK_EVERY
 	if with_look:
 		var user: Dictionary = Save.get_value("user", {})

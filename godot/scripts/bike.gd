@@ -165,6 +165,7 @@ func _get_on() -> void:
 	heading = rotation.y
 	speed = 0.0
 	player.locked = true
+	player.on_bike = self
 	player.set_physics_process(false)
 	_player_shapes.clear()
 	for c in player.get_children():
@@ -185,6 +186,7 @@ func _get_off() -> void:
 	var side := global_transform.basis * Vector3(1.1, 0, 0)
 	player.position = global_position + side + Vector3(0, 0.3, 0)
 	player.velocity = Vector3.ZERO
+	player.on_bike = null
 	player.locked = false
 	player.set_physics_process(true)
 	for c in _player_shapes:
