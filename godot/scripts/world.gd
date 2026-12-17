@@ -110,7 +110,7 @@ func _ready() -> void:
 	bike = Bike.new()   # 21.1: a bicycle next to the car
 	bike.player = player
 	bike.camera = camera
-	bike.position = spawn + Vector3(3.2, 0.5, -7.0)
+	bike.position = spawn + Vector3(8.0, 0.5, -2.5)
 	bike.rotation.y = 0.6
 	bike.heading = 0.6
 	add_child(bike)
