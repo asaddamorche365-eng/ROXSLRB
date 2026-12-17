@@ -4,7 +4,7 @@ extends Node3D
 # floor (the park's south edge is 1.1 m high).
 # World coordinates. on_road() keeps grass and lawn trees off the paths.
 
-const WIDTH := 3.6
+const WIDTH := 6.0   # 21.3: wide enough for a car (was 3.6); lamps and grass keep clear of it by this constant
 const PATHS := [
 	[Vector2(-10.0, -10.0), Vector2(-20.0, -14.0), Vector2(-43.5, -20.0), Vector2(-43.5, -30.0)],
 	[Vector2(0.0, -13.5), Vector2(-3.0, -40.0), Vector2(-7.0, -90.0), Vector2(-10.6, -112.0), Vector2(-10.6, -128.0)],

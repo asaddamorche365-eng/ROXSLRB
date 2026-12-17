@@ -8,6 +8,7 @@ const SPAWN := Vector3(0.0, 1.0, 262.0)   # on the snow just south of the base
 const DIR := "res://assets/snow_base/"
 const Graphics := preload("res://scripts/graphics.gd")
 const Foliage := preload("res://scripts/foliage.gd")
+const Vehicles := preload("res://scripts/vehicles.gd")
 const SNOW := Color("#d9e2ec")
 const SLAB := Rect2(-500.0, -340.0, 1000.0, 640.0)   # x, z of the snow ground slab
 const PER_FRAME := 40                    # colliders created per frame
@@ -36,6 +37,10 @@ func _ready() -> void:
 	_mat.roughness = 0.9
 	_meshes = [_box(), _wedge(), _cylinder(), _ball()]
 	_ground()
+	# 21.3: two cars and three bicycles at the entrance, facing north into the base (heading PI)
+	Vehicles.spawn(get_parent(), self, [
+		[0, Vector3(-12.0, 0.6, 246.0), PI, 0], [0, Vector3(-5.0, 0.6, 246.0), PI, 0],
+		[1, Vector3(5.0, 0.4, 246.0), PI, 0], [1, Vector3(8.0, 0.4, 246.0), PI, 1], [1, Vector3(11.0, 0.4, 246.0), PI, 3]])
 
 func _ground() -> void:
 	var body := StaticBody3D.new()

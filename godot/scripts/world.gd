@@ -14,6 +14,7 @@ const Pan := preload("res://scripts/pan.gd")
 const Wind := preload("res://scripts/wind.gd")
 const Car := preload("res://scripts/car.gd")
 const Bike := preload("res://scripts/bike.gd")
+const Vehicles := preload("res://scripts/vehicles.gd")
 const TestBot := preload("res://scripts/test_bot.gd")
 const Sitting := preload("res://scripts/sitting.gd")
 const SIZE := 60.0
@@ -115,6 +116,8 @@ func _ready() -> void:
 	bike.heading = 0.6
 	add_child(bike)
 	bike.make_button(ui)
+	Vehicles.spawn(self, self, [   # 21.3: three more bicycles in other colours
+		[1, spawn + Vector3(9.5, 0.5, -4.2), 0.6, 1], [1, spawn + Vector3(11.0, 0.5, -5.9), 0.6, 2], [1, spawn + Vector3(12.5, 0.5, -7.6), 0.6, 3]])
 	controls.fly_key.connect(_toggle_fly)
 	map_menu = MapMenu.new()
 	ui.add_child(map_menu)
