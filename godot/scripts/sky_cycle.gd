@@ -58,9 +58,10 @@ func setup(env_node: WorldEnvironment, material: ProceduralSkyMaterial, sun_ligh
 
 	if SUN_SHADOWS and not low:
 		sun.shadow_enabled = true
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_max_distance = 80.0
-		sun.directional_shadow_split_1 = 0.25
+		# 22.2: ONE shadow pass over 55 m (was 2 passes over 80 m): the two passes drew the near geometry twice
+		# and cost about 40 % of all draw calls / triangles in the Xvfb Mobile-renderer test
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 55.0
 		sun.shadow_bias = 0.06
 		sun.shadow_normal_bias = 1.2
 		sun.shadow_blur = 1.4
