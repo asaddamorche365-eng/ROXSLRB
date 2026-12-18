@@ -148,5 +148,5 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 
 ## Step 22 - PUBG-style loading (user request: the whole game must not be loaded at once, but what you see must still look good)
 - [x] 22.1 streamer.gd: ALWAYS_ALL off again - maps within 200 m (low 110 m) of the player's position are built, maps beyond 260 m (low 150 m) are freed; the big models of the next maps are read in a background thread (const PRELOAD in meadow.gd / boom_park.gd / sky_castle.gd); the "Loading ..." hint only shows for the first round
-- [ ] 22.2 Test (Xvfb: how many maps are loaded at the spawn, after walking / teleporting, draw calls before and after, no script errors), tune the distances
-- [ ] 22.3 Final check of everything from this session (Steps 15-22), version bump and the build
+- [x] 22.2 Test (Xvfb: how many maps are loaded at the spawn, after walking / teleporting, draw calls before and after, no script errors), tune the distances
+- [x] 22.3 Final check of everything from this session (Steps 15-22), version bump and the build
