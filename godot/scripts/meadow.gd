@@ -2,6 +2,7 @@ extends Node3D
 # Step 6.2 - the Meadow map: grass disc, the stone fort with the big oak, flowers, grass tufts and
 # butterflies. Web numbers (units) * UNIT = metres. Origin = middle of the courtyard. Add this node to a world; world.spawn = Meadow.SPAWN.
 
+const PRELOAD := ["res://assets/models/fort_island.glb", "res://assets/models/oak_tree.glb"]   # 22.1 streamer.gd reads these in a thread before the map is built
 const Graphics := preload("res://scripts/graphics.gd")
 const UNIT := 1.8 / 5.25
 const RADIUS := 36.0            # walkable grass disc (m)

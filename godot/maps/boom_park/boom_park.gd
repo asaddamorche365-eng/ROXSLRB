@@ -2,6 +2,7 @@ extends Node3D
 # Boom Skate Park (PLAN.md Step 13). Model: boom_park.glb (made by tools/convert_boom_park.py).
 # Collision is built from the model's own triangles. No other map or script is needed.
 
+const PRELOAD := ["res://maps/boom_park/boom_park.glb"]   # 22.1 streamer.gd reads it in a thread before the map is built
 const Graphics := preload("res://scripts/graphics.gd")
 const Skateboard := preload("res://scripts/skateboard.gd")
 const UNIT := 1.8 / 5.25                       # web units -> metres (same as player.gd)

@@ -146,5 +146,7 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 - [x] 21.3 Cars and bicycles parked at the Meadow start and at the Snow Base entrance (more than one, different colours); wider road strips (car width)
 - [ ] 21.4 Roads: car, bicycle and skateboard all work on every road (far roads included); test + [build]
 
-## Step 22 - open world performance (found while testing Step 21)
-- [ ] 22.1 Measure on the phone (HUD shows dc / tris) and cut: zone chunks and their meshes get a visibility range / are hidden when far, so the whole world is not drawn when seen from a distance (the Xvfb harness showed 900-1650 draw calls / 1.0-1.3M tris looking across the Meadow start with every zone loaded)
+## Step 22 - PUBG-style loading (user request: the whole game must not be loaded at once, but what you see must still look good)
+- [x] 22.1 streamer.gd: ALWAYS_ALL off again - maps within 200 m (low 110 m) of the player's position are built, maps beyond 260 m (low 150 m) are freed; the big models of the next maps are read in a background thread (const PRELOAD in meadow.gd / boom_park.gd / sky_castle.gd); the "Loading ..." hint only shows for the first round
+- [ ] 22.2 Test (Xvfb: how many maps are loaded at the spawn, after walking / teleporting, draw calls before and after, no script errors), tune the distances
+- [ ] 22.3 Final check of everything from this session (Steps 15-22), version bump and the build

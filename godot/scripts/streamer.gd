@@ -3,15 +3,18 @@ extends Node
 # online, on every phone. A map is built (nearest first, one per check) and then never freed.
 # Set ALWAYS_ALL = false to get the old 11.2 behaviour back (load near, free far, see load_at/free_at).
 # Distances are horizontal, from the chunk's edge (offset + radius in maps.gd).
+# 22.1 USER DECISION (Dec 2026, replaces the one above): PUBG style - only the maps round me are loaded,
+# the far ones are freed, the heavy models of the next maps are read in a background thread first.
 # A chunk with `func busy()` returning true is never freed.
 
 const Maps := preload("res://scripts/maps.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 # m from the chunk edge: build / free (the gap stops flapping). 11.3: the maps are close together now,
 # normal graphics keeps them all visible as one world; low graphics only the near ones.
-const ALWAYS_ALL := true
-var load_at := 1.0e9 if ALWAYS_ALL else (35.0 if Graphics.is_low() else 130.0)
-var free_at := 1.0e12 if ALWAYS_ALL else (55.0 if Graphics.is_low() else 170.0)
+const ALWAYS_ALL := false
+var load_at := 1.0e9 if ALWAYS_ALL else (110.0 if Graphics.is_low() else 200.0)
+var free_at := 1.0e12 if ALWAYS_ALL else (150.0 if Graphics.is_low() else 260.0)
+const PRELOAD_EXTRA := 120.0    # m before a map is built: its `PRELOAD` models start loading in a thread
 const EVERY := 0.4       # seconds between checks
 const EVERY_LOADING := 0.1   # while maps are still missing, build the next one quickly
 
@@ -20,6 +23,8 @@ var chunks := {}         # map id -> chunk node
 var hint: Label
 var _wait := 0.0
 var _building := false
+var _settled := false    # the first round of maps is built: from now on loading is silent (no hint)
+var _requested := {}     # model path -> true (threaded load started)
 
 static func edge_distance(entry: Dictionary, at: Vector3) -> float:
 	var o := Maps.offset_of(entry)
@@ -56,18 +61,31 @@ func _process(delta: float) -> void:
 				chunk.queue_free()
 		elif d < load_at and (next.is_empty() or d < edge_distance(next, player.global_position)):
 			next = e
+		elif d < load_at + PRELOAD_EXTRA:
+			_preload(e)
 	if not next.is_empty():
 		_wait = EVERY_LOADING
 		_load_with_hint(next)
+	else:
+		_settled = true
+
+# read the big models of a map that is about to be built in a thread, so building it does not stall
+func _preload(entry: Dictionary) -> void:
+	var consts: Dictionary = Maps.map_script(entry).get_script_constant_map()
+	for path in consts.get("PRELOAD", []):
+		if not _requested.has(path) and ResourceLoader.exists(path):
+			_requested[path] = true
+			ResourceLoader.load_threaded_request(path)
 
 # show the hint for two frames first, then build (the build itself blocks one frame)
 func _load_with_hint(entry: Dictionary) -> void:
 	_building = true
-	if hint:
+	if hint and not _settled:
 		hint.text = "Loading %s..." % str(entry["title"])
 		hint.visible = true
-	await get_tree().process_frame
-	await get_tree().process_frame
+	if not _settled:
+		await get_tree().process_frame
+		await get_tree().process_frame
 	ensure(entry)
 	await get_tree().process_frame
 	if hint:

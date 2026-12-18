@@ -6,6 +6,7 @@ extends "res://scripts/map_kit.gd"
 # Static pieces are merged per material (one mesh each) to keep draw calls low on phones.
 # Stairs are drawn as steps but collide as a smooth ramp (CharacterBody3D cannot climb 0.17 m steps).
 
+const PRELOAD := ["res://assets/models/dragon_fly.glb"]   # 22.1 streamer.gd reads it in a thread before the map is built
 const Graphics := preload("res://scripts/graphics.gd")
 const Dragon := preload("res://scripts/dragon.gd")
 const ISL_R := 74.0             # island radius
