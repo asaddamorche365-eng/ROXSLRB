@@ -150,3 +150,6 @@ Rules from the user: grass never moves with the character (fixed in the world); 
 - [x] 22.1 streamer.gd: ALWAYS_ALL off again - maps within 200 m (low 110 m) of the player's position are built, maps beyond 260 m (low 150 m) are freed; the big models of the next maps are read in a background thread (const PRELOAD in meadow.gd / boom_park.gd / sky_castle.gd); the "Loading ..." hint only shows for the first round
 - [x] 22.2 Test (Xvfb: how many maps are loaded at the spawn, after walking / teleporting, draw calls before and after, no script errors), tune the distances
 - [x] 22.3 Final check of everything from this session (Steps 15-22), version bump and the build
+
+## Step 23 - Online fixes
+- [x] 23.1 The dragon is shared online (user bug: other players saw its rider but never the dragon move)

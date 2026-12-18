@@ -37,6 +37,8 @@ var bike: CharacterBody3D
 var _fly_styled := false
 var test_bot: Node   # 17.1
 var net_sync: Node
+var dragon_node: Node        # the dragon of the loaded Sky Castle (dragon.gd registers itself)
+var dragon_net := {}         # online: {rider, pose, seq, at, id, applied} from the last state with "dg"
 
 func _ready() -> void:
 	Graphics.apply(get_viewport())

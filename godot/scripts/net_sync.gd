@@ -73,6 +73,9 @@ func _physics_process(delta: float) -> void:
 		st["vc"] = player.on_bike.color_index
 		st["vs"] = snappedf(player.on_bike.speed, 0.1)
 		st["vp"] = snappedf(ch.bike_phase, 0.1)
+	var dragon = get_parent().get("dragon_node")   # online dragon: the rider sends its pose every time
+	if dragon != null and is_instance_valid(dragon) and dragon.seq > 0.0 and (dragon.riding or _since_look >= LOOK_EVERY):
+		st["dg"] = {"p": dragon.net_pose(), "r": 1 if dragon.riding else 0, "q": dragon.seq}   # others: where it rests
 	var with_look := _since_look >= LOOK_EVERY
 	if with_look:
 		var user: Dictionary = Save.get_value("user", {})
@@ -109,6 +112,8 @@ func _on_joined(_id: String, _name: String) -> void:
 func _on_state(id: String, st: Dictionary) -> void:
 	if id == Live.my_id:
 		return
+	if st.get("dg") is Dictionary:
+		_dragon_state(id, st["dg"])
 	var r = remotes.get(id)
 	if r == null or not is_instance_valid(r):
 		r = RemotePlayer.new()
@@ -122,6 +127,22 @@ func _on_state(id: String, st: Dictionary) -> void:
 		return
 	r.apply_state(st)
 
+# online dragon (see dragon.gd): state "dg" = {p: [x y z yaw speed vy], r: 1 while ridden, q: seq}. The rider
+# drives it on every phone; with nobody on it the highest seq decides where it rests.
+func _dragon_state(id: String, dg: Dictionary) -> void:
+	var world := get_parent()
+	var pose = dg.get("p")
+	if not (pose is Array) or pose.size() < 6:
+		return
+	var net: Dictionary = world.dragon_net
+	var q := float(dg.get("q", 0.0))
+	var now := Time.get_ticks_msec()
+	if int(dg.get("r", 0)) == 1:
+		world.dragon_net = {"rider": true, "pose": pose, "seq": q, "at": now, "id": id, "applied": q}
+	elif net.is_empty() or q > float(net["seq"]) or (net["rider"] and net["id"] == id):
+		var applied := float(net.get("applied", 0.0)) if not net.is_empty() and q <= float(net["seq"]) else 0.0
+		world.dragon_net = {"rider": false, "pose": pose, "seq": q, "at": now, "id": id, "applied": applied}
+
 # 9.4 - someone's chat line: speech bubble over their head
 func say(id: String, text: String) -> void:
 	var r = remotes.get(id)
@@ -129,6 +150,9 @@ func say(id: String, text: String) -> void:
 		r.call("say", text)
 
 func _on_left(id: String) -> void:
+	var dn: Dictionary = get_parent().dragon_net
+	if not dn.is_empty() and dn["id"] == id:
+		dn["rider"] = false   # it stays where its rider left it
 	var r = remotes.get(id)
 	if r and is_instance_valid(r):
 		(r as Node).queue_free()

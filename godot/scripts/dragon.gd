@@ -48,6 +48,8 @@ var toast: Label
 var toast_time := 0.0
 var sound: AudioStreamPlayer
 var space_ready := false
+var seq := 0.0              # online: time of the last ride; the highest seq decides where the dragon rests
+var remote_rider := false   # somebody else is flying it (their state drives it here)
 
 func _ready() -> void:
 	_load_model()
@@ -274,6 +276,8 @@ func _find_world() -> void:
 		world = get_parent().get_parent()
 		if world and world.get("player") == null:
 			world = null
+		elif world:
+			world.set("dragon_node", self)
 
 func _near() -> bool:
 	if world == null:
@@ -284,11 +288,54 @@ func _near() -> bool:
 func _air() -> bool:
 	return y > _floor_at(x, z) + 1.5 * UNIT
 
+# online: my dragon pose for net_sync.gd (x y z yaw speed vy, chunk metres)
+func net_pose() -> Array:
+	return [snappedf(x, 0.01), snappedf(y, 0.01), snappedf(z, 0.01), snappedf(yaw, 0.01), snappedf(speed, 0.01), snappedf(vy, 0.01)]
+
+# online: follow the rider's state, or move to where the last rider left it
+func _net_follow(delta: float) -> void:
+	var net: Dictionary = world.get("dragon_net")
+	remote_rider = false
+	if net.is_empty() or riding:
+		return
+	var p: Array = net["pose"]
+	seq = maxf(seq, float(net["seq"]))
+	if bool(net["rider"]) and Time.get_ticks_msec() - int(net["at"]) < 1500:
+		remote_rider = true
+		var far := Vector3(x, y, z).distance_to(Vector3(p[0], p[1], p[2])) > 4.0
+		var k := 1.0 if far else minf(1.0, delta * 12.0)
+		var ny := lerp_angle(yaw, float(p[3]), k)
+		dyaw = angle_difference(yaw, ny) / maxf(delta, 0.001)
+		yaw = ny
+		x = lerpf(x, float(p[0]), k)
+		y = lerpf(y, float(p[1]), k)
+		z = lerpf(z, float(p[2]), k)
+		speed = lerpf(speed, float(p[4]), k)
+		vy = lerpf(vy, float(p[5]), k)
+		frozen = false
+		if vy > 0.2 * UNIT:
+			wing_until = clock + 0.3
+	elif float(net["seq"]) > float(net.get("applied", 0.0)):
+		net["applied"] = net["seq"]   # a new resting place (the last rider got off there)
+		x = float(p[0])
+		y = float(p[1])
+		z = float(p[2])
+		yaw = float(p[3])
+		speed = 0.0
+		vy = 0.0
+		dyaw = 0.0
+		snapped = false
+		frozen = false
+
 func _toggle_ride() -> void:
 	var player := world.get("player") as CharacterBody3D
 	if not riding:
 		if not _near():
 			return
+		if remote_rider:
+			_say("Someone is already flying the dragon")
+			return
+		seq = Time.get_unix_time_from_system() * 1000.0
 		riding = true
 		wing_until = clock + 2.5
 		player.character.stop_emote()
@@ -300,6 +347,7 @@ func _toggle_ride() -> void:
 		_say("Dragon! Joystick = move, UP = fly higher, DOWN = dive")
 	elif not _air():
 		riding = false
+		seq = Time.get_unix_time_from_system() * 1000.0
 		speed = 0.0
 		vy = 0.0
 		player.character.seated = false
@@ -330,7 +378,10 @@ func _process(delta: float) -> void:
 	var player := world.get("player") as CharacterBody3D
 	var f := _floor_at(x, z)
 	var ts := 0.25
+	_net_follow(delta)
+	f = _floor_at(x, z)
 	if riding:
+		seq = Time.get_unix_time_from_system() * 1000.0
 		var controls = world.get("controls")
 		var cam = world.get("camera")
 		var mv: Vector2 = controls.get("move")
@@ -380,6 +431,9 @@ func _process(delta: float) -> void:
 		if up > 0.0:
 			wing_until = clock + 0.3
 		ts = 0.9 + speed / UNIT / 38.0 + maxf(0.0, vy / UNIT) / 40.0 if air0 else 0.4 + speed / UNIT / 22.0
+	elif remote_rider:   # someone else flies it: x y z yaw speed vy come from their state
+		var air1 := _air()
+		ts = 0.9 + speed / UNIT / 38.0 + maxf(0.0, vy / UNIT) / 40.0 if air1 else 0.4 + speed / UNIT / 22.0
 	else:
 		speed *= 1.0 - minf(1.0, delta * 3.0)
 		if y > f + 0.05 * UNIT:
@@ -445,8 +499,8 @@ func _ui() -> void:
 		button.text = "Land to get off" if _air() else "Get off [E]"
 	else:
 		button.visible = _near()
-		button.disabled = false
-		button.text = "Ride [E]"
+		button.disabled = remote_rider
+		button.text = "In use" if remote_rider else "Ride [E]"
 
 func _sound(delta: float) -> void:
 	if sound == null or sound.stream == null:
