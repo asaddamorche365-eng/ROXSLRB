@@ -17,6 +17,7 @@ Net="*res://scripts/autoload/net.gd"
 Live="*res://scripts/autoload/live.gd"
 Fx="*res://scripts/autoload/fx.gd"
 Loader="*res://scripts/autoload/loader.gd"
+AvatarMotion="*res://scripts/autoload/avatar_motion.gd"
 
 [display]
 
