@@ -91,7 +91,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           REL="https://github.com/${{ github.repository }}/releases/download/godot-latest"
-          printf '{"versionCode":%s,"versionName":"build %s","url":"%s/ROXSLOB.apk","notes":""}' "$VERSION_CODE" "${{ github.run_number }}" "$REL" > build/version.json
+          NOTES=$(git log -1 --format=%s | sed 's/ *\[build\]//' | cut -c1-200)
+          jq -n --argjson c "$VERSION_CODE" --arg n "build $GITHUB_RUN_NUMBER" --arg u "$REL/ROXSLOB.apk" --arg t "$NOTES" '{versionCode:$c,versionName:$n,url:$u,notes:$t}' > build/version.json
           # never delete the release (that made version.json answer 404 while a build ran):
           # create it once, then replace the files in place. APK first, version.json last,
           # so version.json never points to an APK that is not there yet.

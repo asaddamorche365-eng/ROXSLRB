@@ -52,7 +52,6 @@ func _ready() -> void:
 	status.add_theme_font_size_override("font_size", 26)
 	box.add_child(status)
 
-	add_child(preload("res://scripts/updater.gd").new())
 	_try_saved_login()
 
 func _field(hint: String, secret: bool) -> LineEdit:

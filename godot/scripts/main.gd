@@ -40,7 +40,6 @@ func _ready() -> void:
 	label.add_theme_font_size_override("font_size", 28)
 	layer.add_child(label)
 	add_child(layer)
-	add_child(preload("res://scripts/updater.gd").new())
 
 func _process(delta: float) -> void:
 	cube.rotate_y(delta * 1.2)

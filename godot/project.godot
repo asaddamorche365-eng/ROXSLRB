@@ -12,6 +12,7 @@ config/features=PackedStringArray("4.3", "Mobile")
 [autoload]
 
 Config="*res://scripts/autoload/config.gd"
+Updater="*res://scripts/autoload/updater.gd"
 Save="*res://scripts/autoload/save.gd"
 Net="*res://scripts/autoload/net.gd"
 Live="*res://scripts/autoload/live.gd"
