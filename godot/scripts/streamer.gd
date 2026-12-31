@@ -53,6 +53,9 @@ func _process(delta: float) -> void:
 	for e in Maps.visible_maps():
 		var id := str(e["id"])
 		var d := edge_distance(e, player.global_position)
+		var forced := id == "sky_castle" and _dragon_out()   # others must see the dragon
+		if forced:
+			d = -1000.0
 		if chunks.has(id):
 			var chunk: Node3D = chunks[id]
 			if d > free_at and not (chunk.has_method("busy") and chunk.busy()):
@@ -68,6 +71,13 @@ func _process(delta: float) -> void:
 		_load_with_hint(next)
 	else:
 		_settled = true
+
+func _dragon_out() -> bool:
+	var net = world.get("dragon_net")
+	if not (net is Dictionary) or net.is_empty():
+		return false
+	var p: Array = net["pose"]
+	return bool(net["rider"]) or Vector2(float(p[0]), float(p[2])).length() > 40.0 or float(p[1]) < -2.0
 
 # read the big models of a map that is about to be built in a thread, so building it does not stall
 func _preload(entry: Dictionary) -> void:

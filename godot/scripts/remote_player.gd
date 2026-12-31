@@ -228,6 +228,8 @@ func _process(delta: float) -> void:
 		var seat_at: Vector3 = Car.DRIVER_SEAT if vehicle_kind == 1 else Bike.SEAT
 		vehicle.position = -(Basis(Vector3.UP, ry) * seat_at)
 		vehicle.rotation.y = ry
+		if vehicle_kind == 1:
+			Car.spin(vehicle.get_meta("wheels"), vehicle_speed, delta)
 		if vehicle_kind == 2:
 			var spin := vehicle_speed / Bike.WHEEL_R * delta
 			(vehicle.get_node("WheelR") as Node3D).rotation.x += spin

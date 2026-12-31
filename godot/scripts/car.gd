@@ -3,7 +3,7 @@ extends CharacterBody3D
 # Arcade driving, no VehicleBody: stick up/down = gas / brake+reverse, left/right = steer, JUMP = handbrake.
 # A "Drive" / "Get out" button shows within 3.5 m. The driver sits on the left, the test bot (partner)
 # rides on the right while I drive. No sound.
-# Model axes (raw): long axis x, FRONT = -x, width z, wheels = two merged axle meshes (the bigger one is the rear).
+# Wheels = two merged axle meshes (the bigger one is the rear).
 
 const SCENE := "res://assets/models/car_pantera.glb"
 const LENGTH := 4.3                 # metres
@@ -28,17 +28,21 @@ var heading := 0.0
 var wheels: Array = []      # [{pivot, radius}]
 var _player_shapes: Array = []
 
-func _ready() -> void:
+# The imported scene (inst space) has: y up, length along z with the FRONT at +z, axles along x.
+static func _body(parent: Node3D) -> Node3D:
 	var inst := (load(SCENE) as PackedScene).instantiate() as Node3D
 	var k := LENGTH / RAW_LENGTH
 	var holder := Node3D.new()
-	add_child(holder)
+	parent.add_child(holder)
 	holder.add_child(inst)
-	# raw -x (front) -> +Z, so turn 90 degrees about Y; put the ground contact point at the origin
-	var rot := Basis(Vector3.UP, PI / 2.0)
-	holder.basis = rot.scaled(Vector3.ONE * k)
-	holder.position = -(rot * Vector3(-2.4, -71.84, 0.0)) * k
-	var inv := inst.global_transform.affine_inverse()
+	holder.scale = Vector3.ONE * k
+	holder.position = Vector3(0.0, 0.4, -3.6) * k   # wheels on the ground, centred
+	return inst
+
+# the two merged axle meshes, each put on a pivot at its own centre so it can roll about x
+static func _wheels(inst: Node3D) -> Array:
+	var found: Array = []
+	var k := LENGTH / RAW_LENGTH
 	var axles: Array = []
 	for m in inst.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
@@ -46,13 +50,30 @@ func _ready() -> void:
 			mi.visible = false   # the flat shadow plane of the export
 		elif not mi.name.begins_with("pantera"):
 			axles.append(mi)
-	for mi in axles:
-		var a: AABB = inv * mi.global_transform * mi.get_aabb()
+	for mi: MeshInstance3D in axles:
+		# transform of the mesh inside inst, without needing the scene tree
+		var t := mi.transform
+		var n := mi.get_parent() as Node3D
+		while n != inst:
+			t = n.transform * t
+			n = n.get_parent() as Node3D
+		var a: AABB = t * mi.get_aabb()
 		var pivot := Node3D.new()
 		inst.add_child(pivot)
 		pivot.position = a.get_center()
-		mi.reparent(pivot, true)
-		wheels.append({"pivot": pivot, "radius": a.size.y / 2.0 * k, "x": a.get_center().x})
+		mi.get_parent().remove_child(mi)
+		pivot.add_child(mi)
+		mi.transform = Transform3D(Basis(), -a.get_center()) * t
+		found.append({"pivot": pivot, "radius": a.size.y / 2.0 * k})
+	return found
+
+static func spin(list: Array, speed_ms: float, delta: float) -> void:
+	for w in list:
+		var p: Node3D = w["pivot"]
+		p.rotation.x = wrapf(p.rotation.x + speed_ms / maxf(0.1, w["radius"]) * delta, -PI, PI)
+
+func _ready() -> void:
+	wheels = _wheels(_body(self))
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.9, 0.85, 4.2)
 	var cs := CollisionShape3D.new()
@@ -61,20 +82,10 @@ func _ready() -> void:
 	add_child(cs)
 	floor_snap_length = 0.3
 
-# 21.2 - the body only (no wheels spinning, no physics) for other players' cars; origin = ground contact, front = +Z
+# 21.2 - other players' cars (no physics); origin = ground contact, front = +Z. Meta "wheels" for spin().
 static func make_visual() -> Node3D:
 	var root := Node3D.new()
-	var inst := (load(SCENE) as PackedScene).instantiate() as Node3D
-	var holder := Node3D.new()
-	root.add_child(holder)
-	holder.add_child(inst)
-	var k := LENGTH / RAW_LENGTH
-	var rot := Basis(Vector3.UP, PI / 2.0)
-	holder.basis = rot.scaled(Vector3.ONE * k)
-	holder.position = -(rot * Vector3(-2.4, -71.84, 0.0)) * k
-	for m in inst.find_children("*", "MeshInstance3D", true, false):
-		if "#44" in (m as MeshInstance3D).name:
-			(m as MeshInstance3D).visible = false
+	root.set_meta("wheels", _wheels(_body(root)))
 	return root
 
 func make_button(ui: Node) -> void:
@@ -172,8 +183,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
 	speed = velocity.dot(fwd)   # a wall takes the speed away
-	for w in wheels:
-		w["pivot"].rotation.z += speed / maxf(0.1, w["radius"]) * delta   # raw z axle; -x is the front
+	spin(wheels, speed, delta)
 	if driving:
 		player.position = seat_pos(false)
 		player.character.rotation.y = heading

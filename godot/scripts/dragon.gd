@@ -50,6 +50,7 @@ var sound: AudioStreamPlayer
 var space_ready := false
 var seq := 0.0              # online: time of the last ride; the highest seq decides where the dragon rests
 var remote_rider := false   # somebody else is flying it (their state drives it here)
+var applied := 0.0          # seq of the resting place THIS dragon node already moved to
 
 func _ready() -> void:
 	_load_model()
@@ -315,8 +316,8 @@ func _net_follow(delta: float) -> void:
 		frozen = false
 		if vy > 0.2 * UNIT:
 			wing_until = clock + 0.3
-	elif float(net["seq"]) > float(net.get("applied", 0.0)):
-		net["applied"] = net["seq"]   # a new resting place (the last rider got off there)
+	elif not bool(net["rider"]) and float(net["seq"]) > applied:
+		applied = float(net["seq"])   # a new resting place (the last rider got off there)
 		x = float(p[0])
 		y = float(p[1])
 		z = float(p[2])
