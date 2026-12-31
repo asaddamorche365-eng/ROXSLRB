@@ -29,15 +29,18 @@ public class RoxUpdater extends GodotPlugin {
 
   @UsedByGodot
   public boolean canInstall() {
-    Activity a = getActivity();
-    return Build.VERSION.SDK_INT < 26 || a.getPackageManager().canRequestPackageInstalls();
+    try {
+      return Build.VERSION.SDK_INT < 26 || getActivity().getPackageManager().canRequestPackageInstalls();
+    } catch (Throwable e) { return false; }
   }
 
   @UsedByGodot
   public void openInstallSettings() {
-    Activity a = getActivity();
-    if (Build.VERSION.SDK_INT >= 26)
-      a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
+    try {
+      Activity a = getActivity();
+      if (Build.VERSION.SDK_INT >= 26)
+        a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
+    } catch (Throwable e) { android.util.Log.e("RoxUpdater", "settings failed", e); }
   }
 
   @UsedByGodot
