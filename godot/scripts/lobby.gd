@@ -433,6 +433,14 @@ func _open_settings() -> void:
 	low.toggled.connect(func(on: bool): Save.set_value("graphics", "low" if on else "high"))
 	box.add_child(low)
 
+	var smart := CheckButton.new()
+	smart.text = "Smart rendering (auto FPS boost)"
+	smart.focus_mode = Control.FOCUS_NONE
+	smart.add_theme_font_size_override("font_size", 28)
+	smart.button_pressed = SmartRender.enabled()
+	smart.toggled.connect(func(on: bool): Save.set_value("smart_render", on))
+	box.add_child(smart)
+
 	for item in [["Sound effects", "sfx"], ["Music", "music"], ["Vibration", "haptics"]]:   # 10.2
 		var sw := CheckButton.new()
 		sw.text = item[0]
