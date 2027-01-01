@@ -57,10 +57,13 @@ func _extend_river(g: Rect2) -> void:
 
 func _river_sections(left: float, right: float) -> void:
 	# Separate meshes allow the renderer to cull distant river sections.
+	# The same path supplies both banks of the central and extended river.
+	var low := Graphics.is_low()
 	var x := left
 	while x < right:
 		var x2 := minf(x + 192.0, right)
 		River.build(self, x, x2)
+		River.add_reeds(self, x, x2, low)
 		x = x2
 
 func _bridges() -> void:

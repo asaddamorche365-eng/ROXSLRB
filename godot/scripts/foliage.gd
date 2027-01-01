@@ -3,24 +3,32 @@ extends RefCounted
 # (CC-BY, Igor_K.) in green / pink / autumn, darker inside the crown, swaying in the wind.
 
 const Graphics := preload("res://scripts/graphics.gd")
+const Wind := preload("res://scripts/wind.gd")
 const MODEL := "res://assets/models/trees.glb"
 const LEAF_COLORS := {"green": Color("#7fb23a"), "pink": Color("#f096b4"), "autumn": Color("#d7822d")}
-const WIND := """
+const WIND := Wind.VEGETATION_WIND + """
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float recolor = 0.0;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float strength = 1.0;
+uniform bool unit_tree = true;
+uniform float root_y = 0.0;
+uniform float tree_height = 1.0;
 varying float tall;
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	tall = VERTEX.y;
-	float h = clamp(wp.y - 1.0, 0.0, 6.0);
-	float phase = MODEL_MATRIX[3].x * 0.3 + MODEL_MATRIX[3].z * 0.2;
-	vec3 push = vec3(sin(TIME * 1.6 + phase) * 0.045, 0.0, cos(TIME * 1.2 + phase) * 0.027) * h;   // 9.7: stronger wind
-	push.x += sin(TIME * 3.9 + wp.y * 3.1 + wp.z * 2.3) * 0.018 * min(h, 1.0);
-	push.y += sin(TIME * 3.1 + wp.x * 2.7 + wp.z * 3.3) * 0.013 * min(h, 1.0);
-	VERTEX += inverse(mat3(MODEL_MATRIX)) * (push * strength);
+	// Baked trees have their foot at local zero and their crown at one.
+	// Imported models use their supplied local bounds instead.
+	float fraction = unit_tree ? VERTEX.y : (VERTEX.y - root_y) / max(tree_height, 0.001);
+	float height = length(MODEL_MATRIX[1].xyz) * (unit_tree ? 1.0 : tree_height);
+	float bend = smoothstep(0.14, 1.0, clamp(fraction, 0.0, 1.0));
+	vec3 push = vegetation_wind(wp, MODEL_MATRIX[3].xz, TIME);
+	// Both bark and leaves use the same displacement at branch junctions.
+	// The lowest trunk vertices always receive exactly zero displacement.
+	push *= bend * min(height * 0.062, 0.48) * strength;
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * push;
 }
 """
 const LEAF := """
@@ -64,6 +72,7 @@ static func _shader(code: String, tex: Texture2D) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = s
 	m.set_shader_parameter("tex", tex)
+	Wind.bind_vegetation(m)
 	return m
 
 # Bake tree4 / tree6: 1 unit tall, trunk foot on the origin.
@@ -284,6 +293,10 @@ static func sway(mi: MeshInstance3D, surface: int, base: BaseMaterial3D, leaf: b
 	var m := _shader(LEAF if leaf else BARK, base.albedo_texture)
 	m.set_shader_parameter("tint", base.albedo_color)
 	m.set_shader_parameter("strength", 0.6)
+	var bounds := mi.get_aabb()
+	m.set_shader_parameter("unit_tree", false)
+	m.set_shader_parameter("root_y", bounds.position.y)
+	m.set_shader_parameter("tree_height", maxf(bounds.size.y, 0.001))
 	if leaf:
 		m.set_shader_parameter("glow", Color("#141c06"))
 	mi.set_surface_override_material(surface, m)

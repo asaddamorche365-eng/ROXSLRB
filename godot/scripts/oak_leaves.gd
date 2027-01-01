@@ -4,12 +4,14 @@ extends RefCounted
 # (the web formula on the model position, soft edges here), brighter at the top and darker inside the crown,
 # like the small trees. The scan's own light and shade (vertex colour brightness) is kept, so the leaves keep
 # their depth. Bark and branches (the not-green vertices) keep their own colour.
-# Wind (14.3): only the leaves flutter, each part of the crown a little differently; the trunk, the branches
-# and the tree as a whole stand still. The tree is unshaded, so meadow.gd sets `day_tint` for day / night.
+# The crown follows the same travelling wind and gusts as the other trees.
+# The lower trunk stays planted. Meadow sets `day_tint` for day / night.
 
+const Wind := preload("res://scripts/wind.gd")
 const SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+""" + Wind.VEGETATION_WIND + """
 uniform vec3 day_tint : source_color = vec3(1.0);
 uniform vec3 green_tone : source_color = vec3(0.50, 0.76, 0.24);
 uniform vec3 pink_tone : source_color = vec3(0.98, 0.62, 0.78);
@@ -31,13 +33,13 @@ void vertex() {
 	float shade = 0.45 + 0.55 * pow(hh, 0.7);
 	vec3 leaf_col = patch * lum * shade + vec3(0.02, 0.016, 0.008);
 	tone = mix(pow(c, vec3(2.2)), leaf_col, leaf);
-	// wind: leaves flutter in place (a ripple that moves through the crown), nothing else moves
-	vec3 push = vec3(
-		sin(TIME * 2.3 + VERTEX.x * 1.7 + VERTEX.y * 1.1),
-		sin(TIME * 1.9 + VERTEX.y * 2.1 + VERTEX.z * 1.5) * 0.6,
-		cos(TIME * 2.6 + VERTEX.z * 1.9 + VERTEX.x * 0.9));
-	float gust = 0.7 + 0.3 * sin(TIME * 0.8 + VERTEX.x * 0.2 - VERTEX.z * 0.15);
-	VERTEX += push * 0.14 * wind_amp * gust * leaf * (0.35 + 0.65 * hh);
+	// Bend upper branches with the crown; give foliage a little more travel.
+	// Use the undeformed model position for all colour and height masks.
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float bend = smoothstep(0.18, 1.0, hh);
+	vec3 push = vegetation_wind(wp, MODEL_MATRIX[3].xz, TIME);
+	push *= wind_amp * bend * (0.27 + 0.15 * leaf);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * push;
 }
 void fragment() {
 	ALBEDO = tone * day_tint;
@@ -54,4 +56,5 @@ static func material() -> ShaderMaterial:
 	mat.set_shader_parameter("pink_tone", Color("#f99fc7"))
 	mat.set_shader_parameter("yellow_tone", Color("#f7d44c"))
 	mat.set_shader_parameter("day_tint", Color.WHITE)
+	Wind.bind_vegetation(mat)
 	return mat

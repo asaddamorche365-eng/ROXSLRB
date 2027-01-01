@@ -1,5 +1,6 @@
 extends RefCounted
 # The wide river across the whole map: shape, bridge areas and meshes (used by landscape, roads, grass).
+const Wind := preload("res://scripts/wind.gd")
 const HALF_WATER := 13.0
 const MAX_BANK := 3.0
 const BRIDGES := [-90.0, -8.9, 100.0]
@@ -20,6 +21,40 @@ const EDGE_LEVEL := 0.014
 const GRID := 1.0
 const ROWS := 26
 const WATER_META := "roxs_water_material"
+
+# One shared opaque, double-sided mesh for every reed clump.
+# UV.y measures blade height, independent of instance rotation and scale.
+const REED_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+""" + Wind.VEGETATION_WIND + """
+uniform vec3 root_colour : source_color = vec3(0.18, 0.31, 0.10);
+uniform vec3 tip_colour : source_color = vec3(0.68, 0.78, 0.28);
+varying float blade_height;
+varying float blade_tone;
+
+void vertex() {
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	blade_height = UV.y;
+	blade_tone = UV.x;
+	float bend = UV.y * UV.y;
+	float height = length(MODEL_MATRIX[1].xyz);
+	vec3 push = vegetation_wind(wp, MODEL_MATRIX[3].xz, TIME);
+	push *= bend * height * 0.19;
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * push;
+}
+
+void fragment() {
+	vec3 green = mix(root_colour, tip_colour, blade_height);
+	ALBEDO = green * (0.78 + 0.22 * blade_tone);
+	ROUGHNESS = 1.0;
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+}
+"""
+
+static var _reed_mesh: ArrayMesh
 
 const WATER_SHADER := """
 shader_type spatial;
@@ -217,6 +252,107 @@ static func on_bridge(p: Vector2, margin := 0.0) -> bool:
 		if absf(p.x - BRIDGES[i]) < BRIDGE_WIDTH * 0.5 + margin and absf(p.y - AT_BRIDGE[i]) < BRIDGE_HALF + margin:
 			return true
 	return false
+
+# Five tapered blades, each with a middle bend and a pointed tip.
+# Fifteen triangles per clump; no transparency, textures or physics.
+static func _reed_resources() -> void:
+	if _reed_mesh != null:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 5:
+		var angle := float(i) * 2.399963
+		var outward := Vector3(cos(angle), 0.0, sin(angle))
+		var across := Vector3(-outward.z, 0.0, outward.x)
+		var root := outward * (0.035 + float(i) * 0.027)
+		var height := 1.0 - float(i) * 0.085
+		var spread := 0.055 + float(i) * 0.055
+		var width := 0.033 + float(i % 3) * 0.006
+		var middle := root + Vector3.UP * height * 0.56 + outward * spread * 0.24
+		var tip := root + Vector3.UP * height + outward * spread
+		var vertices := PackedVector3Array([
+			root - across * width,
+			root + across * width,
+			middle - across * width * 0.76,
+			middle + across * width * 0.76,
+			tip
+		])
+		var heights := PackedFloat32Array([0.0, 0.0, 0.56, 0.56, 1.0])
+		var normal := (outward + Vector3.UP * 0.4).normalized()
+		var tone := 0.25 * float(i)
+		for j in 5:
+			st.set_normal(normal)
+			st.set_uv(Vector2(tone, heights[j]))
+			st.add_vertex(vertices[j])
+		var start := i * 5
+		for index: int in [0, 2, 1, 1, 2, 3, 2, 4, 3]:
+			st.add_index(start + index)
+	_reed_mesh = st.commit()
+	var shader := Shader.new()
+	shader.code = REED_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("root_colour", Color("#49632a"))
+	mat.set_shader_parameter("tip_colour", Color("#b2c75b"))
+	Wind.bind_vegetation(mat)
+	_reed_mesh.surface_set_material(0, mat)
+
+# Deterministic patches on both sand strips. Each batch is local to its
+# river section so distant banks can be culled without updating instances.
+static func add_reeds(parent: Node3D, left: float, right: float, low: bool) -> void:
+	if right <= left:
+		return
+	_reed_resources()
+	var batch_left := left
+	while batch_left < right:
+		var batch_right := minf(batch_left + 48.0, right)
+		var mid_x := (batch_left + batch_right) * 0.5
+		var origin := Vector3(mid_x, 0.0, center(mid_x))
+		var transforms: Array[Transform3D] = []
+		for side: float in [-1.0, 1.0]:
+			# Absolute metre slots keep placement independent of river
+			# section boundaries and the order in which sections load.
+			for slot in range(floori(batch_left), ceili(batch_right)):
+				var rng := RandomNumberGenerator.new()
+				rng.seed = hash(Vector2i(slot, int(side) * 6827))
+				var x := float(slot) + rng.randf_range(0.08, 0.92)
+				if x < batch_left or x >= batch_right:
+					continue
+				var patch := sin(x * 0.23 + side * 1.4) + 0.5 * sin(x * 0.61 - side)
+				if patch < -0.65 or rng.randf() < 0.12:
+					continue
+				var count := 1 if low else rng.randi_range(1, 3)
+				for j in count:
+					var rx := x
+					if j > 0:
+						rx = clampf(x + rng.randf_range(-0.38, 0.38), float(slot) + 0.02, float(slot) + 0.98)
+					var offset := rng.randf_range(0.20, 1.35)
+					var p := Vector2(rx, center(rx) + side * (HALF_WATER + offset))
+					# Includes rail posts, the width of the clump and its
+					# maximum shader displacement during a gust.
+					if on_bridge(p, 1.6):
+						continue
+					var height := rng.randf_range(0.72, 1.45)
+					var width := rng.randf_range(0.78, 1.22)
+					var yaw := rng.randf_range(0.0, TAU)
+					var basis := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(width, height, width))
+					var pos := Vector3(p.x, -0.025, p.y) - origin
+					transforms.append(Transform3D(basis, pos))
+		if not transforms.is_empty():
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = _reed_mesh
+			mm.instance_count = transforms.size()
+			for i in transforms.size():
+				mm.set_instance_transform(i, transforms[i])
+			var reeds := MultiMeshInstance3D.new()
+			reeds.multimesh = mm
+			reeds.position = origin
+			reeds.extra_cull_margin = 0.8
+			reeds.visibility_range_end = 80.0 if low else 120.0
+			reeds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(reeds)
+		batch_left = batch_right
 
 # Shared indexed vertices keep the cost of a one-metre wave grid modest.
 # Each section has one opaque water draw and one simple sand draw.
