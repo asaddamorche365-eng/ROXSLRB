@@ -379,7 +379,7 @@ func _tick_water_wakes(delta: float) -> void:
 	_sample_wake(0, stern, boat_wet and absf(_boat_speed) > 0.20, 2.15, elapsed)
 
 	var feet := player.global_position
-	var walking := not _boat_driving and not player.flying and not player.sitting
+	var walking: bool = not _boat_driving and not player.flying and not player.sitting
 	walking = walking and player.in_car == null and player.on_bike == null and not player.on_dragon
 	walking = walking and feet.y >= -0.65 and feet.y <= RiverWater.WATER_LEVEL + 0.10
 	_sample_wake(1, Vector2(feet.x, feet.z), walking, 1.30, elapsed)
