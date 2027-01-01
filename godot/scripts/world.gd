@@ -18,7 +18,32 @@ const Bike := preload("res://scripts/bike.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
 const TestBot := preload("res://scripts/test_bot.gd")
 const Sitting := preload("res://scripts/sitting.gd")
+const RiverWater := preload("res://scripts/river.gd")
 const SIZE := 60.0
+
+# The low wooden bridges have no navigable clearance. Keep the launch
+# in the long reach between the middle and eastern bridge rails.
+const BOAT_NEAR := 3.5
+const BOAT_INSET := 1.75
+const BOAT_BRIDGE_GAP := 2.15
+const BOAT_SEAT := Vector3(0.0, 0.12, -0.24)
+
+var _water_mat: ShaderMaterial
+var _water_sky: ProceduralSkyMaterial
+var _water_sun: DirectionalLight3D
+var _water_clock := 0.0
+var _water_light_elapsed := 1.0
+var _boat: Node3D
+var _boat_button: Button
+var _boat_driving := false
+var _boat_position := Vector2.ZERO
+var _boat_heading := PI * 0.5
+var _boat_speed := 0.0
+var _boat_left := 0.0
+var _boat_right := 0.0
+var _boat_grid_left := 0.0
+var _boat_shapes: Array[CollisionShape3D] = []
+var _boat_camera_distance := 1.0
 
 var sky_cycle: Node3D
 var spawn := Vector3.ZERO   # maps set this in _build_map()
@@ -125,6 +150,7 @@ func _ready() -> void:
 	bike.heading = 0.6
 	add_child(bike)
 	bike.make_button(ui)
+	_setup_river_boat.call_deferred()
 	Vehicles.spawn(self, self, [   # 21.3: three more bicycles in other colours
 		[1, spawn + Vector3(9.5, 0.5, -4.2), 0.6, 1], [1, spawn + Vector3(11.0, 0.5, -5.9), 0.6, 2], [1, spawn + Vector3(12.5, 0.5, -7.6), 0.6, 3]])
 	controls.fly_key.connect(_toggle_fly)
@@ -199,6 +225,230 @@ func _register_action(button: Button) -> void:
 	button.add_theme_font_size_override("font_size", 26)
 	button.clip_text = true
 
+# Procedural launch, with its bow along local +Z like the car.
+# Merge all the coloured hull pieces into one small mesh.
+func _boat_box(st: SurfaceTool, at: Vector3, dimensions: Vector3, colour: Color, yaw: float = 0.0) -> void:
+	var box := BoxMesh.new()
+	box.size = dimensions
+	var arrays := box.get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var basis := Basis(Vector3.UP, yaw)
+	for index: int in indices:
+		st.set_color(colour)
+		st.set_normal(basis * normals[index])
+		st.add_vertex(at + basis * vertices[index])
+
+func _make_boat() -> Node3D:
+	var root := Node3D.new()
+	root.name = "RiverLaunch"
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hull := Color("#175270")
+	var trim := Color("#f4e8c8")
+	var wood := Color("#b87943")
+	var dark := Color("#26394a")
+	_boat_box(st, Vector3(0, 0.035, -0.17), Vector3(1.22, 0.25, 2.43), hull)
+	_boat_box(st, Vector3(0, 0.075, 1.15), Vector3(0.85, 0.23, 0.57), hull)
+	_boat_box(st, Vector3(0, 0.17, -0.23), Vector3(1.10, 0.055, 2.08), wood)
+	for side: float in [-1.0, 1.0]:
+		_boat_box(st, Vector3(side * 0.61, 0.225, -0.28), Vector3(0.12, 0.39, 2.25), hull)
+		_boat_box(st, Vector3(side * 0.61, 0.43, -0.28), Vector3(0.15, 0.065, 2.29), trim)
+		_boat_box(st, Vector3(side * 0.34, 0.24, 1.12), Vector3(0.12, 0.39, 0.89), hull, -side * 0.75)
+		_boat_box(st, Vector3(side * 0.34, 0.45, 1.12), Vector3(0.15, 0.065, 0.90), trim, -side * 0.75)
+	_boat_box(st, Vector3(0, 0.24, -1.37), Vector3(1.25, 0.36, 0.12), hull)
+	_boat_box(st, Vector3(0, 0.43, -1.37), Vector3(1.30, 0.065, 0.15), trim)
+	_boat_box(st, Vector3(0, 0.40, -0.24), Vector3(1.12, 0.10, 0.36), wood)
+	_boat_box(st, Vector3(0, 0.40, 0.77), Vector3(1.06, 0.10, 0.32), wood)
+	_boat_box(st, Vector3(0, 0.34, -1.50), Vector3(0.34, 0.44, 0.29), dark)
+	_boat_box(st, Vector3(0, 0.58, -1.50), Vector3(0.39, 0.13, 0.34), Color("#d34e38"))
+	st.index()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.64
+	var visual := MeshInstance3D.new()
+	visual.mesh = st.commit()
+	visual.material_override = mat
+	root.add_child(visual)
+	return root
+
+func _setup_river_boat() -> void:
+	if not has_meta(RiverWater.WATER_META) or not has_meta("roxs_river_ground"):
+		return
+	_water_mat = get_meta(RiverWater.WATER_META) as ShaderMaterial
+	var ground: Rect2 = get_meta("roxs_river_ground")
+	_boat_grid_left = ground.position.x
+	var clearance := RiverWater.BRIDGE_WIDTH * 0.5 + BOAT_BRIDGE_GAP
+	_boat_left = maxf(ground.position.x + 2.0, float(RiverWater.BRIDGES[1]) + clearance)
+	_boat_right = minf(ground.end.x - 2.0, float(RiverWater.BRIDGES[2]) - clearance)
+	_update_water_light()
+	if _boat_right - _boat_left < 6.0:
+		return
+	var launch_x := minf(_boat_left + 2.0, _boat_right - 2.0)
+	_boat_position = Vector2(launch_x, RiverWater.center(launch_x) + RiverWater.HALF_WATER - BOAT_INSET)
+	_boat = _make_boat()
+	add_child(_boat)
+	_float_boat()
+	_boat_button = Button.new()
+	_boat_button.text = "Boat"
+	_boat_button.focus_mode = Control.FOCUS_NONE
+	_boat_button.visible = false
+	_boat_button.pressed.connect(_toggle_boat)
+	ui_layer.add_child(_boat_button)
+	_register_action(_boat_button)
+
+func _update_water_light() -> void:
+	if _water_mat == null or not is_instance_valid(_water_sun) or _water_sky == null:
+		return
+	_water_mat.set_shader_parameter("sky_top", _water_sky.sky_top_color)
+	_water_mat.set_shader_parameter("sky_horizon", _water_sky.sky_horizon_color)
+	_water_mat.set_shader_parameter("sun_direction", _water_sun.global_transform.basis.z.normalized())
+	_water_mat.set_shader_parameter("sun_tint", _water_sun.light_color)
+	var strength := clampf(_water_sun.light_energy, 0.0, 1.0)
+	if not _water_sun.is_visible_in_tree():
+		strength = 0.0
+	_water_mat.set_shader_parameter("daylight", strength)
+
+func _can_board() -> bool:
+	if not is_instance_valid(_boat) or not is_instance_valid(player):
+		return false
+	if player.locked or player.sitting or player.flying or player.on_dragon:
+		return false
+	if player.in_car != null or player.on_bike != null:
+		return false
+	if player.character.seated or player.character.skating:
+		return false
+	return player.global_position.distance_to(_boat.global_position) < BOAT_NEAR
+
+func _toggle_boat() -> void:
+	if get_tree().paused or not is_instance_valid(_boat):
+		return
+	if _boat_driving:
+		_leave_boat()
+	elif _can_board():
+		_boat_driving = true
+		_boat_speed = 0.0
+		player.velocity = Vector3.ZERO
+		player.locked = true
+		player.set_physics_process(false)
+		_boat_shapes.clear()
+		for child in player.get_children():
+			var shape := child as CollisionShape3D
+			if shape != null and not shape.disabled:
+				shape.disabled = true
+				_boat_shapes.append(shape)
+		player.character.stop_emote()
+		player.character.ground_offset = 0.0
+		player.character.vertical_speed = 0.0
+		player.character.set_sit("sit")
+		_boat_camera_distance = float(camera.dist_mul)
+		camera.target = _boat
+		camera.dist_mul = 1.45
+		_boat_button.text = "Get out"
+		_boat_button.visible = true
+		_place_boat_driver(0.0)
+
+func _leave_boat() -> void:
+	# Moor at the closest bank before stepping out. This also leaves the
+	# launch within boarding distance, even when exiting mid-channel.
+	var mid := RiverWater.center(_boat_position.x)
+	var side := 1.0 if _boat_position.y >= mid else -1.0
+	_boat_position.y = mid + side * (RiverWater.HALF_WATER - BOAT_INSET)
+	_boat_heading = PI * 0.5 if sin(_boat_heading) >= 0.0 else -PI * 0.5
+	_boat_speed = 0.0
+	_float_boat()
+	_boat_driving = false
+	player.global_position = Vector3(_boat_position.x, 0.18, mid + side * (RiverWater.HALF_WATER + 1.0))
+	player.velocity = Vector3.ZERO
+	player.character.set_sit("")
+	player.character.rotation = Vector3(0.0, 0.0 if side > 0.0 else PI, 0.0)
+	player.locked = false
+	for shape in _boat_shapes:
+		if is_instance_valid(shape):
+			shape.disabled = false
+	_boat_shapes.clear()
+	player.set_physics_process(true)
+	camera.target = player
+	camera.dist_mul = _boat_camera_distance
+	_boat_button.text = "Boat"
+	_boat_button.visible = _can_board()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+		if _boat_driving or _can_board():
+			_toggle_boat()
+			get_viewport().set_input_as_handled()
+
+func _float_boat() -> void:
+	# Sample the same displaced mesh triangles at the keel, bow, stern
+	# and both gunwales. The two chords give pitch and roll over the hull
+	# footprint without the jitter of a single triangle's face normal.
+	var along := Vector2(sin(_boat_heading), cos(_boat_heading))
+	var across := Vector2(along.y, -along.x)
+	var keel := RiverWater.surface_point(_boat_position, _water_clock, _boat_grid_left)
+	var bow := RiverWater.surface_point(_boat_position + along * 1.05, _water_clock, _boat_grid_left)
+	var stern := RiverWater.surface_point(_boat_position - along * 1.05, _water_clock, _boat_grid_left)
+	var port := RiverWater.surface_point(_boat_position + across * 0.52, _water_clock, _boat_grid_left)
+	var starboard := RiverWater.surface_point(_boat_position - across * 0.52, _water_clock, _boat_grid_left)
+	var forward := (bow - stern).normalized()
+	var up := forward.cross(port - starboard).normalized()
+	var lateral := up.cross(forward).normalized()
+	_boat.global_transform = Transform3D(Basis(lateral, up, forward), keel)
+
+func _place_boat_driver(delta: float) -> void:
+	player.global_position = _boat.global_transform * BOAT_SEAT
+	player.character.global_basis = _boat.global_transform.basis
+	player.character.animate(0.0, false, delta)
+
+func _drive_boat(delta: float) -> void:
+	var stick: Vector2 = player.move
+	var throttle := stick.y if absf(stick.y) > 0.06 else 0.0
+	var target_speed := throttle * (10.0 if throttle >= 0.0 else 4.0)
+	var acceleration := 5.5 if absf(target_speed) > absf(_boat_speed) else 8.0
+	if player.jump_held:
+		target_speed = 0.0
+		acceleration = 14.0
+	_boat_speed = move_toward(_boat_speed, target_speed, acceleration * delta)
+	var steering := stick.x if absf(stick.x) > 0.06 else 0.0
+	var reverse := -1.0 if _boat_speed < -0.1 else 1.0
+	_boat_heading = wrapf(_boat_heading - steering * 1.85 * reverse * delta, -PI, PI)
+	var forward := Vector2(sin(_boat_heading), cos(_boat_heading))
+	var next := _boat_position + forward * _boat_speed * delta
+	var bounded_x := clampf(next.x, _boat_left, _boat_right)
+	var mid := RiverWater.center(bounded_x)
+	var room := RiverWater.HALF_WATER - BOAT_INSET
+	var bounded_z := clampf(next.y, mid - room, mid + room)
+	# Slide along the shore, but never cross a bank or a bridge rail.
+	if not is_equal_approx(next.x, bounded_x) and absf(forward.x) > 0.8:
+		_boat_speed = 0.0
+	elif not is_equal_approx(next.y, bounded_z) and absf(forward.y) > 0.8:
+		_boat_speed = 0.0
+	_boat_position = Vector2(bounded_x, bounded_z)
+	if stick.length_squared() > 0.005 or absf(_boat_speed) > 0.5:
+		camera.yaw = lerp_angle(float(camera.yaw), _boat_heading, minf(1.0, delta * 1.8))
+
+func _tick_river(delta: float) -> void:
+	if _water_mat == null:
+		return
+	# One clock for every section and the CPU samples. All temporal
+	# frequencies are integers, so wrapping at TAU is seamless.
+	_water_clock = fmod(_water_clock + delta, TAU)
+	_water_mat.set_shader_parameter("wave_time", _water_clock)
+	_water_light_elapsed += delta
+	if _water_light_elapsed >= 0.15:
+		_water_light_elapsed = 0.0
+		_update_water_light()
+	if not is_instance_valid(_boat):
+		return
+	if _boat_driving:
+		_drive_boat(delta)
+	else:
+		_boat_button.visible = _can_board()
+	_float_boat()
+	if _boat_driving:
+		_place_boat_driver(delta)
+
 # 17.1 - Menu > Test character
 func _on_test_bot(on: bool) -> void:
 	if on:
@@ -256,6 +506,7 @@ func _physics_process(_delta: float) -> void:
 	player.move = controls.move
 	player.jump_held = controls.jump
 	player.down_held = controls.down
+	_tick_river(_delta)
 	controls.flying = player.flying or player.on_dragon   # UP / DOWN buttons
 	if _fly_styled != player.flying:   # also when the player lands / is stopped by a seat, board, act
 		_fly_styled = player.flying
@@ -300,6 +551,8 @@ func _build_sky() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	add_child(sun)
+	_water_sky = sky_mat
+	_water_sun = sun
 	sky_cycle = SkyCycle.new()   # day / night, clouds, cloud + sun shadows (drives the sky, sun and ambient light)
 	add_child(sky_cycle)
 	sky_cycle.setup(world_env, sky_mat, sun, ground_color, null)

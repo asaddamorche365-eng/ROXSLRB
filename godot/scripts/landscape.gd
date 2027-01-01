@@ -42,7 +42,8 @@ func _river(g: Rect2) -> void:
 	# The wilderness supplies the actual outer world bounds.
 	# Store the central section so the extensions never overlap it.
 	world.set_meta("roxs_river_ground", g)
-	River.build(self, g.position.x, g.end.x)
+	world.set_meta(River.WATER_META, River.water_material(self))
+	_river_sections(g.position.x, g.end.x)
 	_extend_river.call_deferred(g)
 
 func _extend_river(g: Rect2) -> void:

@@ -8,6 +8,173 @@ const BRIDGE_WIDTH := 6.0
 # river centre (z) at each bridge: the decks and road ends are laid out round these
 const AT_BRIDGE := [-106.6, -103.4, -101.5]
 
+# Wave vectors are (direction.x, direction.z, amplitude, wave number).
+# Both directions are unit vectors. The clock wraps at a common period.
+const WAVE_A := Vector4(0.96, 0.28, 0.055, 0.92)
+const WAVE_B := Vector4(-0.6, 0.8, 0.032, 1.55)
+const RATE_A := 2.0
+const RATE_B := 3.0
+const CHOP := 0.55
+const WATER_LEVEL := 0.112
+const EDGE_LEVEL := 0.014
+const GRID := 1.0
+const ROWS := 26
+const WATER_META := "roxs_water_material"
+
+const WATER_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_opaque;
+
+// Water optics inspired by Aureliengmz/clearwater (MIT license).
+// Analytic river waves and procedural shading; no FFT, screen reads,
+// reflection viewport, depth texture or floating-point render targets.
+uniform vec4 wave_a;
+uniform vec4 wave_b;
+uniform float rate_a;
+uniform float rate_b;
+uniform float chop;
+uniform float wave_time = 0.0;
+uniform vec3 sky_top : source_color = vec3(0.247, 0.663, 0.961);
+uniform vec3 sky_horizon : source_color = vec3(0.804, 0.933, 1.0);
+uniform vec3 sun_direction = vec3(0.32, 0.77, 0.55);
+uniform vec3 sun_tint : source_color = vec3(1.0, 0.955, 0.84);
+uniform float daylight = 1.0;
+
+varying vec3 water_position;
+varying vec3 wave_normal;
+varying vec3 bed_transmission;
+varying float shallow;
+
+vec3 gerstner(vec2 p, vec4 w, float rate, float weight) {
+	float phase = dot(p, w.xy) * w.w - rate * wave_time;
+	float a = w.z * weight;
+	vec2 horizontal = w.xy * (chop * a * cos(phase));
+	return vec3(horizontal.x, a * sin(phase), horizontal.y);
+}
+
+void vertex() {
+	vec2 p = VERTEX.xz;
+	float weight = UV.y;
+	vec3 a = gerstner(p, wave_a, rate_a, weight);
+	vec3 b = gerstner(p, wave_b, rate_b, weight);
+	VERTEX += a + b;
+
+	// The horizontal Gerstner components already contain cos(phase).
+	vec2 slope = (a.xz * wave_a.w + b.xz * wave_b.w) / chop;
+	wave_normal = normalize(vec3(-slope.x, 1.0, -slope.y));
+	water_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+
+	// A virtual river bed gives optical depth without exposing flat ground.
+	float depth = 0.14 + 5.5 * smoothstep(0.0, 0.93, UV.x);
+	bed_transmission = exp(-vec3(1.32, 0.40, 0.135) * depth);
+	shallow = 1.0 - smoothstep(0.12, 0.62, UV.x);
+}
+
+void fragment() {
+	vec2 p = water_position.xz;
+	float t = wave_time;
+
+	// Two crossing, scrolling capillary ripple fields.
+	vec2 ripple = vec2(
+		sin(dot(p, vec2(5.7, 2.3)) - 4.0 * t),
+		cos(dot(p, vec2(-3.1, 7.4)) + 5.0 * t)
+	);
+	float detail = 1.0 - smoothstep(22.0, 75.0,
+		length(CAMERA_POSITION_WORLD - water_position));
+	vec3 n = normalize(wave_normal + vec3(ripple.x, 0.0, ripple.y)
+		* (0.043 * detail));
+	vec3 v = normalize(CAMERA_POSITION_WORLD - water_position);
+	vec3 reflected = reflect(-v, n);
+
+	float grazing = 1.0 - clamp(dot(n, v), 0.0, 1.0);
+	float g2 = grazing * grazing;
+	float fresnel = 0.025 + 0.975 * g2 * g2 * grazing;
+	vec3 sky = mix(sky_horizon, sky_top,
+		smoothstep(0.0, 0.88, max(reflected.y, 0.0)));
+
+	// Beer-Lambert absorption: red disappears first, then green.
+	vec3 deep = vec3(0.004, 0.065, 0.195);
+	vec3 bed = vec3(0.39, 0.91, 0.79);
+	vec3 water = mix(deep, bed, bed_transmission);
+
+	// Thin moving interference lines only illuminate the shallow bed.
+	float caustic = abs(
+		sin(dot(p, vec2(2.6, 1.7)) + t + ripple.x * 0.38)
+		+ cos(dot(p, vec2(-1.8, 3.1)) - 2.0 * t + ripple.y * 0.34)
+	);
+	float lines = 1.0 - smoothstep(0.015, 0.115, caustic);
+	water += vec3(0.15, 0.29, 0.23) * lines * shallow * detail;
+	water *= mix(0.13, 1.0, daylight);
+
+	float alignment = max(dot(reflected, sun_direction), 0.0);
+	float glint = pow(alignment, 256.0);
+	vec3 colour = mix(water, sky, fresnel);
+	colour += sun_tint * glint * 2.4 * daylight;
+	ALBEDO = colour;
+}
+"""
+
+static func water_material(parent: Node3D) -> ShaderMaterial:
+	if parent.has_meta(WATER_META):
+		return parent.get_meta(WATER_META) as ShaderMaterial
+	var shader := Shader.new()
+	shader.code = WATER_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("wave_a", WAVE_A)
+	mat.set_shader_parameter("wave_b", WAVE_B)
+	mat.set_shader_parameter("rate_a", RATE_A)
+	mat.set_shader_parameter("rate_b", RATE_B)
+	mat.set_shader_parameter("chop", CHOP)
+	parent.set_meta(WATER_META, mat)
+	return mat
+
+# Fade the waves and the raised central surface together. Under the
+# bridge the surface is 14 mm high: above ground, below the 30 mm deck.
+# The extra clearance includes a whole mesh cell and horizontal chop.
+static func wave_weight(x: float, lateral: float) -> float:
+	var weight := smoothstep(0.0, 2.0, HALF_WATER - absf(lateral))
+	for bx: float in BRIDGES:
+		var clearance := absf(x - bx) - BRIDGE_WIDTH * 0.5
+		weight = minf(weight, smoothstep(1.15, 4.5, clearance))
+	return weight
+
+static func _wave(p: Vector2, w: Vector4, rate: float, clock: float, weight: float) -> Vector3:
+	var direction := Vector2(w.x, w.y)
+	var phase := p.dot(direction) * w.w - rate * clock
+	var amplitude := w.z * weight
+	var horizontal := direction * (CHOP * amplitude * cos(phase))
+	return Vector3(horizontal.x, amplitude * sin(phase), horizontal.y)
+
+# Exactly the same rest vertex, amplitude mask and Gerstner displacement
+# as the indexed water mesh and its vertex shader.
+static func _water_vertex(x: float, lateral: float, clock: float) -> Vector3:
+	var p := Vector2(x, center(x) + lateral)
+	var weight := wave_weight(x, lateral)
+	var base := Vector3(x, lerpf(EDGE_LEVEL, WATER_LEVEL, weight), p.y)
+	return base + _wave(p, WAVE_A, RATE_A, clock, weight) + _wave(p, WAVE_B, RATE_B, clock, weight)
+
+# Sample the rendered triangles, not an unrelated continuous sine surface.
+# The input is a rest-space location; the result includes horizontal chop.
+static func surface_point(p: Vector2, clock: float, grid_left: float) -> Vector3:
+	var column := floorf((p.x - grid_left) / GRID)
+	var x0 := grid_left + column * GRID
+	var x1 := x0 + GRID
+	var u := clampf((p.x - x0) / GRID, 0.0, 1.0)
+	var mid := lerpf(center(x0), center(x1), u)
+	var row := clampf((p.y - mid + HALF_WATER) / GRID, 0.0, float(ROWS))
+	var j := mini(floori(row), ROWS - 1)
+	var v := row - float(j)
+	var z0 := float(j) * GRID - HALF_WATER
+	var z1 := z0 + GRID
+	var a := _water_vertex(x0, z0, clock)
+	var c := _water_vertex(x1, z1, clock)
+	if u >= v:
+		var b := _water_vertex(x1, z0, clock)
+		return a * (1.0 - u) + b * (u - v) + c * v
+	var d := _water_vertex(x0, z1, clock)
+	return a * (1.0 - v) + c * u + d * (v - u)
+
 # Nearly straight between the bridges (roads and lawns are close), winding freely outside them.
 static func center(x: float) -> float:
 	if x < BRIDGES[0]:
@@ -28,32 +195,67 @@ static func on_bridge(p: Vector2, margin := 0.0) -> bool:
 			return true
 	return false
 
-# sand bank, water and the lighter middle, as flat strips from x = left to right
+# Shared indexed vertices keep the cost of a one-metre wave grid modest.
+# Each section has one opaque water draw and one simple sand draw.
 static func build(parent: Node3D, left: float, right: float) -> void:
-	for layer in [[HALF_WATER + MAX_BANK, -0.022, "#d9c58b"], [HALF_WATER, -0.008, "#3d9bd9"], [4.0, -0.004, "#6fc0ee"]]:
-		var w: float = layer[0]
-		var y: float = layer[1]
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var x := left
-		while x < right:
-			var x2 := minf(x + 4.0, right)
-			var a := Vector3(x, y, center(x) - w)
-			var b := Vector3(x2, y, center(x2) - w)
-			var c := Vector3(x2, y, center(x2) + w)
-			var d := Vector3(x, y, center(x) + w)
-			for p: Vector3 in [a, b, c, a, c, d]:
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p)
-			x = x2
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(str(layer[2]))
-		mat.roughness = 0.25 if y > -0.02 else 1.0
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.material_override = mat
-		parent.add_child(mi)
+	if right <= left:
+		return
+	var water := SurfaceTool.new()
+	var sand := SurfaceTool.new()
+	water.begin(Mesh.PRIMITIVE_TRIANGLES)
+	sand.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var columns := ceili((right - left) / GRID)
+	var stride := ROWS + 1
+	for i in range(columns + 1):
+		var x := minf(left + float(i) * GRID, right)
+		var mid := center(x)
+		for j in range(stride):
+			var lateral := float(j) * GRID - HALF_WATER
+			var weight := wave_weight(x, lateral)
+			var y := lerpf(EDGE_LEVEL, WATER_LEVEL, weight)
+			water.set_uv(Vector2(1.0 - absf(lateral) / HALF_WATER, weight))
+			water.set_normal(Vector3.UP)
+			water.add_vertex(Vector3(x, y, mid + lateral))
+			if i > 0 and j > 0:
+				var a := (i - 1) * stride + j - 1
+				var b := i * stride + j - 1
+				water.add_index(a)
+				water.add_index(b)
+				water.add_index(b + 1)
+				water.add_index(a)
+				water.add_index(b + 1)
+				water.add_index(a + 1)
+		for side: float in [-1.0, 1.0]:
+			sand.set_normal(Vector3.UP)
+			sand.add_vertex(Vector3(x, 0.006, mid + side * (HALF_WATER + MAX_BANK)))
+			sand.set_normal(Vector3.UP)
+			sand.add_vertex(Vector3(x, 0.008, mid + side * (HALF_WATER - 0.12)))
+		if i > 0:
+			for offset: int in [0, 2]:
+				var first := (i - 1) * 4 + offset
+				sand.add_index(first)
+				sand.add_index(first + 4)
+				sand.add_index(first + 5)
+				sand.add_index(first)
+				sand.add_index(first + 5)
+				sand.add_index(first + 1)
+
+	var bank_mat := StandardMaterial3D.new()
+	bank_mat.albedo_color = Color("#d9c58b")
+	bank_mat.roughness = 1.0
+	bank_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var bank := MeshInstance3D.new()
+	bank.mesh = sand.commit()
+	bank.material_override = bank_mat
+	bank.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(bank)
+
+	var surface := MeshInstance3D.new()
+	surface.mesh = water.commit()
+	surface.material_override = water_material(parent)
+	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	surface.extra_cull_margin = 0.25
+	parent.add_child(surface)
 
 static func draw_map(canvas: CanvasItem, world_rect: Rect2, screen_rect: Rect2) -> void:
 	var k := screen_rect.size / world_rect.size
