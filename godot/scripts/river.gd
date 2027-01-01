@@ -39,6 +39,11 @@ uniform vec3 sky_horizon : source_color = vec3(0.804, 0.933, 1.0);
 uniform vec3 sun_direction = vec3(0.32, 0.77, 0.55);
 uniform vec3 sun_tint : source_color = vec3(1.0, 0.955, 0.84);
 uniform float daylight = 1.0;
+uniform float half_water = 13.0;
+uniform vec3 shore_colour : source_color = vec3(0.55, 0.91, 0.87);
+uniform vec3 mid_colour : source_color = vec3(0.075, 0.62, 0.76);
+uniform vec3 deep_colour : source_color = vec3(0.018, 0.18, 0.40);
+uniform vec3 foam_colour : source_color = vec3(0.91, 0.98, 1.0);
 
 varying vec3 water_position;
 varying vec3 wave_normal;
@@ -64,10 +69,11 @@ void vertex() {
 	wave_normal = normalize(vec3(-slope.x, 1.0, -slope.y));
 	water_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 
-	// A virtual river bed gives optical depth without exposing flat ground.
-	float depth = 0.14 + 5.5 * smoothstep(0.0, 0.93, UV.x);
-	bed_transmission = exp(-vec3(1.32, 0.40, 0.135) * depth);
-	shallow = 1.0 - smoothstep(0.12, 0.62, UV.x);
+	// UV.x is zero at either bank and one along the river centre.
+	// Keep optical depth independent of wave damping under bridges.
+	float optical_depth = 0.05 + 7.5 * smoothstep(0.0, 0.95, UV.x);
+	bed_transmission = exp(-vec3(1.25, 0.48, 0.28) * optical_depth);
+	shallow = 1.0 - smoothstep(0.08, 0.52, UV.x);
 }
 
 void fragment() {
@@ -92,10 +98,14 @@ void fragment() {
 	vec3 sky = mix(sky_horizon, sky_top,
 		smoothstep(0.0, 0.88, max(reflected.y, 0.0)));
 
-	// Beer-Lambert absorption: red disappears first, then green.
-	vec3 deep = vec3(0.004, 0.065, 0.195);
-	vec3 bed = vec3(0.39, 0.91, 0.79);
-	vec3 water = mix(deep, bed, bed_transmission);
+	// Interpolated bank distance follows every bend and mesh section.
+	float bank_distance = UV.x * half_water;
+	float depth_fade = smoothstep(0.18, 0.88, UV.x);
+	vec3 body_colour = mix(mid_colour, deep_colour, depth_fade);
+
+	// Virtual bed transmission keeps the shoreline clear and turquoise
+	// while the deeper channel absorbs the lighter colours.
+	vec3 water = mix(body_colour, shore_colour, bed_transmission);
 
 	// Thin moving interference lines only illuminate the shallow bed.
 	float caustic = abs(
@@ -103,13 +113,25 @@ void fragment() {
 		+ cos(dot(p, vec2(-1.8, 3.1)) - 2.0 * t + ripple.y * 0.34)
 	);
 	float lines = 1.0 - smoothstep(0.015, 0.115, caustic);
-	water += vec3(0.15, 0.29, 0.23) * lines * shallow * detail;
-	water *= mix(0.13, 1.0, daylight);
+	water += vec3(0.12, 0.23, 0.20) * lines * shallow * detail;
+
+	// A soft foam fringe hugs both banks. Reuse the animated ripple
+	// fields to break up the edge without extra textures or draw calls.
+	float foam_motion = (ripple.x * 0.075 + ripple.y * 0.045) * detail;
+	float foam_width = 0.46 + foam_motion;
+	float foam = 1.0 - smoothstep(0.035, foam_width, bank_distance);
+	float foam_fringe = 1.0 - smoothstep(0.12, 0.85 + foam_motion, bank_distance);
+	float foam_pattern = 0.5 + 0.25 * (ripple.x + ripple.y);
+	foam = clamp(foam * 0.78 + foam_fringe * foam_pattern * 0.24 * detail, 0.0, 1.0);
+
+	float water_light = mix(0.13, 1.0, daylight);
+	water *= water_light;
 
 	float alignment = max(dot(reflected, sun_direction), 0.0);
 	float glint = pow(alignment, 256.0);
 	vec3 colour = mix(water, sky, fresnel);
 	colour += sun_tint * glint * 2.4 * daylight;
+	colour = mix(colour, foam_colour * water_light, foam);
 	ALBEDO = colour;
 }
 """
@@ -126,6 +148,7 @@ static func water_material(parent: Node3D) -> ShaderMaterial:
 	mat.set_shader_parameter("rate_a", RATE_A)
 	mat.set_shader_parameter("rate_b", RATE_B)
 	mat.set_shader_parameter("chop", CHOP)
+	mat.set_shader_parameter("half_water", HALF_WATER)
 	parent.set_meta(WATER_META, mat)
 	return mat
 
