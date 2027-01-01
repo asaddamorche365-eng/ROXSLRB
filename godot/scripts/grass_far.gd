@@ -7,6 +7,7 @@ extends RefCounted
 # Use: FarGrass.build(parent, Rect2(x0, z0, w, d), mask_image, seed)   (white pixel = grass)
 
 const Graphics := preload("res://scripts/graphics.gd")
+const River := preload("res://scripts/river.gd")
 const BLOCK := 48.0
 
 const SHADER := """
@@ -68,6 +69,7 @@ static func build(parent: Node3D, rect: Rect2, mask: Image, seed_value: int) -> 
 	rng.seed = seed_value
 	var w := mask.get_width()
 	var h := mask.get_height()
+	var origin := Vector2(parent.global_position.x, parent.global_position.z)
 	var nx := ceili(rect.size.x / BLOCK)
 	var nz := ceili(rect.size.y / BLOCK)
 	for bz in nz:
@@ -86,7 +88,9 @@ static func build(parent: Node3D, rect: Rect2, mask: Image, seed_value: int) -> 
 						var px := clampi(int((x - rect.position.x) / rect.size.x * w), 0, w - 1)
 						var py := clampi(int((z - rect.position.y) / rect.size.y * h), 0, h - 1)
 						if mask.get_pixel(px, py).r > 0.5:
-							spots.append(Vector3(x, z, r))
+							var wp := origin + Vector2(x, z)
+							if not River.on_water(wp, River.MAX_BANK + 2.5) and not River.on_bridge(wp, 1.5):
+								spots.append(Vector3(x, z, r))
 					gx += cell
 				gz += cell
 			if spots.is_empty():

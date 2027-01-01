@@ -5,6 +5,7 @@ extends Node3D
 const Foliage := preload("res://scripts/foliage.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const Roads := preload("res://scripts/roads.gd")
+const River := preload("res://scripts/river.gd")
 const CELL := 100.0
 const TONES := ["green", "green", "green", "autumn", "pink"]
 
@@ -20,6 +21,9 @@ func setup(game: Node, far: Rect2, avoid: Array) -> void:
 	world = game
 	land = far
 	holes = avoid
+	# Landscape reads this after world setup to extend the river to
+	# both actual edges of the far ground, independent of setup order.
+	world.set_meta("roxs_river_far", far)
 	_noise.seed = 2026
 	_noise.frequency = 1.0 / 260.0
 
@@ -68,6 +72,8 @@ func _build(c: Vector2i) -> void:
 		if _noise.get_noise_2d(p.x, p.y) < -0.12:   # clearing
 			continue
 		if not land.grow(-40.0).has_point(p) or p.y > 150.0 or Roads.on_road(p, 5.0):
+			continue
+		if River.on_water(p, River.MAX_BANK + 5.0) or River.on_bridge(p, 5.0):
 			continue
 		var blocked := false
 		for r: Rect2 in holes:

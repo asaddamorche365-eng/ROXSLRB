@@ -13,6 +13,7 @@ const Graphics := preload("res://scripts/graphics.gd")
 const UNIT := 1.8 / 5.25
 const MASK := 256
 const Roads := preload("res://scripts/roads.gd")
+const River := preload("res://scripts/river.gd")
 const FarGrass := preload("res://scripts/grass_far.gd")
 
 const SHADER := """
@@ -185,7 +186,10 @@ static func add(map: Node3D, area: Rect2, allowed: Callable) -> void:
 		for i in MASK:
 			var x := area.position.x + (i + 0.5) / MASK * area.size.x
 			var z := area.position.y + (j + 0.5) / MASK * area.size.y
-			if allowed.call(x, z) and not Roads.on_road(Vector2(map.position.x + x, map.position.z + z)):
+			var wp := Vector2(map.position.x + x, map.position.z + z)
+			if River.on_water(wp, River.MAX_BANK + 2.5) or River.on_bridge(wp, 1.0):
+				continue
+			if allowed.call(x, z) and not Roads.on_road(wp):
 				img.set_pixel(i, j, Color.WHITE)
 	var tex := ImageTexture.create_from_image(img)
 	var g: Node3D = load("res://scripts/grass.gd").new()

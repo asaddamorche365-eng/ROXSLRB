@@ -9,8 +9,9 @@ const Grass := preload("res://scripts/grass.gd")
 const Foliage := preload("res://scripts/foliage.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const FarGrass := preload("res://scripts/grass_far.gd")
-const HALF_WATER := 6.0
-const BRIDGES := [-90.0, -8.9, 100.0]
+const River := preload("res://scripts/river.gd")
+const HALF_WATER := River.HALF_WATER
+const BRIDGES := River.BRIDGES
 # the older maps draw their own lawns (world rects), no second layer there
 const OWN_LAWNS := [Rect2(-76, -90, 65, 65), Rect2(-36, -167, 51, 44), Rect2(-2.6, -241, 13.5, 6.5)]
 const BOOM := Rect2(-73, -327, 134, 144)
@@ -20,10 +21,13 @@ var _mask: Image          # white = world grass (see _grass)
 var _mask_rect := Rect2()
 
 static func river_z(x: float) -> float:
-	return -102.0 + 9.0 * sin(x / 28.0)
+	return River.center(x)
 
 static func on_river(p: Vector2, margin := 0.0) -> bool:
-	return absf(p.y - river_z(p.x)) < HALF_WATER + margin
+	return River.on_water(p, margin)
+
+static func draw_river_map(canvas: CanvasItem, world_rect: Rect2, screen_rect: Rect2) -> void:
+	River.draw_map(canvas, world_rect, screen_rect)
 
 func setup(game: Node, ground: Rect2) -> void:
 	world = game
@@ -35,42 +39,61 @@ func setup(game: Node, ground: Rect2) -> void:
 	_grass(ground)
 
 func _river(g: Rect2) -> void:
-	# [half width, height, colour]: sand banks under the water
-	for layer in [[HALF_WATER + 2.2, -0.022, "#d9c58b"], [HALF_WATER, -0.008, "#3d9bd9"], [1.6, -0.004, "#6fc0ee"]]:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var x := g.position.x
-		while x < g.end.x:
-			var x2 := minf(x + 4.0, g.end.x)
-			var w: float = layer[0]
-			var a := Vector3(x, layer[1], river_z(x) - w)
-			var b := Vector3(x2, layer[1], river_z(x2) - w)
-			var c := Vector3(x2, layer[1], river_z(x2) + w)
-			var d := Vector3(x, layer[1], river_z(x) + w)
-			for p in [a, b, c, a, c, d]:
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p)
-			x = x2
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(layer[2])
-		mat.roughness = 0.25 if layer[1] > -0.02 else 1.0
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.material_override = mat
-		add_child(mi)
+	# The wilderness supplies the actual outer world bounds.
+	# Store the central section so the extensions never overlap it.
+	world.set_meta("roxs_river_ground", g)
+	River.build(self, g.position.x, g.end.x)
+	_extend_river.call_deferred(g)
+
+func _extend_river(g: Rect2) -> void:
+	if not is_instance_valid(world):
+		return
+	var far: Rect2 = world.get_meta("roxs_river_far", g)
+	if far.position.x < g.position.x:
+		_river_sections(far.position.x, g.position.x)
+	if far.end.x > g.end.x:
+		_river_sections(g.end.x, far.end.x)
+
+func _river_sections(left: float, right: float) -> void:
+	# Separate meshes allow the renderer to cull distant river sections.
+	var x := left
+	while x < right:
+		var x2 := minf(x + 192.0, right)
+		River.build(self, x, x2)
+		x = x2
 
 func _bridges() -> void:
 	var b := Builder.new()
+	var half := River.BRIDGE_HALF
+	var span := half * 2.0
+	var width := River.BRIDGE_WIDTH
+	var plank_count := ceili(span / 1.0)
+	var plank_length := span / float(plank_count)
+	var rail_length := span - 2.0
+	var post_intervals := ceili(rail_length / 3.0)
 	for x: float in BRIDGES:
 		var z := river_z(x)
-		for i in 15:   # planks, flush with the road so walking over is smooth
-			b.box(Vector3(x, 0.02, z - 8.4 + i * 1.2), Vector3(4.6, 0.04, 1.05), "#8a5a2b" if i % 2 == 0 else "#7a4d22")
-		for side in [-2.5, 2.5]:
-			b.box(Vector3(x + side, 1.0, z), Vector3(0.18, 0.18, 17.0), "#5b3a1a")
-			b.box(Vector3(x + side, 0.5, z), Vector3(0.1, 0.1, 17.0), "#5b3a1a", true)
-			for i in 6:
-				b.box(Vector3(x + side, 0.55, z - 8.4 + i * 3.36), Vector3(0.25, 1.1, 0.25), "#5b3a1a", true)
+		# One uninterrupted collision surface. Its top is at ground level;
+		# the visible boards match the height of the adjoining road.
+		b.box(Vector3(x, -0.075, z), Vector3(width, 0.15, span), "#68421f", true)
+		for i in plank_count:
+			var pz := z - half + (float(i) + 0.5) * plank_length
+			var color := "#956437" if i % 2 == 0 else "#86562b"
+			b.box(Vector3(x, 0.015, pz), Vector3(width, 0.03, plank_length), color)
+		for direction: float in [-1.0, 1.0]:
+			var sx := x + direction * (width * 0.5 + 0.12)
+			b.box(Vector3(sx, 1.03, z), Vector3(0.18, 0.16, rail_length), "#5b3a1a")
+			b.box(Vector3(sx, 0.5, z), Vector3(0.12, 0.12, rail_length), "#704522")
+			# One smooth rail collider per side, with no protruding post colliders.
+			var shape := BoxShape3D.new()
+			shape.size = Vector3(0.22, 1.1, rail_length)
+			var col := CollisionShape3D.new()
+			col.shape = shape
+			col.position = Vector3(sx, 0.55, z)
+			b.body.add_child(col)
+			for i in range(post_intervals + 1):
+				var pz := z - rail_length * 0.5 + rail_length * float(i) / float(post_intervals)
+				b.box(Vector3(sx, 0.56, pz), Vector3(0.24, 1.12, 0.24), "#5b3a1a")
 	b.commit(self)
 
 # from the south boulevard up to the Sky Castle rim: drawn as steps, walked as a ramp
@@ -106,7 +129,7 @@ func _sky_stairs() -> void:
 	b.commit(self)
 
 func _blocked(p: Vector2) -> bool:
-	if Roads.on_road(p, 3.5) or on_river(p, 4.0) or BOOM.grow(4).has_point(p):
+	if Roads.on_road(p, 3.5) or on_river(p, River.MAX_BANK + 4.0) or River.on_bridge(p, 3.5) or BOOM.grow(4).has_point(p):
 		return true
 	for e in Maps.LIST:
 		var o := Maps.offset_of(e)
@@ -152,7 +175,7 @@ func _trees_and_lamps(g: Rect2) -> void:
 			while s < d.length():
 				var p := a + d.normalized() * s + side
 				s += 26.0
-				if not (Roads.on_road(p, 0.4) or on_river(p, 3.0) or BOOM.has_point(p) or (absf(p.x + 43.0) < 3.0 and p.y < 47.0 and p.y > -15.0)):
+				if not (Roads.on_road(p, 0.4) or on_river(p, River.MAX_BANK + 1.5) or River.on_bridge(p, 1.5) or BOOM.has_point(p) or (absf(p.x + 43.0) < 3.0 and p.y < 47.0 and p.y > -15.0)):
 					lamps.lamp(Vector3(p.x, 0, p.y))
 	lamps.commit(self)
 
@@ -168,9 +191,18 @@ func _grass(g: Rect2) -> void:
 		var o := Maps.offset_of(Maps.find(id))
 		for r: Rect2 in Zone.PAVED[id]:
 			black.call(Rect2(r.position + Vector2(o.x, o.z), r.size))
+	# Allow for the full sand bank, mask pixel rounding and the longest
+	# wind-blown far-grass blades.
+	var river_clearance := HALF_WATER + River.MAX_BANK + 3.0
 	for x in int(g.size.x):
 		var wx := g.position.x + x + 0.5
-		black.call(Rect2(wx - 0.5, river_z(wx) - HALF_WATER - 2.0, 1, (HALF_WATER + 2.0) * 2.0))
+		var z := river_z(wx)
+		var y0 := clampi(floori(z - river_clearance - g.position.y), 0, img.get_height())
+		var y1 := clampi(ceili(z + river_clearance - g.position.y), 0, img.get_height())
+		if y1 > y0:
+			img.fill_rect(Rect2i(x, y0, 1, y1 - y0), Color.BLACK)
+	for bx: float in BRIDGES:
+		black.call(Rect2(bx - River.BRIDGE_WIDTH * 0.5 - 2.0, river_z(bx) - River.BRIDGE_HALF - 2.0, River.BRIDGE_WIDTH + 4.0, River.BRIDGE_HALF * 2.0 + 4.0))
 	for y in int(g.size.y):
 		for x in int(g.size.x):
 			var p := g.position + Vector2(x + 0.5, y + 0.5)
@@ -187,6 +219,8 @@ func _grass(g: Rect2) -> void:
 
 # Footsteps: is this spot (world x, z) grass? The world grass mask plus the older maps' own lawns.
 func is_grass(p: Vector2) -> bool:
+	if on_river(p, River.MAX_BANK) or River.on_bridge(p, 0.5):
+		return false
 	for r: Rect2 in OWN_LAWNS:
 		if r.has_point(p):
 			return true
