@@ -4,6 +4,7 @@ extends Node3D
 const Player := preload("res://scripts/player.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const TouchControls := preload("res://ui/touch_controls.gd")
+const HudFrame := preload("res://ui/hud_frame.gd")
 const EmoteMenu := preload("res://ui/emote_menu.gd")
 const Graphics := preload("res://scripts/graphics.gd")
 const MapMenu := preload("res://ui/map_menu.gd")
@@ -33,6 +34,8 @@ var fly_button: Button
 var pan_node_ref: Node
 var car: CharacterBody3D
 var ui_layer: CanvasLayer
+var hud_frame: Control
+var _action_grid: GridContainer
 var bike: CharacterBody3D
 var _fly_styled := false
 var test_bot: Node   # 17.1
@@ -87,25 +90,27 @@ func _ready() -> void:
 	controls = TouchControls.new()
 	ui.add_child(controls)
 	controls.camera_drag.connect(camera.turn)
+	hud_frame = HudFrame.new()
+	ui.add_child(hud_frame)
+	_build_action_grid()
 	var emotes := EmoteMenu.new()
-	ui.add_child(emotes)
+	hud_frame.add_child(emotes)
 	emotes.picked.connect(player.character.start_emote)
 	emotes.stopped.connect(player.character.stop_emote)
 	# 16.1 - FLY button (left of Emote) and F key
 	fly_button = Button.new()
 	fly_button.text = "Fly"
 	fly_button.focus_mode = Control.FOCUS_NONE
-	fly_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	fly_button.offset_left = -334
-	fly_button.offset_right = -184
-	fly_button.offset_top = 24
-	fly_button.offset_bottom = 92
-	fly_button.add_theme_font_size_override("font_size", 28)
 	_style_fly(false)
 	fly_button.pressed.connect(_toggle_fly)
-	ui.add_child(fly_button)
+	hud_frame.add_child(fly_button)
+	HudFrame.place_top_action(fly_button, 1)
 	if pan_node_ref:
-		pan_node_ref.make_button(ui)
+		pan_node_ref.make_button(hud_frame)
+		_register_action(pan_node_ref.hit_button)
+	# car.gd, bike.gd and vehicles.gd create their own buttons on ui_layer.
+	# Collect those buttons without changing their gameplay scripts.
+	ui.child_entered_tree.connect(_on_ui_child_entered)
 	car = Car.new()   # car/pan 2.x: one drivable car near the spawn
 	car.player = player
 	car.camera = camera
@@ -124,7 +129,7 @@ func _ready() -> void:
 		[1, spawn + Vector3(9.5, 0.5, -4.2), 0.6, 1], [1, spawn + Vector3(11.0, 0.5, -5.9), 0.6, 2], [1, spawn + Vector3(12.5, 0.5, -7.6), 0.6, 3]])
 	controls.fly_key.connect(_toggle_fly)
 	map_menu = MapMenu.new()
-	ui.add_child(map_menu)
+	hud_frame.add_child(map_menu)
 	if not Live.is_active():   # 17.1 Solo Play: a fake second player to test kiss / chat / fly
 		map_menu.add_test_buttons()
 		map_menu.test_bot_toggled.connect(_on_test_bot)
@@ -142,14 +147,57 @@ func _ready() -> void:
 		_bubble(text)
 		Live.send_chat(text))   # 9.4: no-op when not in a live map
 	fps = Label.new()
-	fps.position = Vector2(336, 42)
-	fps.add_theme_font_size_override("font_size", 22)
-	ui.add_child(fps)
+	hud_frame.add_child(fps)
+	HudFrame.style_readout(fps, 17)
+	fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	fps.position = Vector2(16, 82)
+	fps.size = Vector2(400, 30)
 	players_label = Label.new()
-	players_label.position = Vector2(336, 74)
-	players_label.add_theme_font_size_override("font_size", 22)
+	hud_frame.add_child(players_label)
+	HudFrame.style_readout(players_label, 18)
+	players_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	players_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	players_label.offset_left = -412
+	players_label.offset_right = -16
+	players_label.offset_top = 82
+	players_label.offset_bottom = 112
 	players_label.visible = false
-	ui.add_child(players_label)
+
+func _build_action_grid() -> void:
+	_action_grid = GridContainer.new()
+	_action_grid.name = "VehicleAndHitActions"
+	_action_grid.columns = 3
+	_action_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_action_grid.add_theme_constant_override("h_separation", 10)
+	_action_grid.add_theme_constant_override("v_separation", 10)
+	hud_frame.add_child(_action_grid)
+	_action_grid.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_action_grid.offset_left = -220
+	_action_grid.offset_right = 220
+	_action_grid.offset_top = -176
+	_action_grid.offset_bottom = -22
+	_action_grid.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+func _on_ui_child_entered(child: Node) -> void:
+	var button := child as Button
+	if button == null:
+		return
+	if button.text == "Drive" or button.text == "Ride":
+		# Do not reparent a node while its parent is adding it.
+		_register_action.call_deferred(button)
+
+func _register_action(button: Button) -> void:
+	if not is_instance_valid(button) or not is_instance_valid(_action_grid):
+		return
+	if button.get_parent() == _action_grid or not button.is_inside_tree():
+		return
+	button.reparent(_action_grid, false)
+	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	button.custom_minimum_size = Vector2(140, 72)
+	button.size_flags_horizontal = Control.SIZE_FILL
+	button.size_flags_vertical = Control.SIZE_FILL
+	button.add_theme_font_size_override("font_size", 26)
+	button.clip_text = true
 
 # 17.1 - Menu > Test character
 func _on_test_bot(on: bool) -> void:

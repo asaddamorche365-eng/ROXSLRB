@@ -183,28 +183,44 @@ func teleport(id: String) -> void:
 func _ready() -> void:
 	super._ready()
 	map_menu.teleport_requested.connect(teleport)
-	var ui: Node = null   # the HUD layer (other nodes, e.g. a test bot, may be added after it)
-	for c in get_children():
-		if c is CanvasLayer:
-			ui = c
+	var ui: Control = hud_frame
 	var title := Label.new()
-	title.text = map_title
-	title.add_theme_font_size_override("font_size", 26)
-	title.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	title.position = Vector2(-140, 14)
-	if ui is CanvasLayer:
-		ui.add_child(title)
-		var hint := Label.new()
-		hint.add_theme_font_size_override("font_size", 30)
-		hint.add_theme_constant_override("outline_size", 8)
-		hint.add_theme_color_override("font_outline_color", Color("#0a162e"))
-		hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		hint.visible = false
-		ui.add_child(hint)
-		streamer.hint = hint
-		if live_mode:
-			Live.closed.connect(_on_live_closed.bind(ui))
+	ui.add_child(title)
+	HudFrame.style_readout(title, 26)
+	title.text = str(Live.room_info.get("name", "Live map")) if live_mode else map_title
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	title.offset_left = -HudFrame.TITLE_WIDTH * 0.5
+	title.offset_right = HudFrame.TITLE_WIDTH * 0.5
+	title.offset_top = 6 if live_mode else 12
+	title.offset_bottom = 42 if live_mode else 68
+	if live_mode:
+		var code_label := Label.new()
+		ui.add_child(code_label)
+		HudFrame.style_readout(code_label, 20)
+		code_label.text = "Code: %s" % Live.room_id
+		code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		code_label.add_theme_color_override("font_color", Color("#bceaff"))
+		code_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		code_label.offset_left = -HudFrame.TITLE_WIDTH * 0.5
+		code_label.offset_right = HudFrame.TITLE_WIDTH * 0.5
+		code_label.offset_top = 42
+		code_label.offset_bottom = 70
+	var hint := Label.new()
+	ui.add_child(hint)
+	HudFrame.style_readout(hint, 26)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_constant_override("outline_size", 8)
+	hint.add_theme_color_override("font_outline_color", Color("#0a162e"))
+	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	hint.offset_left = -204
+	hint.offset_right = 204
+	hint.offset_top = -24
+	hint.offset_bottom = 24
+	hint.visible = false
+	streamer.hint = hint
+	if live_mode:
+		Live.closed.connect(_on_live_closed.bind(ui))
 
 # Kicked / map closed / connection lost: say why, then back to the lobby (1000 = I left myself).
 func _on_live_closed(code: int, reason: String, ui: Node) -> void:

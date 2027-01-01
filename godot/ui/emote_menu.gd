@@ -5,6 +5,7 @@ signal picked(id: String)
 signal stopped
 
 const Emotes := preload("res://scripts/emotes.gd")
+const HudFrame := preload("res://ui/hud_frame.gd")
 
 var panel: PanelContainer
 
@@ -12,21 +13,17 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var open := _button("Emote", Color("#be3c6e"), Vector2(150, 68))
-	open.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	open.offset_left = -174
-	open.offset_right = -24
-	open.offset_top = 24
-	open.offset_bottom = 92
+	var open := _button("Emote", Color("#be3c6e"), Vector2(128, 64))
 	open.pressed.connect(func(): panel.visible = not panel.visible)
 	add_child(open)
+	HudFrame.place_top_action(open, 0)
 
 	panel = PanelContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -584
-	panel.offset_right = -24
-	panel.offset_top = 104
-	panel.offset_bottom = 500
+	panel.offset_left = -412
+	panel.offset_right = -12
+	panel.offset_top = 122
+	panel.offset_bottom = 354
 	panel.add_theme_stylebox_override("panel", _box(Color("#14171df0"), 16))
 	panel.visible = false
 	add_child(panel)
@@ -37,12 +34,14 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 1
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(grid)
 	for item in Emotes.list():
-		var b := _button(item[1], Color("#2b3142"), Vector2(0, 68))
+		var b := _button(item[1], Color("#2b3142"), Vector2(0, 60))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 23)
+		b.clip_text = true
 		b.mouse_filter = Control.MOUSE_FILTER_PASS   # drag to scroll
 		b.pressed.connect(_pick.bind(item[0]))
 		grid.add_child(b)

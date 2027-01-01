@@ -24,6 +24,7 @@ var _travel_panel: PanelContainer   # 11.3
 var _chat_bar: HBoxContainer
 var _input: LineEdit
 var _log: VBoxContainer
+var _log_scroll: ScrollContainer
 var _log_timer := 0.0
 
 func _ready() -> void:
@@ -31,37 +32,49 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var menu := _button("Menu", Color("#2b3142"), Vector2(140, 68))
-	menu.position = Vector2(24, 24)
+	var menu := _button("Menu", Color("#2b3142"), Vector2(140, 64))
+	menu.position = Vector2(12, 12)
+	menu.add_theme_font_size_override("font_size", 25)
 	menu.pressed.connect(func(): _set_menu(true))
 	add_child(menu)
-	var chat := _button("Chat", Color("#2b6f9e"), Vector2(140, 68))
-	chat.position = Vector2(176, 24)
+	var chat := _button("Chat", Color("#2b6f9e"), Vector2(140, 64))
+	chat.position = Vector2(162, 12)
+	chat.add_theme_font_size_override("font_size", 25)
 	chat.pressed.connect(_toggle_chat)
 	add_child(chat)
 
+	_log_scroll = ScrollContainer.new()
+	_log_scroll.position = Vector2(12, 204)
+	_log_scroll.size = Vector2(400, 154)
+	_log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_log_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_log_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_log_scroll.clip_contents = true
+	_log_scroll.visible = false
+	add_child(_log_scroll)
 	_log = VBoxContainer.new()
-	_log.position = Vector2(24, 112)
+	_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_log)
+	_log.add_theme_constant_override("separation", 4)
+	_log_scroll.add_child(_log)
+	_log_scroll.get_v_scroll_bar().changed.connect(_scroll_to_latest)
 
 	_chat_bar = HBoxContainer.new()
-	_chat_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_chat_bar.offset_left = -360
-	_chat_bar.offset_right = 360
-	_chat_bar.offset_top = 112
-	_chat_bar.offset_bottom = 184
-	_chat_bar.add_theme_constant_override("separation", 10)
+	_chat_bar.position = Vector2(12, 126)
+	_chat_bar.size = Vector2(400, 64)
+	_chat_bar.add_theme_constant_override("separation", 8)
 	_chat_bar.visible = false
 	add_child(_chat_bar)
 	_input = LineEdit.new()
 	_input.placeholder_text = "Say something..."
 	_input.max_length = MAX_LEN
 	_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_input.add_theme_font_size_override("font_size", 28)
+	_input.add_theme_font_size_override("font_size", 22)
+	_input.expand_to_text_length = false
 	_input.text_submitted.connect(func(_t): _send())
 	_chat_bar.add_child(_input)
-	var send := _button("Send", Color("#2e9e5b"), Vector2(130, 68))
+	var send := _button("Send", Color("#2e9e5b"), Vector2(104, 64))
+	send.add_theme_font_size_override("font_size", 23)
 	send.pressed.connect(_send)
 	_chat_bar.add_child(send)
 
@@ -162,15 +175,21 @@ func _set_menu(open: bool) -> void:
 	_menu_panel.visible = open
 	if open:
 		_chat_bar.visible = false
+		_input.release_focus()
+		_log_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	get_tree().paused = open
 	paused_changed.emit(open)
 
 func _toggle_chat() -> void:
 	_chat_bar.visible = not _chat_bar.visible
 	if _chat_bar.visible:
+		_log_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 		_input.grab_focus()
 	else:
+		_log_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_input.release_focus()
+		if _log_timer <= 0.0:
+			_clear_log()
 
 func _send() -> void:
 	var text := _input.text.strip_edges()
@@ -184,20 +203,31 @@ func _send() -> void:
 func add_line(who: String, text: String) -> void:
 	var label := Label.new()
 	label.text = "%s: %s" % [who, text]
-	label.custom_minimum_size.x = 520
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_font_size_override("font_size", 19)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_constant_override("outline_size", 4)
+	_log_scroll.visible = true
 	_log.add_child(label)
 	while _log.get_child_count() > MAX_LINES:
 		var old := _log.get_child(0)
 		_log.remove_child(old)
 		old.queue_free()
 	_log_timer = SHOW_SECONDS
+	_scroll_to_latest.call_deferred()
+
+func _scroll_to_latest() -> void:
+	if not is_instance_valid(_log_scroll):
+		return
+	var bar := _log_scroll.get_v_scroll_bar()
+	_log_scroll.scroll_vertical = int(bar.max_value)
 
 func _clear_log() -> void:
+	_log_scroll.visible = false
 	for c in _log.get_children():
+		_log.remove_child(c)
 		c.queue_free()
 
 func _box(color: Color, pad: int) -> StyleBoxFlat:

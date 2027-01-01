@@ -4,6 +4,7 @@ extends Node
 # The glb is flat (long axis = raw x, thin axis = raw y); the loader finds the handle end, so the model is
 # turned to lie along the forearm: handle in the fist, pan head pointing forward.
 
+const HudFrame := preload("res://ui/hud_frame.gd")
 const LENGTH := 0.5            # metres, handle end to far rim
 const SCENE := "res://assets/models/frying_pan.glb"
 
@@ -31,14 +32,9 @@ func make_button(ui: Node) -> void:
 	button = Button.new()
 	button.text = "Pan"
 	button.focus_mode = Control.FOCUS_NONE
-	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	button.offset_left = -494
-	button.offset_right = -344
-	button.offset_top = 24
-	button.offset_bottom = 92
-	button.add_theme_font_size_override("font_size", 28)
 	button.pressed.connect(toggle)
 	ui.add_child(button)
+	HudFrame.place_top_action(button, 2)
 	hit_button = Button.new()
 	hit_button.text = "Hit"
 	hit_button.focus_mode = Control.FOCUS_NONE
