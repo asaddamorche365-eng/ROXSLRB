@@ -1,0 +1,15 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+
+WARNING: Ignoring face with non-finite normal in LOD generation.
+     at: generate_lods (scene/resources/3d/importer_mesh.cpp:521)
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+
+export: begin: Exporting for Android steps: 105
+0 param: --xr_mode_regular
+1 param: --use_immersive
+export: end
+total 124792
+drwxr-xr-x  2 runner runner      4096 Jan  1 09:30 .
+drwxr-xr-x 12 runner runner      4096 Jan  1 09:29 ..
+-rw-r--r--  1 runner runner 127771602 Jan  1 09:30 ROXSLOB.apk
+-rw-r--r--  1 runner runner       385 Jan  1 09:30 export.log
