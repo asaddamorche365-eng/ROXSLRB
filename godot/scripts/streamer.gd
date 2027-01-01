@@ -21,6 +21,7 @@ const EVERY_LOADING := 0.1   # while maps are still missing, build the next one 
 var world: Node3D
 var chunks := {}         # map id -> chunk node
 var hint: Label
+var only := ""            # a "separate" map is open: load nothing else
 var _wait := 0.0
 var _building := false
 var _settled := false    # the first round of maps is built: from now on loading is silent (no hint)
@@ -52,8 +53,10 @@ func _process(delta: float) -> void:
 	var next := {}
 	for e in Maps.visible_maps():
 		var id := str(e["id"])
+		if (only != "" and id != only) or (only == "" and e.get("separate", false)):
+			continue
 		var d := edge_distance(e, player.global_position)
-		var forced := id == "sky_castle" and _dragon_out()   # others must see the dragon
+		var forced := only == "" and id == "sky_castle" and _dragon_out()   # others must see the dragon
 		if forced:
 			d = -1000.0
 		if chunks.has(id):

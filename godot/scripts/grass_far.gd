@@ -15,11 +15,13 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform vec4 base_color : source_color = vec4(0.17, 0.29, 0.07, 1.0);
 uniform vec4 tip_color : source_color = vec4(0.44, 0.59, 0.19, 1.0);
+uniform float fade_from = 170.0;
+uniform float fade_to = 210.0;
 varying float up;
 varying float tint;
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
-	float vis = 1.0 - smoothstep(170.0, 210.0, distance(base.xz, CAMERA_POSITION_WORLD.xz));   // 14.1: fixed 210 m range, nothing follows the player
+	float vis = 1.0 - smoothstep(fade_from, fade_to, distance(base.xz, CAMERA_POSITION_WORLD.xz));   // 14.1: fixed 210 m range, nothing follows the player
 	up = clamp(length(VERTEX.xz) / 1.0, 0.0, 1.0);
 	tint = INSTANCE_CUSTOM.x;
 	float h = VERTEX.y;
@@ -46,6 +48,9 @@ static func ensure() -> void:
 	shader.code = SHADER
 	_mat = ShaderMaterial.new()
 	_mat.shader = shader
+	if Graphics.is_low():
+		_mat.set_shader_parameter("fade_from", 95.0)
+		_mat.set_shader_parameter("fade_to", 130.0)
 	_mat.set_shader_parameter("base_color", Color("#2c4a12"))
 	_mat.set_shader_parameter("tip_color", Color("#76a030"))
 	# a clump of 6 leaves leaning outward (seen from above it is a green star; a standing blade would be a sliver)
@@ -64,7 +69,7 @@ static func ensure() -> void:
 static func build(parent: Node3D, rect: Rect2, mask: Image, seed_value: int) -> void:
 	ensure()
 	var low := Graphics.is_low()
-	var cell := 2.6 if low else 1.9
+	var cell := 3.4 if low else 1.9
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var w := mask.get_width()
@@ -109,5 +114,5 @@ static func build(parent: Node3D, rect: Rect2, mask: Image, seed_value: int) -> 
 			inst.multimesh = mm
 			inst.material_override = _mat
 			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			inst.visibility_range_end = 210.0 + BLOCK * 0.71   # engine culling, fixed distance
+			inst.visibility_range_end = (130.0 if low else 210.0) + BLOCK * 0.71   # engine culling, fixed distance
 			parent.add_child(inst)

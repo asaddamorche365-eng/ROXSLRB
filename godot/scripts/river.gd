@@ -282,13 +282,20 @@ static func surface_point(p: Vector2, clock: float, grid_left: float) -> Vector3
 # Nearly straight between the bridges (roads and lawns are close), winding freely outside them.
 static func center(x: float) -> float:
 	if x < BRIDGES[0]:
-		return AT_BRIDGE[0] + 12.0 * sin((BRIDGES[0] - x) / 45.0)
+		var d: float = BRIDGES[0] - x
+		return _to_sea(AT_BRIDGE[0] + 24.0 * sin(d / 30.0), x)
 	if x > BRIDGES[2]:
-		return AT_BRIDGE[2] + 12.0 * sin((x - BRIDGES[2]) / 45.0)
+		# bends south only here: the stadium is close on the north side
+		var d: float = x - BRIDGES[2]
+		return _to_sea(AT_BRIDGE[2] + 18.0 * pow(sin(d / 40.0), 2.0), x)
 	var i := 0 if x < BRIDGES[1] else 1
 	var t: float = (x - BRIDGES[i]) / (BRIDGES[i + 1] - BRIDGES[i])
 	var bend := 0.0 if i == 0 else 2.0 * pow(sin(t * PI), 2.0)
 	return lerpf(AT_BRIDGE[i], AT_BRIDGE[i + 1], smoothstep(0.0, 1.0, t)) + bend
+
+# past the last maps both ends swing round the world and run into the south sea
+static func _to_sea(z: float, x: float) -> float:
+	return lerpf(z, 175.0, smoothstep(190.0, 400.0, absf(x)))
 
 static func on_water(p: Vector2, margin := 0.0) -> bool:
 	return absf(p.y - center(p.x)) < HALF_WATER + margin

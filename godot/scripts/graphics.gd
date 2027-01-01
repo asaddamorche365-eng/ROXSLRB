@@ -8,7 +8,7 @@ static func is_low() -> bool:
 	if chosen != "":
 		return chosen == "low"
 	var ram := int(OS.get_memory_info().get("physical", -1))
-	return ram > 0 and ram < 4_500_000_000
+	return ram > 0 and ram < 6_500_000_000
 
 static func apply(viewport: Viewport) -> void:
 	var low := is_low()

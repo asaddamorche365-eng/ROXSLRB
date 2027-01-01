@@ -23,8 +23,6 @@ const PATHS := [
 	# Follow the north bank without placing cobbles in the river.
 	[Vector2(-90.0, -123.5), Vector2(-42.0, -123.5), Vector2(-14.0, -120.0), Vector2(100.0, -120.0)],
 	[Vector2(-90.0, -180.0), Vector2(100.0, -180.0)],
-	# Step 19.4: the long road north from Boom Park to the Snow Base (ground: solo.gd CORRIDOR)
-	[Vector2(-90.0, -300.0), Vector2(-90.0, -815.0), Vector2(-250.0, -836.0)],
 	# ways into the zones
 	[Vector2(6.0, 11.0), Vector2(0.0, 26.0), Vector2(0.0, 104.0)],
 	[Vector2(62.0, 48.0), Vector2(62.0, 27.0)],
@@ -35,12 +33,7 @@ const PATHS := [
 	[Vector2(45.0, -180.0), Vector2(45.0, -164.0)],
 ]
 # Step 20.1: roads that carry on past the last zone to the edge of the far ground (no lamps)
-const FAR_PATHS := [
-	[Vector2(172.0, 48.0), Vector2(2450.0, 48.0)],
-	[Vector2(-172.0, 48.0), Vector2(-2450.0, 48.0)],
-	[Vector2(-250.0, -1440.0), Vector2(-250.0, -2950.0)],
-	[Vector2(100.0, -285.0), Vector2(100.0, -2950.0)],
-]
+const FAR_PATHS := []   # the world ends just past the maps now
 const RAMP_FOOT := -179.0
 const RAMP_TOP := -186.8      # just over the park edge
 const RAMP_HEIGHT := 1.1

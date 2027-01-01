@@ -650,7 +650,10 @@ func _build_sky() -> void:
 	env.ambient_light_color = Color.WHITE
 	env.ambient_light_energy = 0.5
 	env.fog_enabled = true          # 20.1: thin haze that melts the far end of the ground into the sky
-	env.fog_density = 0.0004
+	env.fog_mode = Environment.FOG_MODE_DEPTH   # fades out just before the camera's far cut
+	env.fog_depth_begin = 170.0 if Graphics.is_low() else 360.0
+	env.fog_depth_end = 320.0 if Graphics.is_low() else 650.0
+	env.fog_density = 1.0
 	env.fog_sky_affect = 0.0
 	env.fog_light_color = Color("#cdeeff")   # sky_cycle keeps it equal to the horizon colour
 	var world_env := WorldEnvironment.new()

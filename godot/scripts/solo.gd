@@ -33,9 +33,16 @@ func _make_title() -> String:
 var streamer: Node
 
 func _build_map() -> void:
-	_shared_ground()
 	streamer = Streamer.new()
 	streamer.world = self
+	if entry.get("separate", false):   # its own map: no open world around it
+		streamer.only = str(entry["id"])
+		var own: Node3D = streamer.ensure(entry)
+		spawn = own.position + Maps.spawn_of(own.get_script())
+		add_child(streamer)
+		_walls([_slab_rect()])
+		return
+	_shared_ground()
 	var start: Node3D = streamer.ensure(entry)   # the floor must exist before the player appears
 	spawn = start.position + Maps.spawn_of(start.get_script())
 	add_child(streamer)
@@ -45,14 +52,13 @@ func _build_map() -> void:
 	land.setup(self, GROUND)
 	var wild := Wilderness.new()   # 20.3: trees on the open land round the maps
 	add_child(wild)
-	wild.setup(self, FAR, [GROUND.grow(10.0), CORRIDOR.grow(6.0), _slab_rect().grow(12.0)])
+	wild.setup(self, FAR, [GROUND.grow(10.0)])
 
 # Just under the maps' own floors (their tops are at y = 0).
 const GROUND := Rect2(-200, -340, 400, 520)   # x, z
 # 13.2: Boom Park has a bowl that goes below y = 0, so the shared ground is open under it
 const BOWL := Rect2(-2.6, -241.0, 13.5, 6.5)
-const FAR := Rect2(-2500, -3000, 5000, 3180)     # 20.1: the far ground, x -2500..2500, z -3000..180 (south = the sea)
-const CORRIDOR := Rect2(-160, -800, 140, 460)   # 19.4: green ground north of the world (z -340..-800) up to the Snow Base
+const FAR := Rect2(-420, -440, 840, 620)     # far ground hugs the maps (south = the sea)
 
 func _shared_ground() -> void:
 	var g := GROUND
@@ -63,20 +69,18 @@ func _shared_ground() -> void:
 			Rect2(h.end.x, h.position.y, g.end.x - h.end.x, h.size.y)]:
 		var c := r.get_center()
 		_block(Vector3(r.size.x, 1, r.size.y), Vector3(c.x, -0.53, c.y), Color("#426b24"), Grass.ground_material())
-	# 19.4: ground between Boom Park and the Snow Base (the base brings its own snow slab)
-	var cc := CORRIDOR.get_center()
-	_block(Vector3(CORRIDOR.size.x, 1, CORRIDOR.size.y), Vector3(cc.x, -0.53, cc.y), Color("#426b24"), Grass.ground_material())
-	var slab := _slab_rect()
-	# 20.1: open ending - green ground carries on all round the maps to the far edge, a sea to the south
-	var pieces := [FAR]
-	for hole: Rect2 in [g, CORRIDOR, slab]:
-		var next := []
-		for r: Rect2 in pieces:
-			next.append_array(_minus(r, hole))
-		pieces = next
-	for r: Rect2 in pieces:
+	# green ground round the maps to the far edge, a sea to the south
+	for r: Rect2 in _minus(FAR, g):
 		var c2 := r.get_center()
 		_block(Vector3(r.size.x, 1, r.size.y), Vector3(c2.x, -0.53, c2.y), Color("#426b24"), Grass.ground_material())
+	# looks only (no collision): one flat sheet so the land does not stop in mid air
+	var skirt := MeshInstance3D.new()
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(2400.0, 1200.0)
+	skirt.mesh = sheet
+	skirt.material_override = Grass.ground_material()
+	skirt.position = Vector3(0, -0.6, FAR.end.y - 600.0)
+	add_child(skirt)
 	var sea := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(FAR.size.x + 4000.0, 3000.0)
@@ -152,9 +156,11 @@ func _physics_process(delta: float) -> void:
 
 # 20.2 - the far edge is never a visible wall: in the last 150 m the player is carried gently back inland
 # (up to 10 m/s at the edge, more than walking speed). The south is the sea, handled by the shore wall.
-const SOFT_MARGIN := 150.0
+const SOFT_MARGIN := 40.0
 
 func _soft_limit(delta: float) -> void:
+	if streamer.only != "":
+		return
 	var pp := player.global_position
 	var push := Vector3.ZERO
 	if pp.x < FAR.position.x + SOFT_MARGIN:
@@ -169,6 +175,14 @@ func _soft_limit(delta: float) -> void:
 # 11.3 - jump to a map from the pause menu
 func teleport(id: String) -> void:
 	var e := Maps.find(id)
+	var to_own := str(e["id"]) if e.get("separate", false) else ""
+	if to_own != streamer.only:   # crossing between maps: open it fresh
+		if live_mode:
+			map_menu.add_line("Teleport", "Snow Base is a separate map: open it from Solo Play")
+			return
+		Save.set_value("solo_map", str(e["id"]))
+		Loader.go("res://scenes/solo.tscn")
+		return
 	var chunk: Node3D = streamer.ensure(e)
 	if not player.is_physics_processing():
 		map_menu.add_line("Teleport", "Get off the dragon first")
@@ -182,6 +196,8 @@ func teleport(id: String) -> void:
 
 func _ready() -> void:
 	super._ready()
+	var low := Graphics.is_low()
+	camera.far = 320.0 if low else 650.0   # nothing farther is drawn
 	map_menu.teleport_requested.connect(teleport)
 	var ui: Control = hud_frame
 	var title := Label.new()
