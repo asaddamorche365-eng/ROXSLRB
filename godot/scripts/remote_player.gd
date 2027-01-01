@@ -261,7 +261,7 @@ func _process(delta: float) -> void:
 			_vertical_speed = move_toward(_vertical_speed, 0.0, dt * 12.0)
 	else:
 		_vertical_speed = 0.0
-	var walking := not character.flying and not character.skating and not character.seated
+	var walking: bool = not character.flying and not character.skating and not character.seated
 	if walking and character.sit_mode == "" and character.act_type == "" and not _visual_air and not was_air:
 		if absf(dy) > 0.075 and absf(dy) <= 0.32:
 			_ground_offset = clampf(_ground_offset - dy, -0.29, 0.29)
