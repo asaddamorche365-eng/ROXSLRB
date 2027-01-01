@@ -24,6 +24,14 @@ class ClassicRig extends Node3D:
 	var sway := 0.0
 	var effort := 0.0
 	var lift := 0.0
+	var hair_spring := Vector3.ZERO
+	var hair_velocity := Vector3.ZERO
+	var hair_rest := Vector3.ZERO
+	var hair_length := 0.0
+	var hair_yaw := 0.0
+	var hair_started := false
+	var hair_last_y := 0.0
+	var hair_vertical := 0.0
 	var check_in := 0.0
 	var nearby := true
 
@@ -39,6 +47,12 @@ class ClassicRig extends Node3D:
 			if eyes.scale.y != 1.0:
 				eyes.scale.y = 1.0
 				eyes.position.y = 0.0
+			if hair_started:
+				hair_started = false
+				hair_spring = Vector3.ZERO
+				hair_velocity = Vector3.ZERO
+				hair.rotation = Vector3.ZERO
+				hair.position = hair_rest
 			return
 		age += delta
 		blink_in -= delta
@@ -60,16 +74,85 @@ class ClassicRig extends Node3D:
 		var blend := 1.0 - exp(-delta * 10.0)
 		sway = lerpf(sway, stride, blend)
 		effort = lerpf(effort, absf(stride), 1.0 - exp(-delta * 5.0))
-		var air := free_pose and left.rotation.x < -1.55 and right.rotation.x < -1.55
+		var air := false
+		if free_pose:
+			air = float(actor.get("_air_time")) > 0.0
 		lift = lerpf(lift, 1.0 if air else 0.0, blend)
 		var breath := sin(age * 2.15) * (1.0 - effort)
 		chest.scale.y = 1.0 + 0.009 * breath
 		chest.scale.z = 1.0 + 0.014 * breath
-		chest.rotation.y = -0.105 * sway
-		chest.rotation.z = 0.016 * sway
-		hair.rotation.z = 0.032 * sway + 0.005 * sin(age * 1.6)
-		hair.rotation.x = 0.009 * sin(age * 1.9) + 0.05 * effort + 0.055 * lift
-		hair.rotation.y = -0.023 * sway
+		chest.rotation.y = -0.025 * sway
+		chest.rotation.z = 0.009 * sway
+		_update_hair(delta, actor, free_pose)
+
+	# One critically damped three-axis spring for an entire hairstyle.
+	# No per-strand nodes, collision objects or per-frame mesh rebuilding.
+	func _update_hair(delta: float, actor: Node, free_pose: bool) -> void:
+		var dt := clampf(delta, 0.0001, 0.075)
+		var yaw := global_rotation.y
+		var height := global_position.y
+		if not hair_started:
+			hair_started = true
+			hair_yaw = yaw
+			hair_last_y = height
+			hair_vertical = 0.0
+		var spin := clampf(angle_difference(hair_yaw, yaw) / dt, -9.0, 9.0)
+		var dy := height - hair_last_y
+		hair_yaw = yaw
+		hair_last_y = height
+		if absf(dy) > 0.8:
+			hair_spring = Vector3.ZERO
+			hair_velocity = Vector3.ZERO
+			dy = 0.0
+		var vertical := clampf(dy / dt, -9.0, 9.0)
+		var pace := effort
+		var phase := age * 7.0
+		var impact := 0.0
+		var special := 1.0
+		if actor != null and actor.has_method("animate"):
+			if free_pose:
+				pace = clampf(float(actor.get("gait_speed")), 0.0, 1.0)
+				phase = float(actor.get("walk_phase"))
+				spin = clampf(float(actor.get("turn_rate")), -9.0, 9.0)
+				vertical = clampf(float(actor.get("vertical_speed")), -9.0, 9.0)
+				impact = clampf(float(actor.get("landing_weight")), 0.0, 1.0)
+			elif bool(actor.get("flying")):
+				pace = 0.75
+				special = 0.8
+			elif bool(actor.get("skating")):
+				pace = clampf(absf(float(actor.get("skate_speed"))) / 9.0, 0.0, 1.0)
+				special = 0.8
+			else:
+				pace = 0.0
+				special = 0.3
+		hair_vertical = lerpf(hair_vertical, vertical, 1.0 - exp(-13.0 * dt))
+		var wind := sin(age * 1.45 + 0.6) + 0.42 * sin(age * 3.1)
+		var trailing := 0.015 + 0.051 * pace + 0.013 * sin(phase * 2.0) * pace
+		trailing += 0.006 * absf(hair_vertical) + 0.045 * impact
+		var target := Vector3(
+			trailing + 0.007 * wind,
+			-0.011 * spin + 0.012 * wind,
+			-0.009 * spin + 0.026 * sin(phase) * pace + 0.009 * wind
+		) * special
+		# The analytic spring remains stable even on a slow render frame.
+		var frequency := lerpf(17.0, 11.0, hair_length)
+		var decay := exp(-frequency * dt)
+		var difference := hair_spring - target
+		var impulse := hair_velocity + difference * frequency
+		hair_spring = target + (difference + impulse * dt) * decay
+		hair_velocity = (hair_velocity - impulse * frequency * dt) * decay
+		# Long hair has a larger lever arm, so limit its angular displacement.
+		var limit := lerpf(1.0, 0.57, hair_length)
+		var pitch := clampf(hair_spring.x, -0.008, 0.105) * limit
+		var twist := clampf(hair_spring.y, -0.07, 0.07) * limit
+		var roll := clampf(hair_spring.z, -0.06, 0.06) * limit
+		hair.rotation = Vector3(pitch, twist, roll)
+		# Rotate around the crown, not the ends. Small outward clearance keeps
+		# bangs away from the face and the lower locks behind the shoulders.
+		var anchor := Vector3(0.0, 0.34, -0.045)
+		var pivot_move := anchor - hair.basis * anchor
+		var bounce := clampf(-hair_vertical * 0.0025 + 0.012 * impact, -0.012, 0.024)
+		hair.position = hair_rest + pivot_move + Vector3(0.0, bounce * special, -0.008 * pace)
 
 static func build(look: Dictionary) -> Node3D:
 	var female: bool = look.get("gender", "male") == "female"
@@ -143,12 +226,17 @@ static func build(look: Dictionary) -> Node3D:
 	if not _cache.has(key):
 		var built := Hair.build(str(look.get("hair", "")), int(look.get("hair_color", 0)), female)
 		var hair_mat := built.material_override as StandardMaterial3D
-		hair_mat.roughness = clampf(hair_mat.roughness, 0.48, 0.78)
+		hair_mat.roughness = clampf(hair_mat.roughness, 0.46, 0.69)
 		hair_mat.metallic = 0.0
+		hair_mat.metallic_specular = 0.32
 		_cache[key] = [built.mesh, hair_mat]
 		built.free()
 	root.hair = _add(head, _cache[key][0], Vector3.ZERO, _cache[key][1])
 	root.hair.name = "Hair"
+	var hair_box := root.hair.mesh.get_aabb()
+	root.hair_length = smoothstep(0.65, 2.25, -hair_box.position.y)
+	root.hair_rest = Vector3(0.0, 0.008, -0.008 * root.hair_length)
+	root.hair.position = root.hair_rest
 	return root
 
 # Each ring stores height, half-width, front depth and back depth.

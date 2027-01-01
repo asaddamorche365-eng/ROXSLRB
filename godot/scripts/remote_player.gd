@@ -21,6 +21,11 @@ var character: Node3D
 var label: Label3D
 var snaps: Array = []          # {t, p: Vector3, ry: float}
 var air := false
+var _visual_air := false
+var _vertical_speed := 0.0
+var _ground_offset := 0.0
+var _last_target_y := 0.0
+var _motion_ready := false
 var seat := -1                 # 9.5 seat number, -1 = standing
 var last_pos := Vector3.ZERO
 var have_pos := false
@@ -76,16 +81,18 @@ func apply_state(st: Dictionary) -> void:
 		position = p
 		last_pos = p
 		have_pos = true
+		_reset_motion(p)
 	latest = p
 	if bool(st.get("snap", false)):   # 17.3 test character glued to my dragon / seat: no smoothing
 		snaps.clear()
 		position = p
 		last_pos = p
 		character.rotation.y = float(st.get("ry", 0.0))
+		_reset_motion(p)
 	if not near:
 		position = p   # no _process while far; social / sitting still read the position
 		last_pos = p
-	snaps.append({"t": now, "p": p, "ry": float(st.get("ry", 0.0))})
+	snaps.append({"t": now, "p": p, "ry": float(st.get("ry", 0.0)), "air": bool(st.get("air", false))})
 	while snaps.size() > MAX_SNAPSHOTS:
 		snaps.pop_front()
 	air = bool(st.get("air", false))
@@ -176,6 +183,16 @@ func set_near(on: bool) -> void:
 	snaps.clear()
 	position = latest
 	last_pos = latest
+	_reset_motion(latest)
+
+func _reset_motion(at: Vector3) -> void:
+	_motion_ready = false
+	_vertical_speed = 0.0
+	_ground_offset = 0.0
+	_last_target_y = at.y
+	_visual_air = false
+	if character:
+		character.reset_motion()
 
 # 9.4 - chat bubble over the head for 6 s
 var bubble: Label3D
@@ -212,16 +229,47 @@ func _process(delta: float) -> void:
 			break
 	var target: Vector3
 	var ry: float
+	var was_air := _visual_air
 	if rt >= b["t"]:
 		target = b["p"]
 		ry = b["ry"]
+		_visual_air = bool(b["air"])
 	elif rt <= a["t"]:
 		target = a["p"]
 		ry = a["ry"]
+		_visual_air = bool(a["air"])
 	else:
 		var k: float = (rt - float(a["t"])) / maxf(0.0001, float(b["t"]) - float(a["t"]))
 		target = (a["p"] as Vector3).lerp(b["p"], k)
 		ry = lerp_angle(float(a["ry"]), float(b["ry"]), k)
+		# Air transitions follow the displayed snapshots, not the newest packet.
+		_visual_air = bool(a["air"]) if k < 0.5 else bool(b["air"])
+	var dt := maxf(delta, 0.0001)
+	if not _motion_ready:
+		_motion_ready = true
+		_last_target_y = target.y
+		was_air = _visual_air
+	var dy := target.y - _last_target_y
+	_last_target_y = target.y
+	if _visual_air:
+		var measured_y := clampf(dy / dt, -45.0, 12.0)
+		if not was_air:
+			_vertical_speed = measured_y
+		elif absf(dy) > 0.00001:
+			_vertical_speed = lerpf(_vertical_speed, measured_y, 1.0 - exp(-24.0 * dt))
+		elif rt > float(b["t"]) + 0.15:
+			_vertical_speed = move_toward(_vertical_speed, 0.0, dt * 12.0)
+	else:
+		_vertical_speed = 0.0
+	var walking := not character.flying and not character.skating and not character.seated
+	if walking and character.sit_mode == "" and character.act_type == "" and not _visual_air and not was_air:
+		if absf(dy) > 0.075 and absf(dy) <= 0.32:
+			_ground_offset = clampf(_ground_offset - dy, -0.29, 0.29)
+		_ground_offset = move_toward(_ground_offset, 0.0, dt * 2.6)
+	else:
+		_ground_offset = 0.0
+	character.vertical_speed = _vertical_speed
+	character.ground_offset = _ground_offset
 	position = target
 	character.rotation.y = ry
 	if vehicle:   # 21.2 the rider sits where the local player sits: seat offset turned by the heading
@@ -243,13 +291,13 @@ func _process(delta: float) -> void:
 			board.rotation.x = lerp_angle(board.rotation.x, board_pitch, 0.3)
 			character.skate_pitch = board.rotation.x
 			if roll:
-				roll.update(character.skate_speed, not air)
+				roll.update(character.skate_speed, not _visual_air)
 	var flat := Vector2(target.x - last_pos.x, target.z - last_pos.z).length() / maxf(delta, 0.0001)
 	last_pos = target
 	if character.flying:   # 16.1 - fly pose follows the flying speed
 		character.animate(minf(flat / Character.FLY_SPEED, 1.0), true, delta)
 	elif character.emote_id == "":
-		character.animate(minf(flat / SPEED, 1.0), air, delta)
+		character.animate(clampf(flat / SPEED, 0.0, 1.2), _visual_air, delta)
 	else:
 		character.animate(0.0, false, delta)
 	if character.music and character.music.playing and viewer:

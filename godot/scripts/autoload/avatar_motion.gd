@@ -70,7 +70,6 @@ class Gait extends SkeletonModifier3D:
 		var now := float(actor.get("clock"))
 		var phase := float(actor.get("walk_phase"))
 		var elapsed := now - last_clock
-		var advance := phase - last_phase
 		last_clock = now
 		last_phase = phase
 		if actor.get("sit_mode") != "" or actor.get("emote_id") != "" or actor.get("act_type") != "" \
@@ -83,9 +82,9 @@ class Gait extends SkeletonModifier3D:
 		var dt := clampf(elapsed, 0.0, 0.1)
 		var airborne := float(actor.get("_air_time"))
 		if elapsed > 0.00001:
-			var target := 0.0
-			if advance > 0.0 and airborne <= 0.0:
-				target = clampf((advance / elapsed - 6.0) / 7.0, 0.12, 1.0)
+			# The shared character controller owns stride and foot placement.
+			# Phase wraps at TAU, so never infer speed from its derivative.
+			var target := clampf(float(actor.get("gait_speed")), 0.0, 1.0)
 			pace = lerpf(pace, target, 1.0 - exp(-12.0 * dt))
 			if airborne > 0.0:
 				landing = 0.0
@@ -96,7 +95,7 @@ class Gait extends SkeletonModifier3D:
 				landing = maxf(0.0, landing - dt)
 			air = airborne
 
-		var impact := sin(PI * landing / 0.28) * landing_strength
+		var impact := clampf(float(actor.get("landing_weight")), 0.0, 1.0)
 		var jump := smoothstep(0.0, 0.16, air)
 		var run := smoothstep(0.45, 1.0, pace)
 		var stride := sin(phase) * pace
@@ -105,8 +104,8 @@ class Gait extends SkeletonModifier3D:
 		var breath := sin(now * 2.05 + offset) * idle
 		var glance := sin(now * 0.83 + offset) * idle
 		var nod := 0.018 * breath + 0.024 * cos(phase * 2.0) * pace
-		var lean := 0.055 * run + 0.16 * impact - 0.04 * jump
-		var roll := 0.035 * shift + 0.009 * glance
+		var lean := 0.016 * run + 0.035 * impact - 0.012 * jump
+		var roll := 0.012 * shift + 0.009 * glance
 
 		_turn(skeleton, spine, Vector3(lean + nod, -0.045 * stride, roll))
 		_turn(skeleton, head, Vector3(-0.66 * lean - nod, 0.07 * glance + 0.035 * stride, -0.75 * roll))
@@ -114,11 +113,8 @@ class Gait extends SkeletonModifier3D:
 		_turn(skeleton, arm_r, Vector3(-0.09 * run + 0.13 * impact, 0.0, -0.045 * run - 0.012 * breath))
 		_turn(skeleton, tail, Vector3(0.12 * jump - 0.08 * impact, 0.13 * shift, 0.0))
 
-		# Convert metres to skeleton units, accounting for the fitted model scale.
-		var scale_y := maxf(skeleton.global_basis.y.length(), 0.001)
-		var rise := (0.5 + 0.5 * cos(phase * 2.0)) * (0.016 * pace + 0.024 * run)
-		var move := Vector3(0.013 * shift, rise - 0.018 * impact, 0.0)
-		skeleton.set_bone_pose_position(hips, skeleton.get_bone_pose_position(hips) + move / scale_y)
+		# Do not translate the hips here: that would lift the planted feet
+		# after character.gd has already solved their support positions.
 
 	func _turn(skeleton: Skeleton3D, bone: int, angles: Vector3) -> void:
 		if bone < 0:

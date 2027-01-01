@@ -21,6 +21,26 @@ var model: Node3D
 var pose := {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 var walk_phase := 0.0
 var clock := 0.0
+const WALK_SPEED := 16.0 * HEIGHT / Blocky.UNITS_TALL
+var vertical_speed := 0.0
+var ground_offset := 0.0
+var gait_speed := 0.0
+var turn_rate := 0.0
+var landing_weight := 0.0
+var _last_yaw := 0.0
+var _have_yaw := false
+var _stride_weight := 0.0
+var _air_weight := 0.0
+var _fall_weight := 0.0
+var _air_duration := 0.0
+var _landing_time := 0.0
+var _landing_power := 0.0
+var _last_vertical := 0.0
+var _gait_active := false
+var _skeletons: Array[Skeleton3D] = []
+var _leg_length := 0.65
+var _gait_knees := Vector2.ZERO
+var _gait_ankles := Vector2.ZERO
 var emote_id := ""
 const FLY_SPEED := 12.0   # 16.1 - m/s at full stick while flying (walking is 5.5); player.gd + remote_player.gd
 const FLY_HIPS := 0.95    # the body leans around the hips while flying
@@ -91,6 +111,61 @@ func set_look(new_look: Dictionary) -> void:
 func _process(_delta: float) -> void:
 	if skin_id == "default" and model:
 		Blocky.bend(model)
+		if _gait_active:
+			_apply_classic_knees()
+
+# Distance covered by one step, not one complete two-foot cycle.
+static func step_length(pace: float, size_factor: float) -> float:
+	var run := smoothstep(0.2, 0.95, clampf(pace, 0.0, 1.0))
+	return lerpf(0.48, 1.12, run) * size_factor
+
+func stride_scale() -> float:
+	if skin_id == "default" and model:
+		return clampf(model.scale.y * Blocky.UNITS_TALL / HEIGHT, 0.9, 1.1)
+	return clampf(_leg_length / 0.65, 0.85, 1.16)
+
+func reset_motion() -> void:
+	_have_yaw = false
+	turn_rate = 0.0
+	gait_speed = 0.0
+	_stride_weight = 0.0
+	_air_weight = 0.0
+	_fall_weight = 0.0
+	_air_duration = 0.0
+	_landing_time = 0.0
+	_landing_power = 0.0
+	landing_weight = 0.0
+	_last_vertical = 0.0
+	vertical_speed = 0.0
+	ground_offset = 0.0
+	walk_phase = 0.0
+	_leave_gait()
+
+func _leave_gait() -> void:
+	if not _gait_active:
+		return
+	_gait_active = false
+	_stride_weight = 0.0
+	_air_weight = 0.0
+	_fall_weight = 0.0
+	_air_duration = 0.0
+	_landing_time = 0.0
+	landing_weight = 0.0
+	gait_speed = 0.0
+	ground_offset = 0.0
+	if model:
+		model.transform = _sk_base
+		_reset_pose()
+		if skin_id == "default":
+			Blocky.bend(model)
+
+func _apply_classic_knees() -> void:
+	var left_knee := model.get_node("LegL/Knee") as Node3D
+	var right_knee := model.get_node("LegR/Knee") as Node3D
+	left_knee.rotation.x = _gait_knees.x
+	right_knee.rotation.x = _gait_knees.y
+	(left_knee.get_node("Ankle") as Node3D).rotation.x = _gait_ankles.x
+	(right_knee.get_node("Ankle") as Node3D).rotation.x = _gait_ankles.y
 
 # Step 5.2 - call every frame while the character is being played.
 # speed: 0 = standing, 1 = full run. Same poses as the web game; "l" is the limb on -x.
@@ -99,6 +174,15 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 		return
 	clock += delta
 	_update_face(airborne, delta)
+	var dt := maxf(delta, 0.0001)
+	var yaw_speed := 0.0
+	if _have_yaw:
+		yaw_speed = clampf(angle_difference(_last_yaw, rotation.y) / dt, -10.0, 10.0)
+	_have_yaw = true
+	_last_yaw = rotation.y
+	turn_rate = lerpf(turn_rate, yaw_speed, 1.0 - exp(-12.0 * dt))
+	if sit_mode != "" or act_type != "" or emote_id != "" or skating or flying or seated:
+		_leave_gait()
 	if sit_mode != "":
 		_play_sit(delta)
 		return
@@ -124,17 +208,9 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 		bob = sin(clock * 2.2) * 0.05
 	elif seated:
 		want = {"arm_l": -1.05, "arm_r": -1.05, "leg_l": -1.15, "leg_r": -1.15}
-	elif airborne:
-		want = {"arm_l": -2.5, "arm_r": -2.5, "leg_l": 0.3, "leg_r": -0.3}
-	elif speed > 0.05:   # a gentle stick push walks, a full push runs
-		walk_phase += delta * lerpf(6.0, 13.0, speed)
-		var swing := sin(walk_phase) * lerpf(0.4, 0.85, speed)
-		want = {"arm_l": swing, "arm_r": -swing, "leg_l": -swing, "leg_r": swing}
-		bob = absf(cos(walk_phase)) * 0.08 * speed
 	else:
-		var breathe := sin(clock * 2.0) * 0.035
-		want["arm_l"] = breathe
-		want["arm_r"] = -breathe
+		_play_locomotion(speed, airborne, delta)
+		return
 	var blend := 1.0 - exp(-delta * 18.0)
 	for key in pose:
 		pose[key] = lerpf(pose[key], want[key], blend)
@@ -148,6 +224,160 @@ func animate(speed: float, airborne: bool, delta: float) -> void:
 		(model.get_node("Torso") as Node3D).position.y = 2.82 + bob
 	else:
 		_pose_bones()
+
+# The same distance-driven gait is used by the local player, interpolated
+# remote players and previews. All offsets in a pose frame are blocky units.
+func _play_locomotion(speed: float, airborne: bool, delta: float) -> void:
+	_gait_active = true
+	var dt := clampf(delta, 0.0, 0.1)
+	var measured := clampf(speed, 0.0, 1.2)
+	var pace := minf(measured, 1.0)
+	var moving := not airborne and measured > 0.006
+	var blend := 1.0 - exp(-15.0 * dt)
+	gait_speed = lerpf(gait_speed, pace if moving else 0.0, blend)
+	_stride_weight = lerpf(_stride_weight, 1.0 if moving else 0.0, 1.0 - exp(-20.0 * dt))
+	if moving:
+		# Never advance the cycle from stick input, wall pressure or air time.
+		var distance := measured * WALK_SPEED * delta
+		var step := step_length(pace, stride_scale())
+		walk_phase = fposmod(walk_phase + PI * distance / step, TAU)
+	elif not airborne and _stride_weight < 0.008:
+		_stride_weight = 0.0
+		walk_phase = 0.0
+
+	if airborne:
+		_air_duration += dt
+		_landing_time = 0.0
+		_last_vertical = vertical_speed
+	else:
+		if _air_duration > 0.085:
+			var duration_power := smoothstep(0.085, 0.55, _air_duration)
+			var fall_power := smoothstep(1.0, 7.5, maxf(0.0, -_last_vertical))
+			_landing_power = maxf(duration_power, fall_power)
+			_landing_time = 0.245
+		_air_duration = 0.0
+		_landing_time = maxf(0.0, _landing_time - dt)
+	var air_target := 1.0 if airborne else 0.0
+	_air_weight = lerpf(_air_weight, air_target, 1.0 - exp(-19.0 * dt))
+	var falling := smoothstep(-0.6, 1.8, -vertical_speed)
+	_fall_weight = lerpf(_fall_weight, falling if airborne else 0.0, blend)
+	landing_weight = sin(PI * _landing_time / 0.245) * _landing_power
+
+	var run := smoothstep(0.2, 0.95, gait_speed)
+	var stride := _stride_weight * (1.0 - _air_weight)
+	var phase := walk_phase / TAU
+	var size_factor := stride_scale()
+	var step_m := step_length(gait_speed, size_factor)
+	var contact := lerpf(0.5, 0.335, run)
+	var reach := step_m * contact
+	var left := _foot_path(phase, contact, reach)
+	var right := _foot_path(fposmod(phase + 0.5, 1.0), contact, reach)
+	var left_z := left.x * stride
+	var right_z := right.x * stride
+	var lift := lerpf(0.055, 0.155, run) * size_factor * stride
+	var left_lift := left.y * lift
+	var right_lift := right.y * lift
+	var leg_m := maxf(0.35, _leg_length)
+	var unit := HEIGHT / Blocky.UNITS_TALL
+	if skin_id == "default":
+		unit = model.scale.y
+
+	# Lower the hips as the planted leg reaches away from the body.
+	var support_z := left_z if left.y <= right.y else right_z
+	var reach_drop := leg_m - sqrt(maxf(0.01, leg_m * leg_m - support_z * support_z))
+	var flight := minf(left.y, right.y) * run * stride
+	var crouch := 0.105 * landing_weight
+	var drop := reach_drop + crouch - flight * 0.035
+	var left_angle := -asin(clampf(left_z / leg_m, -0.92, 0.92))
+	var right_angle := -asin(clampf(right_z / leg_m, -0.92, 0.92))
+	var left_shift := 0.0
+	var right_shift := 0.0
+
+	if skin_id == "default":
+		# Solve the two actual limb segments. The ankle stays level in stance.
+		var l := _classic_leg(left_z, left_lift, drop, unit)
+		var r := _classic_leg(right_z, right_lift, drop, unit)
+		left_angle = l.x
+		right_angle = r.x
+		_gait_knees = Vector2(l.y, r.y)
+		_gait_ankles = Vector2(-l.x - l.y, -r.x - r.y)
+	else:
+		# Imported rigs have single-piece legs. Compensate their arc without
+		# scaling bones, assuming extra joints, or changing the skin bind pose.
+		var left_arc := leg_m * (1.0 - cos(left_angle))
+		var right_arc := leg_m * (1.0 - cos(right_angle))
+		left_shift = clampf(drop - left_arc + left_lift * 0.38, -0.045, 0.07)
+		right_shift = clampf(drop - right_arc + right_lift * 0.38, -0.045, 0.07)
+
+	var swing := cos(walk_phase) * stride
+	var sway := sin(walk_phase) * stride
+	var breath := sin(clock * 2.05) * (1.0 - gait_speed) * (1.0 - _air_weight)
+	var arms := lerpf(0.3, 0.88, run) * swing
+	var arm_l := arms - 0.055 - 0.11 * run + 0.025 * breath
+	var arm_r := -arms - 0.055 - 0.11 * run - 0.025 * breath
+	var ascent := 1.0 - _fall_weight
+	var jump_left := lerpf(-0.17, -0.72, ascent)
+	var jump_right := lerpf(0.22, 0.31, ascent)
+	left_angle = lerpf(left_angle, jump_left, _air_weight)
+	right_angle = lerpf(right_angle, jump_right, _air_weight)
+	arm_l = lerpf(arm_l, lerpf(-1.23, -2.25, ascent), _air_weight)
+	arm_r = lerpf(arm_r, lerpf(-1.38, -1.68, ascent), _air_weight)
+	arm_l += 0.35 * landing_weight
+	arm_r += 0.35 * landing_weight
+	if skin_id == "default":
+		_gait_knees = _gait_knees.lerp(Vector2(0.72, 0.48), _air_weight)
+		_gait_ankles = _gait_ankles.lerp(Vector2(0.14, 0.2), _air_weight)
+
+	pose["arm_l"] = arm_l
+	pose["arm_r"] = arm_r
+	pose["leg_l"] = left_angle
+	pose["leg_r"] = right_angle
+	var lean := 0.035 * gait_speed + 0.105 * run + 0.21 * landing_weight
+	lean += 0.025 * breath - 0.055 * _air_weight * ascent
+	var bank := clampf(-turn_rate * 0.024, -0.16, 0.16) * gait_speed
+	var roll := bank + 0.025 * sway
+	var twist := 0.105 * swing
+	var torso_q := Quaternion.from_euler(Vector3(lean, twist, roll))
+	var head_q := Quaternion.from_euler(Vector3(-0.62 * lean + 0.012 * breath, -0.72 * twist, -0.65 * roll))
+	var spread := 0.035 + 0.085 * run + 0.33 * _air_weight + 0.15 * landing_weight
+	var upper_move := Vector3(0.012 * sway, -drop + 0.006 * breath, 0.0) / unit
+	var frame := [
+		[torso_q, upper_move],
+		[head_q, Vector3.ZERO],
+		[Quaternion(Vector3.BACK, -spread) * Quaternion(Vector3.RIGHT, arm_l), Vector3.ZERO],
+		[Quaternion(Vector3.BACK, spread) * Quaternion(Vector3.RIGHT, arm_r), Vector3.ZERO],
+		[Quaternion(Vector3.RIGHT, left_angle), Vector3(0.0, (-drop + left_shift) / unit, 0.0)],
+		[Quaternion(Vector3.RIGHT, right_angle), Vector3(0.0, (-drop + right_shift) / unit, 0.0)]
+	]
+	model.position = _sk_base.origin + Vector3.UP * ground_offset
+	if skin_id == "default":
+		_apply_frame(frame, true)
+		_apply_classic_knees()
+	else:
+		_pose_bones(frame, true, true)
+
+# Normalized cycle: a constant-speed backward sweep during contact, followed
+# by a smooth recovery arc. x = fore/aft metres, y = normalized foot lift.
+func _foot_path(phase: float, contact: float, reach: float) -> Vector2:
+	if phase < contact:
+		return Vector2(reach * (1.0 - 2.0 * phase / contact), 0.0)
+	var u := (phase - contact) / (1.0 - contact)
+	var recovery := u * u * (3.0 - 2.0 * u)
+	var height := sin(PI * u)
+	return Vector2(lerpf(-reach, reach, recovery), height * height)
+
+# Planar two-bone IK in metres. Negative hip pitch places the foot forward.
+func _classic_leg(forward: float, lift: float, drop: float, unit: float) -> Vector2:
+	var knee := model.get_node("LegL/Knee") as Node3D
+	var ankle := knee.get_node("Ankle") as Node3D
+	var thigh := maxf(0.05, -knee.position.y * unit)
+	var shin := maxf(0.05, -ankle.position.y * unit)
+	var down := maxf(0.05, thigh + shin - drop - lift)
+	var distance := clampf(Vector2(forward, down).length(), absf(thigh - shin) + 0.0001, thigh + shin)
+	var cosine := (distance * distance - thigh * thigh - shin * shin) / (2.0 * thigh * shin)
+	var bend := acos(clampf(cosine, -1.0, 1.0))
+	var hip := -atan2(forward, down) - atan2(shin * sin(bend), thigh + shin * cos(bend))
+	return Vector2(hip, bend)
 
 # Step 12.3 - skate pose. Numbers and stance follow the web game (skatePoseValues + seatAvatar in
 # worker/public/index.html): the body stands sideways on the deck, legs splay along it (feet stay on the
@@ -165,6 +395,7 @@ func _set_skating(on: bool) -> void:
 	if model == null:
 		return
 	if on:
+		_leave_gait()
 		_sk_base = model.transform
 		_sk_phase = 0.0
 		_sk_land = 0.0
@@ -238,6 +469,7 @@ func set_flying(on: bool) -> void:
 		return
 	flying = on
 	if on:
+		_leave_gait()
 		stop_emote()
 	elif act_type == "":   # back to standing: no lean
 		rotation.x = 0.0
@@ -246,6 +478,7 @@ func set_flying(on: bool) -> void:
 func start_emote(id: String) -> void:
 	if not Emotes.has(id) or act_type != "" or sit_mode != "" or flying:
 		return
+	_leave_gait()
 	stop_emote()
 	emote_id = id
 	emote_time = 0.0
@@ -295,6 +528,7 @@ func _play_emote(delta: float) -> void:
 func start_act(type: String) -> void:
 	if not Acts.has(type):
 		return
+	_leave_gait()
 	stop_emote()
 	act_type = type
 	act_time = 0.0
@@ -329,6 +563,7 @@ func _play_act(delta: float) -> void:
 func set_sit(mode: String) -> void:
 	if mode == sit_mode:
 		return
+	_leave_gait()
 	stop_emote()
 	sit_mode = mode
 	rotation.x = -PI / 2.0 if mode == "lie" else 0.0   # lying on my back: feet at the origin, head along -yaw
@@ -482,13 +717,12 @@ func _apply_frame(frame: Array, planted := false) -> void:
 
 # The .glb skins face the same way; their "L" bones are on +x (our "r" side).
 # Bones: hips > spine > head/armL/armR, hips > legL/legR. Emotes drive the hips (Torso) and head too.
-func _pose_bones(frame: Array = [], planted := false) -> void:
+func _pose_bones(frame: Array = [], planted := false, locomotion := false) -> void:
 	var down := 1.45 if skin_id == "furry" else 0.0
 	# emote offsets are in blocky units; bone positions are in model units (before model.scale)
 	var unit := (HEIGHT / Blocky.UNITS_TALL) / maxf(model.scale.x, 0.0001)
 	var twist: float = (float(pose["arm_r"]) - float(pose["arm_l"])) * 0.14   # walking: shoulders swing against the hips
-	for s in model.find_children("*", "Skeleton3D", true, false):
-		var skeleton := s as Skeleton3D
+	for skeleton in _skeletons:
 		var hips := skeleton.find_bone("hips")
 		if hips >= 0:
 			var rest_pose := skeleton.get_bone_rest(hips)
@@ -525,7 +759,11 @@ func _pose_bones(frame: Array = [], planted := false) -> void:
 				if planted and item[2] >= 4:   # undo the hips, the feet stay
 					var back: Quaternion = (frame[0][0] as Quaternion).inverse()
 					posed = back * posed
-					move -= back * ((frame[0][1] as Vector3) * unit)
+					if locomotion:
+						var hip_move: Vector3 = (frame[0][1] as Vector3) * unit
+						move = back * (rest_pose.origin + move - hip_move) - rest_pose.origin
+					else:
+						move -= back * ((frame[0][1] as Vector3) * unit)
 				skeleton.set_bone_pose_rotation(bone, posed)
 				skeleton.set_bone_pose_position(bone, rest_pose.origin + move)
 		var tail := skeleton.find_bone("tail")
@@ -534,7 +772,22 @@ func _pose_bones(frame: Array = [], planted := false) -> void:
 			skeleton.set_bone_pose_rotation(tail, base * Quaternion(Vector3.UP, 0.22 * sin(clock * 2.6)))
 
 func _rebuild() -> void:
-	stop_emote()
+	# skin_id may already refer to the replacement, not the outgoing model.
+	_gait_active = false
+	_stride_weight = 0.0
+	_air_weight = 0.0
+	_fall_weight = 0.0
+	_air_duration = 0.0
+	_landing_time = 0.0
+	landing_weight = 0.0
+	ground_offset = 0.0
+	_leg_length = 0.65
+	_skeletons.clear()
+	if emote_id != "":
+		emote_id = ""
+		if music:
+			music.stop()
+	pose = {"arm_l": 0.0, "arm_r": 0.0, "leg_l": 0.0, "leg_r": 0.0}
 	_face = null
 	if model:
 		remove_child(model)
@@ -547,6 +800,9 @@ func _rebuild() -> void:
 			rest[part] = (model.get_node(part) as Node3D).position
 		var tall := clampf(float(look.get("body", {}).get("height", 1.0)), 0.9, 1.1)
 		model.scale = Vector3.ONE * (tall * HEIGHT / Blocky.UNITS_TALL)
+		var knee := model.get_node("LegL/Knee") as Node3D
+		var ankle := knee.get_node("Ankle") as Node3D
+		_leg_length = maxf(0.35, -(knee.position.y + ankle.position.y) * model.scale.y)
 		add_child(model)
 		_sk_base = model.transform
 		var cface := Face.new()
@@ -561,6 +817,14 @@ func _rebuild() -> void:
 	model = scene.instantiate() as Node3D
 	add_child(model)
 	_fit()
+	for child in model.find_children("*", "Skeleton3D", true, false):
+		var rig := child as Skeleton3D
+		_skeletons.append(rig)
+		var leg := rig.find_bone("legL")
+		if leg >= 0:
+			var joint := rig.global_transform * rig.get_bone_global_rest(leg).origin
+			var local_joint := global_transform.affine_inverse() * joint
+			_leg_length = clampf(local_joint.y, 0.5, 0.85)
 	if skin_id == "furry":
 		_lower_arms(1.45)
 	_sk_base = model.transform
@@ -572,9 +836,9 @@ func _rebuild() -> void:
 
 # Step 16 - mood of the face from what the character is doing (emote, partner act, jump, skate / dragon).
 func _update_face(airborne: bool, delta: float) -> void:
+	_air_time = _air_time + delta if airborne else 0.0
 	if _face == null:
 		return
-	_air_time = _air_time + delta if airborne else 0.0
 	var mood := Face.mood_for(emote_id, act_type, _air_time)
 	if mood == "neutral" and (skating or seated or sit_mode != ""):
 		mood = "smile"

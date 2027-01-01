@@ -55,12 +55,42 @@ static func build(style: String, color_hex: int, female: bool) -> MeshInstance3D
 	else:
 		mat.albedo_color = color(color_hex if color_hex else (0x5a3a26 if female else int(d.get("col", 0x1b1a1f))))
 
+	# Reshape once, before generating normals. Keep the original topology,
+	# texture coordinates, authored colours and individual style silhouettes.
+	var shaded := not colors.is_empty()
+	mat.vertex_color_use_as_albedo = true
+	mat.metallic = 0.0
+	mat.metallic_specular = 0.32
+	mat.roughness = clampf(mat.roughness, 0.46, 0.69)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var uv := Marshalls.base64_to_raw(d["u"]) if d.has("u") else PackedByteArray()
 	for i in verts.size():
-		if not colors.is_empty():
-			st.set_color(colors[i])
+		var point := verts[i]
+		var crown := smoothstep(0.05, 0.65, point.y)
+		var lower := smoothstep(0.38, 1.05, -point.y)
+		var back := 1.0 - smoothstep(-0.25, 0.32, point.z)
+		var sides := smoothstep(0.32, 0.65, absf(point.x))
+		# Add restrained volume at the crown and soften the transition
+		# from the skull to the longer locks.
+		point.x *= 1.0 + 0.022 * crown + 0.023 * lower * sides
+		point.y += 0.025 * crown
+		point.z *= 1.0 + 0.018 * crown
+		point.z -= 0.075 * lower * back
+		# Protect front-facing locks from sinking into the face.
+		var fringe := smoothstep(0.3, 0.58, point.z)
+		fringe *= 1.0 - smoothstep(0.48, 0.72, absf(point.x))
+		fringe *= 1.0 - smoothstep(0.34, 0.65, absf(point.y))
+		point.z += 0.018 * fringe
+		verts[i] = point
+
+		# Baked diffuse variation requires no extra material pass or shader.
+		var base := colors[i] if shaded else Color.WHITE
+		var root_shadow := 1.0 - smoothstep(-0.2, 0.55, point.y)
+		var highlight := exp(-pow((point.y - 0.34) * 4.6, 2.0))
+		var variation := 0.018 * sin(point.x * 21.0 + point.z * 9.0)
+		var tone := clampf(0.965 - 0.105 * root_shadow + 0.065 * highlight + variation, 0.8, 1.0)
+		st.set_color(Color(base.r * tone, base.g * tone, base.b * tone, base.a))
 		if not uv.is_empty():   # web textures are flipped vertically
 			st.set_uv(Vector2(uv.decode_u16(i * 4) / 65535.0, 1.0 - uv.decode_u16(i * 4 + 2) / 65535.0))
 		st.add_vertex(verts[i])
