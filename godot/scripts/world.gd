@@ -37,7 +37,7 @@ var _water_night := 0.0
 var _wake_elapsed := 0.0
 var _wake_points := PackedVector4Array()
 var _wake_ages := PackedFloat32Array()
-var _wake_previous: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF]
+var _wake_previous: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]
 var _wake_next := 0
 var _wake_active := false
 const WAKE_INTERVAL := 0.10
@@ -67,6 +67,7 @@ var map_menu: Control
 var fly_button: Button
 var pan_node_ref: Node
 var car: CharacterBody3D
+var supercar: CharacterBody3D
 var ui_layer: CanvasLayer
 var hud_frame: Control
 var _action_grid: GridContainer
@@ -151,6 +152,14 @@ func _ready() -> void:
 	car.position = spawn + Vector3(5.5, 1.0, -4.0)
 	add_child(car)
 	car.make_button(ui)
+	supercar = Car.new()
+	supercar.name = "Supercar"
+	supercar.model_index = Car.MODEL_GT
+	supercar.player = player
+	supercar.camera = camera
+	supercar.position = spawn + Vector3(2.1, 1.0, -4.0)
+	add_child(supercar)
+	supercar.make_button(ui)
 	bike = Bike.new()   # 21.1: a bicycle next to the car
 	bike.player = player
 	bike.camera = camera
@@ -381,6 +390,13 @@ func _tick_water_wakes(delta: float) -> void:
 		_sample_wake(2, Vector2(chassis.x, chassis.z), car_wet, 2.35, elapsed)
 	else:
 		_wake_previous[2] = Vector2.INF
+
+	if is_instance_valid(supercar):
+		var gt_chassis := supercar.global_position
+		var gt_wet := gt_chassis.y >= -0.8 and gt_chassis.y <= RiverWater.WATER_LEVEL + 0.75
+		_sample_wake(3, Vector2(gt_chassis.x, gt_chassis.z), gt_wet, 2.35, elapsed)
+	else:
+		_wake_previous[3] = Vector2.INF
 
 	# Compact the live samples so the shader never visits expired wakes.
 	# Each sample stays in world space, spreading and fading behind turns.

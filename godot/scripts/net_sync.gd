@@ -68,6 +68,11 @@ func _physics_process(delta: float) -> void:
 	if player.in_car != null:   # 21.2 car / bicycle: vh 1 = car, 2 = bicycle (+ colour, speed, pedal angle)
 		st["vh"] = 1
 		st["vs"] = snappedf(float(player.in_car.get("speed")), 0.1)
+		# Optional car model and front-wheel angle. Keep vh = 1 so
+		# older clients still display a car with the correct seat pose.
+		if int(player.in_car.get("model_index")) == 1:
+			st["vm"] = 1
+			st["va"] = snappedf(float(player.in_car.get("steer_angle")), 0.01)
 	elif player.on_bike != null:
 		st["vh"] = 2
 		st["vc"] = player.on_bike.color_index

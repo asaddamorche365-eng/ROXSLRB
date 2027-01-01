@@ -38,7 +38,10 @@ var board: Node3D              # 12.4 skateboard (carried or ridden)
 var vehicle: Node3D            # 21.2 the car / bicycle under a rider
 var vehicle_kind := 0          # 0 none, 1 car, 2 bicycle
 var vehicle_color := 0
+var vehicle_model := Car.MODEL_ORIGINAL
 var vehicle_speed := 0.0
+var vehicle_steer := 0.0
+var _shown_steer := 0.0
 var board_mode := 0            # 0 none, 1 carried, 2 riding
 var board_color := -1
 var board_pitch := 0.0
@@ -119,21 +122,30 @@ func apply_state(st: Dictionary) -> void:
 			character.start_emote(em)
 
 # 21.2 - vh (0 none / 1 car / 2 bicycle), vc (bike colour), vs (speed m/s), vp (pedal angle)
+# Optional vm (car model) and va (steering angle); absent on original cars.
 func _apply_vehicle(st: Dictionary) -> void:
 	var kind := int(st.get("vh", 0))
 	var color := clampi(int(st.get("vc", 0)), 0, Bike.COLORS.size() - 1)
+	var model := Car.MODEL_ORIGINAL
+	if kind == 1 and int(st.get("vm", 0)) == Car.MODEL_GT:
+		model = Car.MODEL_GT
 	vehicle_speed = float(st.get("vs", 0.0))
+	vehicle_steer = 0.0
+	if model == Car.MODEL_GT:
+		vehicle_steer = clampf(float(st.get("va", 0.0)), -Car.GT_STEER, Car.GT_STEER)
 	if kind == 2:
 		character.bike_phase = float(st.get("vp", 0.0))
 		character.bike_speed = absf(vehicle_speed)
-	if kind != vehicle_kind or (kind == 2 and color != vehicle_color):
+	if kind != vehicle_kind or (kind == 2 and color != vehicle_color) or model != vehicle_model:
 		if vehicle:
 			vehicle.queue_free()
 			vehicle = null
 		vehicle_kind = kind
 		vehicle_color = color
+		vehicle_model = model
+		_shown_steer = vehicle_steer
 		if kind == 1:
-			vehicle = Car.make_visual()
+			vehicle = Car.make_visual(vehicle_model)
 		elif kind == 2:
 			vehicle = Bike.make_model(Color(Bike.COLORS[color]))
 		if vehicle:
@@ -277,7 +289,11 @@ func _process(delta: float) -> void:
 		vehicle.position = -(Basis(Vector3.UP, ry) * seat_at)
 		vehicle.rotation.y = ry
 		if vehicle_kind == 1:
-			Car.spin(vehicle.get_meta("wheels"), vehicle_speed, delta)
+			var car_wheels: Array = vehicle.get_meta("wheels")
+			Car.spin(car_wheels, vehicle_speed, delta)
+			if vehicle_model == Car.MODEL_GT:
+				_shown_steer = lerpf(_shown_steer, vehicle_steer, 1.0 - exp(-15.0 * delta))
+				Car.steer_wheels(car_wheels, _shown_steer)
 		if vehicle_kind == 2:
 			var spin := vehicle_speed / Bike.WHEEL_R * delta
 			(vehicle.get_node("WheelR") as Node3D).rotation.x += spin
