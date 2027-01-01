@@ -21,6 +21,7 @@ const EDGE_LEVEL := 0.014
 const GRID := 1.0
 const ROWS := 26
 const WATER_META := "roxs_water_material"
+const WAKE_COUNT := 32
 
 # One shared opaque, double-sided mesh for every reed clump.
 # UV.y measures blade height, independent of instance rotation and scale.
@@ -74,6 +75,11 @@ uniform vec3 sky_horizon : source_color = vec3(0.804, 0.933, 1.0);
 uniform vec3 sun_direction = vec3(0.32, 0.77, 0.55);
 uniform vec3 sun_tint : source_color = vec3(1.0, 0.955, 0.84);
 uniform float daylight = 1.0;
+uniform float night_glow = 0.0;
+// World XZ, inverse squared radius, fading disturbance strength.
+// Keep the array capacity in sync with WAKE_COUNT.
+uniform vec4 wake_points[32];
+uniform int wake_count = 0;
 uniform float half_water = 13.0;
 uniform vec3 shore_colour : source_color = vec3(0.55, 0.91, 0.87);
 uniform vec3 mid_colour : source_color = vec3(0.075, 0.62, 0.76);
@@ -84,6 +90,8 @@ varying vec3 water_position;
 varying vec3 wave_normal;
 varying vec3 bed_transmission;
 varying float shallow;
+varying float crest_height;
+varying float wake_energy;
 
 vec3 gerstner(vec2 p, vec4 w, float rate, float weight) {
 	float phase = dot(p, w.xy) * w.w - rate * wave_time;
@@ -103,6 +111,24 @@ void vertex() {
 	vec2 slope = (a.xz * wave_a.w + b.xz * wave_b.w) / chop;
 	wave_normal = normalize(vec3(-slope.x, 1.0, -slope.y));
 	water_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+
+	// Only positive wave displacement lights the crests. The original
+	// amplitude mask naturally suppresses them beneath bridge decks.
+	crest_height = (a.y + b.y) / max(wave_a.z + wave_b.z, 0.001);
+	wake_energy = 0.0;
+	if (night_glow > 0.0 && wake_count > 0) {
+		// Evaluate the short wake history on the metre grid rather than
+		// looping over samples for every screen pixel on mobile.
+		for (int i = 0; i < 32; i++) {
+			if (i >= wake_count) {
+				break;
+			}
+			vec4 trail = wake_points[i];
+			vec2 offset = water_position.xz - trail.xy;
+			float falloff = max(0.0, 1.0 - dot(offset, offset) * trail.z);
+			wake_energy = max(wake_energy, falloff * falloff * trail.w);
+		}
+	}
 
 	// UV.x is zero at either bank and one along the river centre.
 	// Keep optical depth independent of wave damping under bridges.
@@ -167,6 +193,26 @@ void fragment() {
 	vec3 colour = mix(water, sky, fresnel);
 	colour += sun_tint * glint * 2.4 * daylight;
 	colour = mix(colour, foam_colour * water_light, foam);
+
+	// Bioluminescence is additive in this unshaded water pass. Reuse
+	// the moving ripple, caustic and foam fields; no extra draw or texture.
+	if (night_glow > 0.0) {
+		float shimmer = mix(0.58, 0.30 + 0.70 * foam_pattern, detail);
+		float sparks = lines * detail;
+		float crest = smoothstep(0.30, 0.83,
+			crest_height + foam_motion * 0.55);
+		float wash = 1.0 - smoothstep(0.08, 1.25 + foam_motion * 2.0,
+			bank_distance);
+		float shore = foam * 0.48 + wash * (0.18 + 0.32 * shimmer);
+		float wake = smoothstep(0.015, 0.75, wake_energy);
+		float glow = crest * (0.20 + 0.42 * shimmer)
+			+ shore * (0.55 + 0.45 * shimmer)
+			+ wake * (0.48 + 0.55 * shimmer);
+		glow += sparks * (crest * 0.19 + wash * 0.16 + wake * 0.35);
+		glow = min(glow, 1.35) * night_glow;
+		colour += vec3(0.008, 0.78, 0.67) * glow;
+		colour += vec3(0.055, 0.16, 0.24) * glow * glow;
+	}
 	ALBEDO = colour;
 }
 """

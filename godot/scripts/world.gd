@@ -33,6 +33,15 @@ var _water_sky: ProceduralSkyMaterial
 var _water_sun: DirectionalLight3D
 var _water_clock := 0.0
 var _water_light_elapsed := 1.0
+var _water_night := 0.0
+var _wake_elapsed := 0.0
+var _wake_points := PackedVector4Array()
+var _wake_ages := PackedFloat32Array()
+var _wake_previous: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF]
+var _wake_next := 0
+var _wake_active := false
+const WAKE_INTERVAL := 0.10
+const WAKE_LIFETIME := 1.35
 var _boat: Node3D
 var _boat_button: Button
 var _boat_driving := false
@@ -277,6 +286,9 @@ func _setup_river_boat() -> void:
 	if not has_meta(RiverWater.WATER_META) or not has_meta("roxs_river_ground"):
 		return
 	_water_mat = get_meta(RiverWater.WATER_META) as ShaderMaterial
+	_wake_points.resize(RiverWater.WAKE_COUNT)
+	_wake_ages.resize(RiverWater.WAKE_COUNT)
+	_wake_ages.fill(WAKE_LIFETIME)
 	var ground: Rect2 = get_meta("roxs_river_ground")
 	_boat_grid_left = ground.position.x
 	var clearance := RiverWater.BRIDGE_WIDTH * 0.5 + BOAT_BRIDGE_GAP
@@ -309,6 +321,86 @@ func _update_water_light() -> void:
 	if not _water_sun.is_visible_in_tree():
 		strength = 0.0
 	_water_mat.set_shader_parameter("daylight", strength)
+	# Match the sky cycle's stars and moon, including the twilight fade.
+	_water_night = smoothstep(0.02, 0.28, -float(sky_cycle.elevation))
+	_water_mat.set_shader_parameter("night_glow", _water_night)
+
+func _sample_wake(slot: int, p: Vector2, wet: bool, radius: float, elapsed: float) -> void:
+	var previous := _wake_previous[slot]
+	if not wet or not RiverWater.on_water(p) or RiverWater.on_bridge(p, 0.15):
+		_wake_previous[slot] = Vector2.INF
+		return
+	_wake_previous[slot] = p
+	if not previous.is_finite():
+		return
+	var travel := p - previous
+	var speed := travel.length() / maxf(elapsed, 0.001)
+	# Ignore stationary bodies, tiny physics corrections and teleports.
+	if speed < 0.20 or speed > 48.0:
+		return
+	var power := smoothstep(0.20, 3.5, speed)
+	var at := p - travel * 0.35
+	_wake_points[_wake_next] = Vector4(at.x, at.y, radius, power)
+	_wake_ages[_wake_next] = 0.0
+	_wake_next = (_wake_next + 1) % RiverWater.WAKE_COUNT
+
+func _tick_water_wakes(delta: float) -> void:
+	if _water_night <= 0.0:
+		if _wake_active:
+			_water_mat.set_shader_parameter("wake_count", 0)
+			_wake_active = false
+		_wake_elapsed = 0.0
+		_wake_previous.fill(Vector2.INF)
+		_wake_ages.fill(WAKE_LIFETIME)
+		return
+	_wake_elapsed += delta
+	if _wake_elapsed < WAKE_INTERVAL:
+		return
+	var elapsed := _wake_elapsed
+	_wake_elapsed = 0.0
+	for i in RiverWater.WAKE_COUNT:
+		_wake_ages[i] += elapsed
+
+	# Use rest-space boat travel, not the wave-driven bobbing of the hull.
+	var boat_wet := is_instance_valid(_boat) and _boat_driving
+	var stern := _boat_position
+	if boat_wet:
+		var direction := Vector2(sin(_boat_heading), cos(_boat_heading))
+		stern -= direction * (1.20 if _boat_speed >= 0.0 else -1.20)
+	_sample_wake(0, stern, boat_wet and absf(_boat_speed) > 0.20, 2.15, elapsed)
+
+	var feet := player.global_position
+	var walking := not _boat_driving and not player.flying and not player.sitting
+	walking = walking and player.in_car == null and player.on_bike == null and not player.on_dragon
+	walking = walking and feet.y >= -0.65 and feet.y <= RiverWater.WATER_LEVEL + 0.10
+	_sample_wake(1, Vector2(feet.x, feet.z), walking, 1.30, elapsed)
+
+	if is_instance_valid(car):
+		var chassis := car.global_position
+		var car_wet := chassis.y >= -0.8 and chassis.y <= RiverWater.WATER_LEVEL + 0.75
+		_sample_wake(2, Vector2(chassis.x, chassis.z), car_wet, 2.35, elapsed)
+	else:
+		_wake_previous[2] = Vector2.INF
+
+	# Compact the live samples so the shader never visits expired wakes.
+	# Each sample stays in world space, spreading and fading behind turns.
+	var live := PackedVector4Array()
+	live.resize(RiverWater.WAKE_COUNT)
+	var count := 0
+	for i in RiverWater.WAKE_COUNT:
+		var age := _wake_ages[i] / WAKE_LIFETIME
+		if age >= 1.0:
+			continue
+		var point := _wake_points[i]
+		var spread := point.z * (1.0 + age * 0.65)
+		var fade := 1.0 - smoothstep(0.0, 1.0, age)
+		live[count] = Vector4(point.x, point.y, 1.0 / (spread * spread), point.w * fade)
+		count += 1
+	if count > 0:
+		_water_mat.set_shader_parameter("wake_points", live)
+	if count > 0 or _wake_active:
+		_water_mat.set_shader_parameter("wake_count", count)
+	_wake_active = count > 0
 
 func _can_board() -> bool:
 	if not is_instance_valid(_boat) or not is_instance_valid(player):
@@ -439,15 +531,15 @@ func _tick_river(delta: float) -> void:
 	if _water_light_elapsed >= 0.15:
 		_water_light_elapsed = 0.0
 		_update_water_light()
-	if not is_instance_valid(_boat):
-		return
-	if _boat_driving:
-		_drive_boat(delta)
-	else:
-		_boat_button.visible = _can_board()
-	_float_boat()
-	if _boat_driving:
-		_place_boat_driver(delta)
+	if is_instance_valid(_boat):
+		if _boat_driving:
+			_drive_boat(delta)
+		else:
+			_boat_button.visible = _can_board()
+		_float_boat()
+		if _boat_driving:
+			_place_boat_driver(delta)
+	_tick_water_wakes(delta)
 
 # 17.1 - Menu > Test character
 func _on_test_bot(on: bool) -> void:
